@@ -117,7 +117,6 @@ object CloudSyncManager {
     }
 
     @Synchronized
-    @Synchronized
     fun sync(context: Context, treeUri: Uri): Result {
         fi.vladi.valvontapoytakirja.PremiumAccess.requireCloud()
         val selectedRoot = DocumentFile.fromTreeUri(context, treeUri)
@@ -163,7 +162,8 @@ object CloudSyncManager {
                         "Keskeytyneen synkronoinnin palautus epäonnistui: $relativePath"
                     }
                 } else if (isSharedPath(relativePath) && target.exists()) {
-                    backup.delete()
+                    val retained = File(backup.parentFile, backup.name + "." + java.util.UUID.randomUUID() + ".sync_backup")
+                    check(backup.renameTo(retained)) { "Cannot retain ambiguous local backup: $relativePath" }
                 }
             }
         val customPaths = referencedCustomPaths(localRoot)
