@@ -29,10 +29,30 @@ object CloudSyncManager {
      * Report snapshots and their attachments are shared intentionally.
      * Never synchronize arbitrary files from the app-private directory.
      */
+    internal fun customDocumentPath(path: String): Boolean =
+        Regex("custom_reports/records/d-[0-9a-f]{64}\\.json").matches(path)
+
+    internal fun customAttachmentPath(path: String): Boolean =
+        Regex("custom_reports/[0-9a-fA-F-]{36}\\.(image|png)").matches(path)
+
+    internal fun referencedCustomPaths(root: File): Set<String> {
+        val store = fi.vladi.valvontapoytakirja.CustomStore(File(root, "custom_reports"))
+        return store.load().documents.flatMap { document ->
+            val key = MessageDigest.getInstance("SHA-256").digest(document.id.toByteArray())
+                .joinToString("") { "%02x".format(it.toInt() and 255) }
+            listOf("custom_reports/records/d-$key.json") + document.attachments.values.flatten().map { name ->
+                val path = "custom_reports/$name"
+                require(customAttachmentPath(path)) { "Invalid custom attachment" }
+                path
+            }
+        }.toSet()
+    }
+
     internal fun isSharedPath(path: String): Boolean {
         val parts = path.split('/')
         if (parts.size < 2 || parts.any { it.isBlank() || it == "." || it == ".." || it.contains('\\') }) return false
         return when (parts.first()) {
+            "custom_reports" -> customDocumentPath(path) || customAttachmentPath(path)
             "customers", "customer_sites" -> parts.size == 2 &&
                 parts.last().endsWith(".json")
             "tarkastus_reports" ->
@@ -113,10 +133,11 @@ object CloudSyncManager {
                     backup.delete()
                 }
             }
+        val customPaths = referencedCustomPaths(localRoot)
         val localFiles = localRoot.walkTopDown().filter { it.isFile }.mapNotNull { file ->
             val path = file.relativeTo(localRoot).invariantSeparatorsPath
             // Never publish interrupted downloads or temporary local files to colleagues.
-            if (!isSharedPath(path) || path.endsWith(".sync_tmp") || path.endsWith(".sync_backup") || path.endsWith(".tmp")
+            if (!isSharedPath(path) || (path.startsWith("custom_reports/") && path !in customPaths) || path.endsWith(".sync_tmp") || path.endsWith(".sync_backup") || path.endsWith(".tmp")
             ) null else path to file
         }.toMap()
         val remoteFiles = linkedMapOf<String, DocumentFile>()
@@ -125,11 +146,11 @@ object CloudSyncManager {
         // JSONObject.keys() is an Iterator, not a Collection. Materialize it first
         // so Kotlin keeps the path set strongly typed as String throughout the sync.
         val baselinePaths: Set<String> = oldBaseline.keys().asSequence().toSet()
-        val allPaths: Set<String> = buildSet {
+        val allPaths: List<String> = buildSet {
             addAll(localFiles.keys)
             addAll(remoteFiles.keys)
             addAll(baselinePaths)
-        }.toSortedSet()
+        }.sortedWith(compareBy<String> { if (customDocumentPath(it)) 1 else 0 }.thenBy { it })
         var uploaded = 0
         var downloaded = 0
         var deleted = 0
@@ -280,7 +301,7 @@ object CloudSyncManager {
      * without touching each other's snapshot files.
      */
     private fun preserveReportVersion(context: Context, root: DocumentFile, path: String, source: File) {
-        if (!(path.startsWith("reports/") || path.startsWith("tarkastus_reports/")) ||
+        if (!(path.startsWith("reports/") || path.startsWith("tarkastus_reports/") || customDocumentPath(path)) ||
             !path.endsWith(".json")) return
         val digest = sha256(source)
         val versions = root.findFile("Versions") ?: root.createDirectory("Versions")
@@ -322,7 +343,7 @@ object CloudSyncManager {
         // Preserve the prior remote report revision too, including changes
         // authored by a different employee on another device.
         if (existing != null && path.endsWith(".json") &&
-            (path.startsWith("reports/") || path.startsWith("tarkastus_reports/"))) {
+            (path.startsWith("reports/") || path.startsWith("tarkastus_reports/") || customDocumentPath(path))) {
             val previous = File.createTempFile("report_previous_", ".json", context.cacheDir)
             try {
                 context.contentResolver.openInputStream(existing.uri)?.use { input ->
