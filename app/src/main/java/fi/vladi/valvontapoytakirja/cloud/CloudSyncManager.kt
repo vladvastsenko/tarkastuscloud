@@ -178,6 +178,11 @@ object CloudSyncManager {
         for (path in allPaths) {
             validateRelativePath(path)
             if (!isSharedPath(path)) continue
+            // A local tombstone hides the document on this device only.
+            // Never remove the shared copy or abort unrelated transfers.
+            if (customDocumentPath(path) && File(localRoot, path + ".deleted").exists()) {
+                continue
+            }
             var local = localFiles[path]?.takeIf { it.isFile }
             var remote = remoteFiles[path]?.takeIf { it.exists() }
             if (customDocumentPath(path) && local != null) {
@@ -445,7 +450,7 @@ object CloudSyncManager {
             if (customDocumentPath(path)) {
                 require(temporary.length() <= 16L * 1024 * 1024)
                 validateCustomRecord(path, temporary.readBytes(), localRoot)
-                check(!File(target.path + ".deleted").exists()) { "Locally deleted custom document: $path" }
+                check(!File(target.path + ".deleted").exists()) { "Custom document deleted during transfer: $path" }
             }
             // Stage a complete download before touching the current file.
             // Keep a rollback copy until the replacement has succeeded.
