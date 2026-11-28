@@ -396,6 +396,17 @@ object CloudSyncManager {
     }
 
     private fun upload(context: Context, root: DocumentFile, path: String, source: File) {
+        val snapshot = File.createTempFile("sync_snapshot_", ".tmp", context.cacheDir)
+        try {
+            source.copyTo(snapshot, overwrite = true)
+            check(sha256(source) == sha256(snapshot)) { "Local file changed during snapshot: $path" }
+            uploadSnapshot(context, root, path, snapshot)
+        } finally {
+            snapshot.delete()
+        }
+    }
+
+    private fun uploadSnapshot(context: Context, root: DocumentFile, path: String, source: File) {
         fi.vladi.valvontapoytakirja.PremiumAccess.requireCloud()
         // Persist this exact report version before modifying the shared head.
         preserveReportVersion(context, root, path, source)
@@ -405,6 +416,7 @@ object CloudSyncManager {
         // SAF cannot guarantee an atomic rename; use a staging document and
         // retain a backup in Conflicts if replacing an existing remote file.
         val existing = parent.findFile(name)?.takeIf { it.isFile }
+        val originalHash = existing?.let { sha256(context, it) }
         // Preserve the prior remote report revision too, including changes
         // authored by a different employee on another device.
         if (existing != null && path.endsWith(".json") &&
@@ -431,6 +443,8 @@ object CloudSyncManager {
             }
             // Rename the verified old file rather than deleting it. Keep its
             // original name in the recovery suffix so a later sync can restore it.
+            val current = parent.findFile(name)?.takeIf { it.isFile }
+            check(current?.let { sha256(context, it) } == originalHash) { "Drive file changed during staging: $path" }
             val backupName = name + ".sync_backup"
             parent.findFile(backupName)?.let { pending ->
                 // Preserve ambiguous prior versions under a unique non-shared name.

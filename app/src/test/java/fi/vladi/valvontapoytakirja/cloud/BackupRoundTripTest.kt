@@ -21,6 +21,34 @@ import java.nio.file.Files
 @Config(sdk = [34])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class BackupRoundTripTest {
+    @Test fun customSharedDocumentSurvivesZipAndLocalDeletion() {
+        val base = Files.createTempDirectory("shared-custom-zip").toFile()
+        try {
+            val a = File(base, "a").apply { mkdirs() }
+            val b = File(base, "b").apply { mkdirs() }
+            val store = fi.vladi.valvontapoytakirja.CustomStore(File(a, "custom_reports"))
+            val bitmap = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
+            val name = store.saveBitmap(bitmap)
+            bitmap.recycle()
+            val doc = CustomDocument(attachments = mapOf("photo" to listOf(name)))
+            store.saveDocument(doc)
+            val paths = CloudSyncManager.referencedCustomPaths(a)
+            val record = paths.single { CloudSyncManager.customDocumentPath(it) }
+            CloudSyncManager.validateCustomRecord(record, File(a, record).readBytes(), a)
+            val zip = File(base, "shared.zip")
+            writeBackupArchive(a, zip)
+            extractBackup(zip.inputStream(), b)
+            assertEquals(paths, CloudSyncManager.referencedCustomPaths(b))
+            CloudSyncManager.validateCustomRecord(record, File(b, record).readBytes(), b)
+            paths.forEach { assertArrayEquals(File(a,it).readBytes(), File(b,it).readBytes()) }
+            store.deleteDocument(doc.id)
+            assertTrue(File(a, record + ".deleted").exists())
+            assertTrue(CloudSyncManager.referencedCustomPaths(a).isEmpty())
+            assertEquals(doc, fi.vladi.valvontapoytakirja.CustomStore(File(b,"custom_reports")).load().documents.single())
+        } finally { base.deleteRecursively() }
+    }
+
+
     @Test fun managerExportsRetainedCopyAndRestoresThroughContentResolver() {
         val context = org.robolectric.RuntimeEnvironment.getApplication()
         val root = context.filesDir
