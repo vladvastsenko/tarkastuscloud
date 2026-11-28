@@ -82,7 +82,7 @@ internal fun LocalBackupScreen(onBack: () -> Unit) {
     }
     restore?.let { uri ->
         AlertDialog(onDismissRequest = { restore = null }, text = { Text(l[3]) },
-            confirmButton = { TextButton(onClick = { restore = null; operate { CloudBackupManager.restoreFromUri(context, uri) } }) { Text(stringResource(R.string.confirm)) } },
+            confirmButton = { TextButton(onClick = { restore = null; operate { CloudBackupManager.restoreFromUri(context, uri) } }) { Text(stringResource(R.string.cloud_restore)) } },
             dismissButton = { TextButton(onClick = { restore = null }) { Text(stringResource(R.string.cancel)) } })
     }
 }

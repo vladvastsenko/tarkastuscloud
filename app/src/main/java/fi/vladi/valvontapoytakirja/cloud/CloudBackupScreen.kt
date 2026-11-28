@@ -152,7 +152,9 @@ fun CloudBackupScreen(onBack: () -> Unit) {
         TextButton(onClick = onBack, enabled = !busy) { Text(stringResource(R.string.cloud_back)) }
         Text(stringResource(R.string.cloud_title), style = MaterialTheme.typography.headlineMedium)
         Text(stringResource(R.string.cloud_intro))
-        Text(if (folderUri.isNullOrBlank()) context.getString(R.string.cloud_folder_missing) else context.getString(R.string.cloud_folder_selected),
+        if (busy) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { CircularProgressIndicator(); Text(stringResource(R.string.cloud_processing)) }
+        Text(status, style = MaterialTheme.typography.bodyMedium)
+        Text(if (folderUri.isNullOrBlank()) context.getString(R.string.cloud_folder_missing) else if (!hasFolderPermission) context.getString(R.string.cloud_folder_access_denied) else context.getString(R.string.cloud_folder_selected),
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
         OutlinedButton(onClick = { folderPicker.launch(null) }, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
             Text(stringResource(R.string.cloud_choose_folder))
@@ -166,9 +168,9 @@ fun CloudBackupScreen(onBack: () -> Unit) {
         ) { Text(stringResource(R.string.cloud_invite_teammate)) }
         Text(stringResource(R.string.cloud_invite_hint), style = MaterialTheme.typography.bodySmall)
         Button(
-            onClick = { showSyncConfirmation = true },
+            onClick = { if (selectedTree == null) status = context.getString(R.string.cloud_folder_access_denied) else showSyncConfirmation = true },
             modifier = Modifier.fillMaxWidth(),
-            enabled = !busy && selectedTree != null
+            enabled = !busy
         ) { Text(stringResource(R.string.cloud_sync_now)) }
         Text(stringResource(R.string.cloud_sync_hint),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -180,7 +182,7 @@ fun CloudBackupScreen(onBack: () -> Unit) {
         OutlinedButton(
             onClick = {
                 val uri = privateBackupTree
-                if (uri == null) status = context.getString(R.string.cloud_backup_first) else {
+                if (uri == null) status = context.getString(R.string.cloud_private_backup_invalid) else {
                     busy = true
                     scope.launch {
                         status = try {
@@ -193,7 +195,7 @@ fun CloudBackupScreen(onBack: () -> Unit) {
                         finally { busy = false }
                     }
                 }
-            }, modifier = Modifier.fillMaxWidth(), enabled = !busy && privateBackupTree != null
+            }, modifier = Modifier.fillMaxWidth(), enabled = !busy
         ) { Text(stringResource(R.string.cloud_backup)) }
 
         Text(stringResource(R.string.cloud_backups), style = MaterialTheme.typography.titleMedium)
@@ -217,8 +219,6 @@ fun CloudBackupScreen(onBack: () -> Unit) {
             enabled = !busy && selectedBackup != null) { Text(stringResource(R.string.cloud_restore_selected)) }
         Text(stringResource(R.string.cloud_restore_hint),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (busy) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { CircularProgressIndicator(); Text(stringResource(R.string.cloud_processing)) }
-        Text(status, style = MaterialTheme.typography.bodyMedium)
         if (restoreCompleted) Button(onClick = { (context as? Activity)?.recreate() }, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.cloud_reload))
         }

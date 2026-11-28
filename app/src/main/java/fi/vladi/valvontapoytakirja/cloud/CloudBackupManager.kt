@@ -26,7 +26,7 @@ object CloudBackupManager {
     data class BackupFile(val uri: Uri, val name: String, val sizeBytes: Long, val lastModified: Long)
 
     fun listBackups(context: Context, treeUri: Uri): List<BackupFile> {
-        fi.vladi.valvontapoytakirja.PremiumAccess.requireCloud()
+        check(com.google.firebase.auth.FirebaseAuth.getInstance().currentUser != null) { context.getString(fi.vladi.valvontapoytakirja.R.string.guest_cloud_required) }
         val folder = DocumentFile.fromTreeUri(context, treeUri)
             ?: error("Valittua Google Drive -kansiota ei voi avata.")
         check(folder.isDirectory && folder.canRead()) { "Valitun Google Drive -kansion sisältöä ei voi lukea." }
@@ -83,7 +83,7 @@ object CloudBackupManager {
     }
 
     fun backupToFolder(context: Context, treeUri: Uri): String {
-        fi.vladi.valvontapoytakirja.PremiumAccess.requireCloud()
+        check(com.google.firebase.auth.FirebaseAuth.getInstance().currentUser != null) { context.getString(fi.vladi.valvontapoytakirja.R.string.guest_cloud_required) }
         val folder = DocumentFile.fromTreeUri(context, treeUri)
             ?: error("Valittua Google Drive -kansiota ei voi avata.")
         check(folder.isDirectory && folder.canWrite()) {
@@ -93,7 +93,7 @@ object CloudBackupManager {
         val tempZip = File(context.cacheDir, "tarkastuscloud_backup_${System.currentTimeMillis()}.zip")
         try {
             writeArchive(context, tempZip)
-            fi.vladi.valvontapoytakirja.PremiumAccess.requireCloud()
+            check(com.google.firebase.auth.FirebaseAuth.getInstance().currentUser != null) { context.getString(fi.vladi.valvontapoytakirja.R.string.guest_cloud_required) }
             val displayName = "TarkastusCloud_backup_${SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())}.zip"
             check(folder.findFile(displayName) == null) { "Backup already exists" }
             val target = folder.createFile("application/zip", displayName)
@@ -131,7 +131,7 @@ object CloudBackupManager {
             val nameColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
             val pathColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.RELATIVE_PATH)
             while (cursor.moveToNext()) {
-                fi.vladi.valvontapoytakirja.PremiumAccess.requireCloud()
+                check(com.google.firebase.auth.FirebaseAuth.getInstance().currentUser != null) { context.getString(fi.vladi.valvontapoytakirja.R.string.guest_cloud_required) }
                 val displayName = cursor.getString(nameColumn) ?: continue
                 val relativePath = cursor.getString(pathColumn) ?: continue
                 val subPath = relativePath.removePrefix(basePath).trim('/')
@@ -171,7 +171,7 @@ object CloudBackupManager {
     }
 
     fun restoreCloudFromUri(context: Context, archiveUri: Uri): String {
-        fi.vladi.valvontapoytakirja.PremiumAccess.requireCloud()
+        check(com.google.firebase.auth.FirebaseAuth.getInstance().currentUser != null) { context.getString(fi.vladi.valvontapoytakirja.R.string.guest_cloud_required) }
         return restoreFromUri(context, archiveUri)
     }
 
