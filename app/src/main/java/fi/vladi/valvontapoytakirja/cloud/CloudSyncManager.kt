@@ -35,6 +35,25 @@ object CloudSyncManager {
     internal fun customAttachmentPath(path: String): Boolean =
         Regex("custom_reports/[0-9a-fA-F-]{36}\\.(image|png)").matches(path)
 
+    internal fun validateCustomRecord(path: String, bytes: ByteArray, root: File) {
+        require(customDocumentPath(path))
+        require(bytes.size <= 16 * 1024 * 1024) { "Custom document too large" }
+        val document = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+            .decodeFromString(fi.vladi.valvontapoytakirja.CustomDocument.serializer(), bytes.decodeToString())
+        val key = MessageDigest.getInstance("SHA-256").digest(document.id.toByteArray())
+            .joinToString("") { "%02x".format(it.toInt() and 255) }
+        require(path == "custom_reports/records/d-$key.json") { "Custom document ID mismatch" }
+        for (name in document.attachments.values.flatten()) {
+            require(customAttachmentPath("custom_reports/$name")) { "Invalid custom attachment" }
+            val image = File(root, "custom_reports/$name")
+            require(image.isFile && image.canonicalFile.parentFile == File(root, "custom_reports").canonicalFile &&
+                image.length() in 1..(50L * 1024 * 1024)) { "Missing or invalid custom attachment: $name" }
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            android.graphics.BitmapFactory.decodeFile(image.path, bounds)
+            require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Invalid custom image: $name" }
+        }
+    }
+
     internal fun referencedCustomPaths(root: File): Set<String> {
         val store = fi.vladi.valvontapoytakirja.CustomStore(File(root, "custom_reports"))
         return store.load().documents.flatMap { document ->
@@ -161,6 +180,10 @@ object CloudSyncManager {
             if (!isSharedPath(path)) continue
             var local = localFiles[path]?.takeIf { it.isFile }
             var remote = remoteFiles[path]?.takeIf { it.exists() }
+            if (customDocumentPath(path) && local != null) {
+                require(local.length() <= 16L * 1024 * 1024)
+                validateCustomRecord(path, local.readBytes(), localRoot)
+            }
             var localHash = local?.let(::sha256)
             var remoteHash = remote?.let { sha256(context, it) }
             val baseHash = oldBaseline.optString(path).takeIf { it.isNotBlank() }
@@ -419,6 +442,11 @@ object CloudSyncManager {
                 temporary.outputStream().buffered().use { output -> input.copyTo(output) }
             } ?: error("Drive-tiedoston lukeminen epäonnistui: $path")
             check(sha256(temporary) == sha256(context, source)) { "Download checksum mismatch: $path" }
+            if (customDocumentPath(path)) {
+                require(temporary.length() <= 16L * 1024 * 1024)
+                validateCustomRecord(path, temporary.readBytes(), localRoot)
+                check(!File(target.path + ".deleted").exists()) { "Locally deleted custom document: $path" }
+            }
             // Stage a complete download before touching the current file.
             // Keep a rollback copy until the replacement has succeeded.
             val backup = File(target.parentFile, target.name + ".sync_backup")
