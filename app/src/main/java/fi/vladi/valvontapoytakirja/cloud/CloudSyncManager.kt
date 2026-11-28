@@ -431,6 +431,20 @@ object CloudSyncManager {
         }
     }
 
+    internal fun readVerifiedDocument(context: Context, source: DocumentFile, destination: File, expectedHash: String) {
+        try {
+            context.contentResolver.openInputStream(source.uri)?.use { input ->
+                destination.outputStream().buffered().use { output -> input.copyTo(output) }
+            } ?: error("Cannot open Drive document")
+            check(sha256(destination) == expectedHash && sha256(context, source) == expectedHash) {
+                "Download checksum mismatch"
+            }
+        } catch (failure: Throwable) {
+            destination.delete()
+            throw failure
+        }
+    }
+
     private fun download(context: Context, source: DocumentFile, localRoot: File, path: String, expectedLocalHash: String?, expectedRemoteHash: String) {
         fi.vladi.valvontapoytakirja.PremiumAccess.requireCloud()
         val target = File(localRoot, path)
@@ -442,10 +456,7 @@ object CloudSyncManager {
         target.parentFile?.mkdirs()
         val temporary = File.createTempFile("download_", ".sync_tmp", target.parentFile)
         try {
-            context.contentResolver.openInputStream(source.uri)?.use { input ->
-                temporary.outputStream().buffered().use { output -> input.copyTo(output) }
-            } ?: error("Drive-tiedoston lukeminen epäonnistui: $path")
-            check(sha256(temporary) == expectedRemoteHash && sha256(context, source) == expectedRemoteHash) { "Download checksum mismatch: $path" }
+            readVerifiedDocument(context, source, temporary, expectedRemoteHash)
             if (customDocumentPath(path)) {
                 require(temporary.length() <= 16L * 1024 * 1024)
                 validateCustomRecord(path, temporary.readBytes(), localRoot)
