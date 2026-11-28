@@ -14,7 +14,7 @@ import java.util.Locale
 /**
  * File-level two-way sync. Each device stores hashes of the last common version.
  * One-sided edits are copied; simultaneous edits preserve the local copy in Drive/Conflicts.
- * Deletions propagate only when the other side has not changed since the last sync.
+ * Missing files never authorize deletion of shared reports.
  */
 object CloudSyncManager {
     private const val PREFS = "tarkastus_cloud_universal_sync"
@@ -404,7 +404,11 @@ object CloudSyncManager {
             // Rename the verified old file rather than deleting it. Keep its
             // original name in the recovery suffix so a later sync can restore it.
             val backupName = name + ".sync_backup"
-            check(parent.findFile(backupName) == null) { "Unresolved Drive backup: $path" }
+            parent.findFile(backupName)?.let { pending ->
+                // Preserve ambiguous prior versions under a unique non-shared name.
+                val archivedName = name + "." + java.util.UUID.randomUUID() + ".sync_backup"
+                check(pending.renameTo(archivedName)) { "Cannot preserve unresolved Drive backup: $path" }
+            }
             if (existing != null) {
                 check(existing.renameTo(backupName)) { "Cannot preserve Drive file: $path" }
             }
