@@ -117,6 +117,7 @@ object CloudSyncManager {
     }
 
     @Synchronized
+    @Synchronized
     fun sync(context: Context, treeUri: Uri): Result {
         fi.vladi.valvontapoytakirja.PremiumAccess.requireCloud()
         val selectedRoot = DocumentFile.fromTreeUri(context, treeUri)
@@ -240,10 +241,10 @@ object CloudSyncManager {
             when (syncDecision(localHash, remoteHash, baseHash)) {
                 SyncDecision.NONE -> Unit
                 SyncDecision.UPLOAD -> { upload(context, remoteData, path, requireNotNull(local), remoteHash); uploaded++ }
-                SyncDecision.DOWNLOAD -> { download(context, requireNotNull(remote), localRoot, path); downloaded++ }
+                SyncDecision.DOWNLOAD -> { download(context, requireNotNull(remote), localRoot, path, localHash, requireNotNull(remoteHash)); downloaded++ }
                 SyncDecision.CONFLICT -> {
                     saveConflict(context, conflictRoot, path, requireNotNull(local))
-                    download(context, requireNotNull(remote), localRoot, path)
+                    download(context, requireNotNull(remote), localRoot, path, localHash, requireNotNull(remoteHash))
                     conflicts++
                     downloaded++
                 }
@@ -430,7 +431,7 @@ object CloudSyncManager {
         }
     }
 
-    private fun download(context: Context, source: DocumentFile, localRoot: File, path: String) {
+    private fun download(context: Context, source: DocumentFile, localRoot: File, path: String, expectedLocalHash: String?, expectedRemoteHash: String) {
         fi.vladi.valvontapoytakirja.PremiumAccess.requireCloud()
         val target = File(localRoot, path)
         val canonicalRoot = localRoot.canonicalFile
@@ -439,12 +440,12 @@ object CloudSyncManager {
             "Virheellinen paikallinen tiedostopolku."
         }
         target.parentFile?.mkdirs()
-        val temporary = File(target.parentFile, target.name + ".sync_tmp")
+        val temporary = File.createTempFile("download_", ".sync_tmp", target.parentFile)
         try {
             context.contentResolver.openInputStream(source.uri)?.use { input ->
                 temporary.outputStream().buffered().use { output -> input.copyTo(output) }
             } ?: error("Drive-tiedoston lukeminen epäonnistui: $path")
-            check(sha256(temporary) == sha256(context, source)) { "Download checksum mismatch: $path" }
+            check(sha256(temporary) == expectedRemoteHash && sha256(context, source) == expectedRemoteHash) { "Download checksum mismatch: $path" }
             if (customDocumentPath(path)) {
                 require(temporary.length() <= 16L * 1024 * 1024)
                 validateCustomRecord(path, temporary.readBytes(), localRoot)
@@ -453,7 +454,11 @@ object CloudSyncManager {
             // Stage a complete download before touching the current file.
             // Keep a rollback copy until the replacement has succeeded.
             val backup = File(target.parentFile, target.name + ".sync_backup")
-            if (backup.exists() && !backup.delete()) error("Vanhaa varmuuskopiota ei voitu poistaa: $path")
+            check(target.takeIf { it.isFile }?.let(::sha256) == expectedLocalHash) { "Local file changed during download: $path" }
+            if (backup.exists()) {
+                val retained = File(backup.parentFile, backup.name + "." + java.util.UUID.randomUUID() + ".sync_backup")
+                check(backup.renameTo(retained)) { "Cannot retain previous local backup: $path" }
+            }
             if (target.exists() && !target.renameTo(backup)) {
                 error("Paikallista tiedostoa ei voitu varmuuskopioida: $path")
             }
