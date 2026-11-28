@@ -237,54 +237,15 @@ object CloudSyncManager {
                 continue
             }
 
-            if (baseHash == null) {
-                when {
-                    local != null && remote == null -> {
-                        upload(context, remoteData, path, local)
-                        uploaded++
-                    }
-                    local == null && remote != null -> {
-                        download(context, remote, localRoot, path)
-                        downloaded++
-                    }
-                    local != null && remote != null -> {
-                        saveConflict(context, conflictRoot, path, local)
-                        download(context, remote, localRoot, path)
-                        conflicts++
-                        downloaded++
-                    }
-                }
-            } else if (localHash == baseHash) {
-                // Local side is unchanged: accept remote edit or deletion.
-                if (remote == null) {
-                    // Do not delete local reports based on a missing Drive file.
-                    // A colleague or provider may have removed it accidentally.
-                    if (local != null) { upload(context, remoteData, path, local); uploaded++ }
-                } else {
-                    download(context, remote, localRoot, path)
+            when (syncDecision(localHash, remoteHash, baseHash)) {
+                SyncDecision.NONE -> Unit
+                SyncDecision.UPLOAD -> { upload(context, remoteData, path, requireNotNull(local), remoteHash); uploaded++ }
+                SyncDecision.DOWNLOAD -> { download(context, requireNotNull(remote), localRoot, path); downloaded++ }
+                SyncDecision.CONFLICT -> {
+                    saveConflict(context, conflictRoot, path, requireNotNull(local))
+                    download(context, requireNotNull(remote), localRoot, path)
+                    conflicts++
                     downloaded++
-                }
-            } else if (remoteHash == baseHash) {
-                // Remote side is unchanged: publish local edit or deletion.
-                if (local == null) {
-                    // A local deletion is not sufficient authorization to delete
-                    // a shared report or customer record from Drive.
-                    if (remote != null) { download(context, remote, localRoot, path); downloaded++ }
-                } else {
-                    upload(context, remoteData, path, local)
-                    uploaded++
-                }
-            } else {
-                // Both sides changed since their last common version.
-                conflicts++
-                if (local != null) saveConflict(context, conflictRoot, path, local)
-                if (remote != null) {
-                    download(context, remote, localRoot, path)
-                    downloaded++
-                } else if (local != null) {
-                    // Remote deletion conflicts with local edit; preserve the edit.
-                    upload(context, remoteData, path, local)
-                    uploaded++
                 }
             }
 
@@ -395,18 +356,18 @@ object CloudSyncManager {
         }
     }
 
-    private fun upload(context: Context, root: DocumentFile, path: String, source: File) {
+    private fun upload(context: Context, root: DocumentFile, path: String, source: File, expectedRemoteHash: String?) {
         val snapshot = File.createTempFile("sync_snapshot_", ".tmp", context.cacheDir)
         try {
             source.copyTo(snapshot, overwrite = true)
             check(sha256(source) == sha256(snapshot)) { "Local file changed during snapshot: $path" }
-            uploadSnapshot(context, root, path, snapshot)
+            uploadSnapshot(context, root, path, snapshot, expectedRemoteHash)
         } finally {
             snapshot.delete()
         }
     }
 
-    private fun uploadSnapshot(context: Context, root: DocumentFile, path: String, source: File) {
+    private fun uploadSnapshot(context: Context, root: DocumentFile, path: String, source: File, expectedRemoteHash: String?) {
         fi.vladi.valvontapoytakirja.PremiumAccess.requireCloud()
         // Persist this exact report version before modifying the shared head.
         preserveReportVersion(context, root, path, source)
@@ -417,6 +378,7 @@ object CloudSyncManager {
         // retain a backup in Conflicts if replacing an existing remote file.
         val existing = parent.findFile(name)?.takeIf { it.isFile }
         val originalHash = existing?.let { sha256(context, it) }
+        check(originalHash == expectedRemoteHash) { "Drive file changed since sync decision: $path" }
         // Preserve the prior remote report revision too, including changes
         // authored by a different employee on another device.
         if (existing != null && path.endsWith(".json") &&
