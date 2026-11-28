@@ -29,9 +29,9 @@ object CloudSyncManager {
      * Report snapshots and their attachments are shared intentionally.
      * Never synchronize arbitrary files from the app-private directory.
      */
-    private fun isSharedPath(path: String): Boolean {
+    internal fun isSharedPath(path: String): Boolean {
         val parts = path.split('/')
-        if (parts.size < 2 || parts.any { it.isBlank() || it == "." || it == ".." }) return false
+        if (parts.size < 2 || parts.any { it.isBlank() || it == "." || it == ".." || it.contains('\\') }) return false
         return when (parts.first()) {
             "customers", "customer_sites" -> parts.size == 2 &&
                 parts.last().endsWith(".json")
