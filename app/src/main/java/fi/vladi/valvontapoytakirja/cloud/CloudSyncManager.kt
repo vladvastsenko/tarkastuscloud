@@ -35,6 +35,19 @@ object CloudSyncManager {
     internal fun customAttachmentPath(path: String): Boolean =
         Regex("custom_reports/[0-9a-fA-F-]{36}\\.(image|png)").matches(path)
 
+    internal fun customReferences(path: String, bytes: ByteArray): Set<String> {
+        require(customDocumentPath(path))
+        require(bytes.size <= 16 * 1024 * 1024)
+        val document = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+            .decodeFromString(fi.vladi.valvontapoytakirja.CustomDocument.serializer(), bytes.decodeToString())
+        val key = MessageDigest.getInstance("SHA-256").digest(document.id.toByteArray())
+            .joinToString("") { "%02x".format(it.toInt() and 255) }
+        require(path == "custom_reports/records/d-$key.json")
+        return document.attachments.values.flatten().map { name ->
+            "custom_reports/$name".also { require(customAttachmentPath(it)) }
+        }.toSet()
+    }
+
     internal fun validateCustomRecord(path: String, bytes: ByteArray, root: File) {
         require(customDocumentPath(path))
         require(bytes.size <= 16 * 1024 * 1024) { "Custom document too large" }
@@ -164,6 +177,20 @@ object CloudSyncManager {
 
         // JSONObject.keys() is an Iterator, not a Collection. Materialize it first
         // so Kotlin keeps the path set strongly typed as String throughout the sync.
+        val remoteCustomAttachments = remoteFiles.filterKeys { customDocumentPath(it) }
+            .flatMap { (path, file) ->
+                context.contentResolver.openInputStream(file.uri)?.use { input ->
+                    val bytes = java.io.ByteArrayOutputStream()
+                    val buffer = ByteArray(65536)
+                    while (true) {
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        require(bytes.size() + n <= 16 * 1024 * 1024)
+                        bytes.write(buffer, 0, n)
+                    }
+                    customReferences(path, bytes.toByteArray())
+                } ?: error("Cannot read custom record: $path")
+            }.toSet()
         val baselinePaths: Set<String> = oldBaseline.keys().asSequence().toSet()
         val allPaths: List<String> = buildSet {
             addAll(localFiles.keys)
@@ -178,6 +205,7 @@ object CloudSyncManager {
         for (path in allPaths) {
             validateRelativePath(path)
             if (!isSharedPath(path)) continue
+            if (customAttachmentPath(path) && path !in customPaths && path !in remoteCustomAttachments) continue
             // A local tombstone hides the document on this device only.
             // Never remove the shared copy or abort unrelated transfers.
             if (customDocumentPath(path) && File(localRoot, path + ".deleted").exists()) {
