@@ -292,6 +292,15 @@ object CloudSyncManager {
         prefix: String,
         result: MutableMap<String, DocumentFile>
     ) {
+        // Recover an interrupted replacement before listing the shared files.
+        directory.listFiles().filter { it.isFile && it.name?.endsWith(".sync_backup") == true }.forEach { backup ->
+            val original = backup.name!!.removeSuffix(".sync_backup")
+            val path = if (prefix.isEmpty()) original else "$prefix/$original"
+            if (isSharedPath(path) && directory.findFile(original) == null) {
+                fi.vladi.valvontapoytakirja.PremiumAccess.requireCloud()
+                check(backup.renameTo(original)) { "Drive recovery failed: $path" }
+            }
+        }
         directory.listFiles().forEach { child ->
             val name = child.name ?: return@forEach
             val path = if (prefix.isEmpty()) name else "$prefix/$name"
@@ -392,43 +401,24 @@ object CloudSyncManager {
             check(sha256(context, staged) == sha256(source)) {
                 "Drive-siirron tarkistussumma ei täsmää: $path"
             }
+            // Rename the verified old file rather than deleting it. Keep its
+            // original name in the recovery suffix so a later sync can restore it.
+            val backupName = name + ".sync_backup"
+            check(parent.findFile(backupName) == null) { "Unresolved Drive backup: $path" }
             if (existing != null) {
-                // Keep the original until the replacement is completely staged.
-                val archived = parent.createFile("application/octet-stream",
-                    "previous_${java.util.UUID.randomUUID()}.sync_backup")
-                    ?: error("Drive-varmuuskopiota ei voitu luoda: $path")
-                try {
-                    context.contentResolver.openInputStream(existing.uri)?.use { input ->
-                        context.contentResolver.openOutputStream(archived.uri, "w")?.use { output ->
-                            input.copyTo(output)
-                        } ?: error("Drive-varmuuskopion kirjoittaminen epäonnistui")
-                    } ?: error("Drive-varmuuskopion lukeminen epäonnistui")
-                    check(sha256(context, archived) == sha256(context, existing)) {
-                        "Drive-varmuuskopion tarkistussumma ei täsmää"
-                    }
-                } catch (error: Throwable) {
-                    archived.delete()
-                    throw error
-                }
-                check(existing.delete()) { "Vanhaa Drive-tiedostoa ei voitu korvata: $path" }
+                check(existing.renameTo(backupName)) { "Cannot preserve Drive file: $path" }
             }
-            val target = parent.createFile(mimeType(name), name)
-                ?: error("Uutta Drive-tiedostoa ei voitu luoda: $path")
             try {
-                context.contentResolver.openInputStream(staged.uri)?.use { input ->
-                    context.contentResolver.openOutputStream(target.uri, "w")?.use { output ->
-                        input.copyTo(output)
-                    } ?: error("Drive-tiedoston viimeistely epäonnistui: $path")
-                } ?: error("Drive-väliaikaistiedostoa ei voitu lukea: $path")
-                check(sha256(context, target) == sha256(source)) {
-                    "Valmiin Drive-tiedoston tarkistussumma ei täsmää: $path"
-                }
+                check(staged.renameTo(name)) { "Cannot publish staged Drive file: $path" }
+                val published = parent.findFile(name) ?: error("Published file missing: $path")
+                check(sha256(context, published) == sha256(source)) { "Published checksum mismatch: $path" }
+                parent.findFile(backupName)?.delete()
             } catch (error: Throwable) {
-                target.delete()
+                if (parent.findFile(name) == null) parent.findFile(backupName)?.renameTo(name)
                 throw error
             }
         } finally {
-            staged.delete()
+            if (staged.name?.endsWith(".sync_tmp") == true) staged.delete()
         }
     }
 
