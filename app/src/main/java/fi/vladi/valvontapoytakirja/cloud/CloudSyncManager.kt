@@ -235,6 +235,7 @@ object CloudSyncManager {
             if (currentRemoteHash != remoteHash) {
                 if (local != null) saveConflict(context, conflictRoot, path, local)
                 conflicts++
+                if (baseHash != null) nextBaseline.put(path, baseHash)
                 continue
             }
 
@@ -255,6 +256,7 @@ object CloudSyncManager {
             localHash = local?.let(::sha256)
             remoteHash = remote?.let { sha256(context, it) }
             if (localHash != null && localHash == remoteHash) nextBaseline.put(path, localHash)
+            else if (baseHash != null) nextBaseline.put(path, baseHash)
         }
 
         check(preferences.edit().putString(baselineKey, nextBaseline.toString()).commit()) {
@@ -298,7 +300,9 @@ object CloudSyncManager {
                 collectRemoteFiles(child, path, result)
             }
             else if (child.isFile && !name.endsWith(".sync_tmp") &&
-                !name.endsWith(".sync_backup")) result[path] = child
+                !name.endsWith(".sync_backup") && isSharedPath(path)) {
+                check(result.put(path, child) == null) { "Duplicate shared Drive path: $path" }
+            }
         }
     }
 
