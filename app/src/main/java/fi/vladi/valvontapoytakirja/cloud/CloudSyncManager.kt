@@ -397,6 +397,7 @@ object CloudSyncManager {
             context.contentResolver.openInputStream(source.uri)?.use { input ->
                 temporary.outputStream().buffered().use { output -> input.copyTo(output) }
             } ?: error("Drive-tiedoston lukeminen epäonnistui: $path")
+            check(sha256(temporary) == sha256(context, source)) { "Download checksum mismatch: $path" }
             // Stage a complete download before touching the current file.
             // Keep a rollback copy until the replacement has succeeded.
             val backup = File(target.parentFile, target.name + ".sync_backup")
@@ -431,6 +432,7 @@ object CloudSyncManager {
             context.contentResolver.openOutputStream(target.uri, "w")?.use { output ->
                 localFile.inputStream().buffered().use { input -> input.copyTo(output) }
             } ?: error("Ristiriitaisen version kirjoittaminen epäonnistui.")
+            check(sha256(context, target) == sha256(localFile)) { "Conflict copy checksum mismatch" }
         } catch (error: Throwable) {
             target.delete()
             throw error

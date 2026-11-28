@@ -82,6 +82,17 @@ object CloudBackupManager {
         } finally { temp.delete() }
     }
 
+    private fun digestStream(input: java.io.InputStream): ByteArray {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(65536)
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            digest.update(buffer, 0, count)
+        }
+        return digest.digest()
+    }
+
     fun backupToFolder(context: Context, treeUri: Uri): String {
         fi.vladi.valvontapoytakirja.PremiumAccess.requireCloud()
         val folder = DocumentFile.fromTreeUri(context, treeUri)
@@ -102,6 +113,9 @@ object CloudBackupManager {
                 context.contentResolver.openOutputStream(target.uri, "w")?.use { output ->
                     tempZip.inputStream().buffered().use { input -> input.copyTo(output) }
                 } ?: error("Google Drive -tiedostoa ei voitu kirjoittaa.")
+                val expected = tempZip.inputStream().use { digestStream(it) }
+                val actual = context.contentResolver.openInputStream(target.uri)?.use { digestStream(it) }
+                check(actual != null && expected.contentEquals(actual)) { "ZIP checksum mismatch" }
             } catch (error: Throwable) {
                 target.delete()
                 throw error

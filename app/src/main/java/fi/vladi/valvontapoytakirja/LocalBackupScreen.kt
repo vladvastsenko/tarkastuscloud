@@ -41,12 +41,12 @@ internal fun LocalBackupScreen(onBack: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var restore by remember { mutableStateOf<Uri?>(null) }
-    fun operate(action: () -> Unit) {
+    fun operate(reload: Boolean = false, action: () -> Unit) {
         busy = true
         scope.launch {
-            try { withContext(Dispatchers.IO) { action() }; status = l[4] }
+            try { withContext(Dispatchers.IO) { action() }; status = l[4]; if (reload) (context as? android.app.Activity)?.recreate() }
             catch (e: CancellationException) { throw e }
-            catch (e: Exception) { status = l[5] }
+            catch (e: Exception) { status = l[5] + ": " + (e.message ?: "") }
             finally { busy = false }
         }
     }
@@ -82,7 +82,7 @@ internal fun LocalBackupScreen(onBack: () -> Unit) {
     }
     restore?.let { uri ->
         AlertDialog(onDismissRequest = { restore = null }, text = { Text(l[3]) },
-            confirmButton = { TextButton(onClick = { restore = null; operate { CloudBackupManager.restoreFromUri(context, uri) } }) { Text(stringResource(R.string.cloud_restore)) } },
+            confirmButton = { TextButton(onClick = { restore = null; operate(reload = true) { CloudBackupManager.restoreFromUri(context, uri) } }) { Text(stringResource(R.string.cloud_restore)) } },
             dismissButton = { TextButton(onClick = { restore = null }) { Text(stringResource(R.string.cancel)) } })
     }
 }
