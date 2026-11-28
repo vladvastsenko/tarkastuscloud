@@ -87,7 +87,12 @@ fun CloudBackupScreen(onBack: () -> Unit) {
                     selectedBackupUri = found.firstOrNull()?.uri?.toString()
                     status = if (found.isEmpty()) context.getString(R.string.cloud_no_found)
                         else context.getString(R.string.cloud_found_backups, found.size)
-                }.onFailure { error -> status = context.getString(R.string.cloud_read_error, error.message ?: context.getString(R.string.cloud_unknown_error)) }
+                }.onFailure { error ->
+                    if (error is kotlinx.coroutines.CancellationException) throw error
+                    backups = emptyList()
+                    selectedBackupUri = null
+                    status = context.getString(R.string.cloud_read_error, error.message ?: context.getString(R.string.cloud_unknown_error))
+                }
         } else {
             backups = emptyList()
             selectedBackupUri = null
@@ -145,7 +150,7 @@ fun CloudBackupScreen(onBack: () -> Unit) {
             it.uri.toString() == saved && it.isReadPermission && it.isWritePermission
         }
     } == true
-    val selectedTree = folderUri?.takeIf { hasFolderPermission }?.let(Uri::parse)
+    val selectedTree = folderUri?.takeIf { hasFolderPermission && !foldersOverlap(it, privateBackupUri) }?.let(Uri::parse)
     val selectedBackup = backups.firstOrNull { it.uri.toString() == selectedBackupUri }?.takeIf { privateBackupTree != null }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -154,7 +159,7 @@ fun CloudBackupScreen(onBack: () -> Unit) {
         Text(stringResource(R.string.cloud_intro))
         if (busy) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { CircularProgressIndicator(); Text(stringResource(R.string.cloud_processing)) }
         Text(status, style = MaterialTheme.typography.bodyMedium)
-        Text(if (folderUri.isNullOrBlank()) context.getString(R.string.cloud_folder_missing) else if (!hasFolderPermission) context.getString(R.string.cloud_folder_access_denied) else context.getString(R.string.cloud_folder_selected),
+        Text(if (folderUri.isNullOrBlank()) context.getString(R.string.cloud_folder_missing) else if (!hasFolderPermission || foldersOverlap(folderUri, privateBackupUri)) context.getString(R.string.cloud_folder_access_denied) else context.getString(R.string.cloud_folder_selected),
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
         OutlinedButton(onClick = { folderPicker.launch(null) }, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
             Text(stringResource(R.string.cloud_choose_folder))
