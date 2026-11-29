@@ -75,6 +75,30 @@ fun CloudBackupScreen(onBack: () -> Unit) {
     var showRestoreConfirmation by remember { mutableStateOf(false) }
     var showSyncConfirmation by remember { mutableStateOf(false) }
     var showShareGuide by remember { mutableStateOf(false) }
+    val labels = when (fi.vladi.tarkastuspoytakirja.AppLanguage.selected(context)) {
+        "ru" -> listOf("Общая синхронизация", "Личные резервные копии", "Передаются рабочие отчёты, фотографии, заказчики, объекты и PDF. Личные настройки и шаблоны не передаются.", "Последняя синхронизация")
+        "fi" -> listOf("Yhteinen synkronointi", "Henkilökohtaiset varmuuskopiot", "Jaetaan työraportit, kuvat, asiakkaat, kohteet ja PDF-tiedostot. Henkilökohtaisia asetuksia ja malleja ei jaeta.", "Viimeisin synkronointi")
+        "sv" -> listOf("Gemensam synkronisering", "Personliga säkerhetskopior", "Rapporter, foton, kunder, objekt och PDF-filer delas. Personliga inställningar och mallar delas inte.", "Senaste synkronisering")
+        "nb" -> listOf("Felles synkronisering", "Personlige sikkerhetskopier", "Rapporter, bilder, kunder, objekter og PDF-filer deles. Personlige innstillinger og maler deles ikke.", "Siste synkronisering")
+        "da" -> listOf("Fælles synkronisering", "Personlige sikkerhedskopier", "Rapporter, fotos, kunder, objekter og PDF-filer deles. Personlige indstillinger og skabeloner deles ikke.", "Seneste synkronisering")
+        "et" -> listOf("Ühine sünkroonimine", "Isiklikud varukoopiad", "Jagatakse aruandeid, fotosid, kliente, objekte ja PDF-faile. Isiklikke seadeid ega malle ei jagata.", "Viimane sünkroonimine")
+        "lv" -> listOf("Kopīgā sinhronizācija", "Personīgās rezerves kopijas", "Tiek kopīgoti pārskati, fotoattēli, klienti, objekti un PDF faili. Personīgie iestatījumi un veidnes netiek kopīgoti.", "Pēdējā sinhronizācija")
+        "lt" -> listOf("Bendras sinchronizavimas", "Asmeninės atsarginės kopijos", "Bendrinamos ataskaitos, nuotraukos, klientai, objektai ir PDF failai. Asmeniniai nustatymai ir šablonai nebendrinami.", "Paskutinis sinchronizavimas")
+        "fr" -> listOf("Synchronisation partagée", "Sauvegardes personnelles", "Les rapports, photos, clients, sites et PDF sont partagés. Les paramètres personnels et modèles ne le sont pas.", "Dernière synchronisation")
+        "es" -> listOf("Sincronización compartida", "Copias personales", "Se comparten informes, fotos, clientes, obras y PDF. No se comparten ajustes personales ni plantillas.", "Última sincronización")
+        "it" -> listOf("Sincronizzazione condivisa", "Backup personali", "Si condividono rapporti, foto, clienti, siti e PDF. Impostazioni personali e modelli non sono condivisi.", "Ultima sincronizzazione")
+        "de" -> listOf("Gemeinsame Synchronisierung", "Persönliche Sicherungen", "Berichte, Fotos, Kunden, Objekte und PDFs werden geteilt. Persönliche Einstellungen und Vorlagen nicht.", "Letzte Synchronisierung")
+        "pl" -> listOf("Wspólna synchronizacja", "Osobiste kopie zapasowe", "Udostępniane są raporty, zdjęcia, klienci, obiekty i PDF. Ustawienia osobiste i szablony nie są udostępniane.", "Ostatnia synchronizacja")
+        else -> listOf("Shared synchronization", "Personal backups", "Work reports, photos, customers, sites and PDFs are shared. Personal settings and templates are not shared.", "Last synchronization")
+    }
+    var syncStatus by remember(uid, folderUri) { mutableStateOf("") }
+    var lastSync by remember(uid, folderUri) { mutableStateOf(preferences.getLong("last_sync_" + folderUri, 0L)) }
+    var sharedName by remember(folderUri) { mutableStateOf<String?>(null) }
+    var privateName by remember(privateBackupUri) { mutableStateOf<String?>(null) }
+    LaunchedEffect(folderUri, privateBackupUri) {
+        sharedName = withContext(Dispatchers.IO) { folderUri?.let { runCatching { androidx.documentfile.provider.DocumentFile.fromTreeUri(context, Uri.parse(it))?.name }.getOrNull() } }
+        privateName = withContext(Dispatchers.IO) { privateBackupUri?.let { runCatching { androidx.documentfile.provider.DocumentFile.fromTreeUri(context, Uri.parse(it))?.name }.getOrNull() } }
+    }
     val scope = rememberCoroutineScope()
     androidx.activity.compose.BackHandler { if (!busy) onBack() }
 
@@ -113,9 +137,9 @@ fun CloudBackupScreen(onBack: () -> Unit) {
                 !foldersOverlap(uri.toString(), privateBackupUri)) {
                 preferences.edit().putString(DRIVE_TREE_URI, uri.toString()).apply()
                 folderUri = uri.toString()
-                status = context.getString(R.string.cloud_drive_selected)
+                syncStatus = context.getString(R.string.cloud_drive_selected)
             } else {
-                status = context.getString(R.string.cloud_folder_access_denied)
+                syncStatus = context.getString(R.string.cloud_folder_access_denied)
             }
         }
     }
@@ -156,9 +180,11 @@ fun CloudBackupScreen(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedButton(onClick = onBack, enabled = !busy) { Text(stringResource(R.string.cloud_back)) }
         Text(stringResource(R.string.cloud_title), style = MaterialTheme.typography.headlineMedium)
-        Text(stringResource(R.string.cloud_intro))
+        Text(labels[0], style = MaterialTheme.typography.titleLarge)
         if (busy) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { CircularProgressIndicator(); Text(stringResource(R.string.cloud_processing)) }
-        Text(status, style = MaterialTheme.typography.bodyMedium)
+        if (syncStatus.isNotBlank()) Text(syncStatus, style = MaterialTheme.typography.bodyMedium)
+        if (lastSync > 0L) Text(labels[3] + ": " + java.text.DateFormat.getDateTimeInstance().format(java.util.Date(lastSync)))
+        if (selectedTree != null) sharedName?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
         Text(if (folderUri.isNullOrBlank()) context.getString(R.string.cloud_folder_missing) else if (!hasFolderPermission || foldersOverlap(folderUri, privateBackupUri)) context.getString(R.string.cloud_folder_access_denied) else context.getString(R.string.cloud_folder_selected),
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
         OutlinedButton(onClick = { folderPicker.launch(null) }, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
@@ -177,9 +203,14 @@ fun CloudBackupScreen(onBack: () -> Unit) {
             modifier = Modifier.fillMaxWidth(),
             enabled = !busy
         ) { Text(stringResource(R.string.cloud_sync_now)) }
-        Text(stringResource(R.string.cloud_sync_hint),
+        Text(labels[2],
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
+        Text(stringResource(R.string.cloud_sync_warning), style = MaterialTheme.typography.bodySmall)
+        androidx.compose.material3.HorizontalDivider()
+        Text(labels[1], style = MaterialTheme.typography.titleLarge)
+        Text(status, style = MaterialTheme.typography.bodyMedium)
+        if (privateBackupTree != null) privateName?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
         OutlinedButton(onClick = { privateBackupPicker.launch(null) }, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
             Text(stringResource(R.string.cloud_choose_private_backup_folder))
         }
@@ -227,8 +258,7 @@ fun CloudBackupScreen(onBack: () -> Unit) {
         if (restoreCompleted) Button(onClick = { (context as? Activity)?.recreate() }, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.cloud_reload))
         }
-        Text(stringResource(R.string.cloud_sync_warning),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedButton(onClick = onBack, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.cloud_back)) }
         Spacer(Modifier.height(8.dp))
     }
 
@@ -265,8 +295,10 @@ fun CloudBackupScreen(onBack: () -> Unit) {
                     busy = true
                     restoreCompleted = false
                     scope.launch {
-                        status = try {
+                        syncStatus = try {
                             withContext(Dispatchers.IO) { CloudSyncManager.sync(context, uri) }.let { result ->
+                                lastSync = System.currentTimeMillis()
+                                preferences.edit().putLong("last_sync_" + folderUri, lastSync).apply()
                                 context.getString(R.string.cloud_sync_complete, result.uploaded, result.downloaded, result.deleted, result.conflicts, result.pdfFoundLocal, result.pdfFoundDrive, result.pdfUploaded, result.pdfDownloaded, result.pdfDeleted, result.pdfConflicts)
                             }
                         } catch (error: Throwable) {

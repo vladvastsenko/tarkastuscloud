@@ -121,7 +121,7 @@ object CloudBackupManager {
                 throw error
             }
             val pdfCount = copyPdfExportsToDrive(context, folder)
-            return "$displayName; PDF-tiedostoja: $pdfCount"
+            return "$displayName; PDF: $pdfCount"
         } finally {
             tempZip.delete()
         }
