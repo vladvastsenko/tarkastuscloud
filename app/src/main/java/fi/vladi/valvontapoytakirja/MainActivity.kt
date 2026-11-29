@@ -197,6 +197,15 @@ private fun UnifiedLauncher(onSignOut: () -> Unit, registrationCheckout: Boolean
     var showLocalBackup by rememberSaveable { mutableStateOf(false) }
     val consent = remember(context) { if (BuildConfig.OFFLINE_PREVIEW) null else AdConsentManager(context as android.app.Activity) }
     LaunchedEffect(consent) { consent?.request() }
+    val checkoutState = androidx.compose.runtime.rememberUpdatedState(registrationCheckout)
+    val interstitial = remember(context, premium, consent) {
+        PdfInterstitialManager(context as ComponentActivity) {
+            pdfAdsAllowed(premium, consent, checkoutState.value)
+        }
+    }
+    val pdfAdsEnabled = pdfAdsAllowed(premium, consent, registrationCheckout)
+    androidx.compose.runtime.SideEffect { interstitial.updateAllowed(pdfAdsEnabled) }
+    DisposableEffect(interstitial) { onDispose { interstitial.close() } }
     var showSharedSettings by rememberSaveable { mutableStateOf(false) }
     var showManagement by rememberSaveable { mutableStateOf(false) }
     var showCloudBackup by rememberSaveable { mutableStateOf(false) }
@@ -249,7 +258,10 @@ private fun UnifiedLauncher(onSignOut: () -> Unit, registrationCheckout: Boolean
     } else {
         fi.vladi.tarkastuspoytakirja.TarkastusApp(
             onManagement = { showManagement = true },
-            homeFooter = { if (consent?.canRequestAds == true && !premium.active) CloudAdMobBanner() }
+            homeFooter = {
+                PdfInterstitialReportList(interstitial)
+                if (consent?.canRequestAds == true && !premium.active) CloudAdMobBanner()
+            }
         )
     }
 }
