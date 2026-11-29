@@ -78,7 +78,7 @@ internal fun LocalBackupScreen(onBack: () -> Unit) {
         }
         if (busy) CircularProgressIndicator()
         Text(status)
-        TextButton(onClick = onBack, enabled = !busy) { Text(stringResource(R.string.back)) }
+        OutlinedButton(onClick = onBack, enabled = !busy) { Text(stringResource(R.string.back)) }
     }
     restore?.let { uri ->
         AlertDialog(onDismissRequest = { restore = null }, text = { Text(l[3]) },

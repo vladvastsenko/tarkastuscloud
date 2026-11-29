@@ -64,6 +64,6 @@ internal fun PremiumManagementScreen(controller: PremiumController, onBack: () -
                 colors = ButtonDefaults.buttonColors(containerColor = androidx.compose.ui.graphics.Color(0xFFC8E6C9), contentColor = androidx.compose.ui.graphics.Color(0xFF173D20))) {
                 Text(stringResource(R.string.guest_continue))
             }
-        } else TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
+        } else OutlinedButton(onClick = onBack) { Text(stringResource(R.string.back)) }
     }
 }

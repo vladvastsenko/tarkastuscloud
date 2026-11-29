@@ -21,8 +21,7 @@ internal fun UserGuideScreen(onBack: () -> Unit) {
     val guide = UserGuideTexts.content[language] ?: UserGuideTexts.content["en"].orEmpty()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TextButton(onClick = onBack) { Text("← " + stringResource(R.string.back)) }
-        Text(stringResource(R.string.user_guide_title), style = MaterialTheme.typography.headlineMedium)
+        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("← " + stringResource(R.string.back)) }
         Button(
             onClick = { uriHandler.openUri("https://vladi.fi/tarkastus/manual/") },
             modifier = Modifier.fillMaxWidth()
@@ -44,6 +43,22 @@ internal fun UserGuideScreen(onBack: () -> Unit) {
                 else -> "Full user guide"
             })
         }
+        Text(when (language) {
+            "ru" -> "Краткая инструкция"
+            "fi" -> "Pikaohje"
+            "sv" -> "Snabbguide"
+            "nb" -> "Hurtigveiledning"
+            "da" -> "Kort vejledning"
+            "et" -> "Lühijuhend"
+            "lv" -> "Īsā instrukcija"
+            "lt" -> "Trumpa instrukcija"
+            "fr" -> "Guide rapide"
+            "es" -> "Guía rápida"
+            "it" -> "Guida rapida"
+            "de" -> "Kurzanleitung"
+            "pl" -> "Krótka instrukcja"
+            else -> "Quick guide"
+        }, style = MaterialTheme.typography.headlineMedium)
         guide.lines().filter { it.isNotBlank() }.forEach { line ->
             val title = line.substringBefore("|")
             val body = line.substringAfter("|", "")

@@ -380,7 +380,7 @@ private fun HomeScreen(
         } else {
         Text(stringResource(R.string.report_title_localized), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text(stringResource(R.string.loc3_general_intro))
-        TextButton(onClick = onBackToDocumentSelection) { Text(stringResource(R.string.ui_back_reports)) }
+        OutlinedButton(onClick = onBackToDocumentSelection) { Text(stringResource(R.string.ui_back_reports)) }
         }
         var typeMenu by remember { mutableStateOf(false) }
         val language = AppLanguage.selected(LocalContext.current)
@@ -515,7 +515,7 @@ private fun EditorScreen(
         }
 
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = onBack) { Text(stringResource(R.string.ui_back)) }
+            OutlinedButton(onClick = onBack) { Text(stringResource(R.string.ui_back)) }
             Spacer(Modifier.weight(1f))
             Button(onClick = onExport) { Text(stringResource(R.string.ui_create_pdf)) }
         }
@@ -913,7 +913,7 @@ private fun PhotoMarkupEditor(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.loc3_photo_edit_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = onCancel) { Text(stringResource(R.string.ui_back_plain)) }
+            OutlinedButton(onClick = onCancel) { Text(stringResource(R.string.ui_back_plain)) }
         }
         Text(stringResource(R.string.ui_draw_hint))
         if (loadedBitmap != null) {

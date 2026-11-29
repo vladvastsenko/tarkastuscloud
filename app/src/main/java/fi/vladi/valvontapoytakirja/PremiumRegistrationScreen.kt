@@ -42,6 +42,6 @@ internal fun PremiumRegistrationScreen(onContinue: () -> Unit, onBack: () -> Uni
         Text(stringResource(R.string.cloud_sync))
         Button(onClick = onContinue, modifier = Modifier.fillMaxWidth()) { Text(terms.second) }
         Button(onClick = onFree, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC8E6C9), contentColor = Color(0xFF173D20)), modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.guest_continue)) }
-        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.back)) }
+        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.back)) }
     }
 }

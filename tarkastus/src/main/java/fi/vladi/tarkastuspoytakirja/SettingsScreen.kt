@@ -60,7 +60,7 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = onBack) { Text(stringResource(R.string.settings_back)) }
+            OutlinedButton(onClick = onBack) { Text(stringResource(R.string.settings_back)) }
             Text(stringResource(R.string.settings_settings), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         }
 
