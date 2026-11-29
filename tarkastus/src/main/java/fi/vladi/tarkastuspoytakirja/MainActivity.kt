@@ -422,8 +422,12 @@ private fun HomeScreen(
                         Text(report.siteAddress.ifBlank { stringResource(R.string.new_report_fallback) }, fontWeight = FontWeight.SemiBold)
                         if (report.folderPath.isNotBlank()) Text(stringResource(R.string.loc3_folder) + report.folderPath, style = MaterialTheme.typography.bodySmall)
                         Text(stringResource(R.string.loc4_inspection_date_prefix, report.inspectionDate.ifBlank { "—" }))
-                        Text(stringResource(R.string.loc4_observation_count, report.observations.size), style = MaterialTheme.typography.bodySmall)
-                        TextButton(onClick = { onDelete(report) }) { Text(stringResource(R.string.ui_delete)) }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) {
+                                Text(stringResource(R.string.loc4_observation_count, report.observations.size), style = MaterialTheme.typography.bodySmall)
+                            }
+                            DeleteReportIconButton(onClick = { onDelete(report) })
+                        }
                     }
                 }
             }
