@@ -7,6 +7,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -15,12 +16,34 @@ import fi.vladi.tarkastuspoytakirja.AppLanguage
 @Composable
 internal fun UserGuideScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
     val language = AppLanguage.selected(context)
     val guide = UserGuideTexts.content[language] ?: UserGuideTexts.content["en"].orEmpty()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TextButton(onClick = onBack) { Text("← " + stringResource(R.string.back)) }
         Text(stringResource(R.string.user_guide_title), style = MaterialTheme.typography.headlineMedium)
+        Button(
+            onClick = { uriHandler.openUri("https://vladi.fi/tarkastus/manual/") },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(when (language) {
+                "ru" -> "Полное руководство пользователя"
+                "fi" -> "Täydellinen käyttöopas"
+                "sv" -> "Fullständig användarhandbok"
+                "nb" -> "Fullstendig brukerveiledning"
+                "da" -> "Komplet brugervejledning"
+                "et" -> "Täielik kasutusjuhend"
+                "lv" -> "Pilna lietotāja rokasgrāmata"
+                "lt" -> "Išsamus naudotojo vadovas"
+                "fr" -> "Guide utilisateur complet"
+                "es" -> "Manual de usuario completo"
+                "it" -> "Manuale utente completo"
+                "de" -> "Vollständiges Benutzerhandbuch"
+                "pl" -> "Pełna instrukcja obsługi"
+                else -> "Full user guide"
+            })
+        }
         guide.lines().filter { it.isNotBlank() }.forEach { line ->
             val title = line.substringBefore("|")
             val body = line.substringAfter("|", "")
