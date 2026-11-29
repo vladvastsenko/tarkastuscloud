@@ -116,7 +116,7 @@ fun CloudBackupScreen(onBack: () -> Unit) {
                     if (error is kotlinx.coroutines.CancellationException) throw error
                     backups = emptyList()
                     selectedBackupUri = null
-                    status = context.getString(R.string.cloud_read_error, error.message ?: context.getString(R.string.cloud_unknown_error))
+                    status = context.getString(R.string.cloud_read_error, context.getString(R.string.cloud_unknown_error))
                 }
         } else {
             backups = emptyList()
@@ -231,7 +231,7 @@ fun CloudBackupScreen(onBack: () -> Unit) {
                             backups = refreshed
                             selectedBackupUri = refreshed.firstOrNull()?.uri?.toString()
                             context.getString(R.string.cloud_backup_saved, result).also { preferences.edit().putString("last_backup_status", it).apply() }
-                        } catch (error: Throwable) { if (error is kotlinx.coroutines.CancellationException) throw error; context.getString(R.string.cloud_backup_error, error.message ?: context.getString(R.string.cloud_unknown_error)) }
+                        } catch (error: Throwable) { if (error is kotlinx.coroutines.CancellationException) throw error; context.getString(R.string.cloud_backup_error, context.getString(R.string.cloud_unknown_error)) }
                         finally { busy = false }
                     }
                 }
@@ -337,7 +337,7 @@ fun CloudBackupScreen(onBack: () -> Unit) {
                             restoreCompleted = true
                             context.getString(R.string.cloud_restore_safety_copy, context.getString(R.string.cloud_restore_success), safetyCopy)
                         } catch (error: Throwable) { if (error is kotlinx.coroutines.CancellationException) throw error;
-                            context.getString(R.string.cloud_restore_error, error.message ?: context.getString(R.string.cloud_unknown_error))
+                            context.getString(R.string.cloud_restore_error, context.getString(R.string.cloud_unknown_error))
                         } finally { busy = false }
                     }
                 }) { Text(stringResource(R.string.cloud_restore)) }

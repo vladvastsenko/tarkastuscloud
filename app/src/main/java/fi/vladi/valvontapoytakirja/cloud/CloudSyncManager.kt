@@ -483,11 +483,11 @@ object CloudSyncManager {
                 error("Paikallista tiedostoa ei voitu varmuuskopioida: $path")
             }
             try {
+                check(!target.exists()) { "Local file appeared during replacement: $path" }
                 if (!temporary.renameTo(target)) error("Ladatun tiedoston käyttöönotto epäonnistui: $path")
                 backup.delete()
             } catch (error: Throwable) {
-                if (backup.exists()) {
-                    if (target.exists()) target.delete()
+                if (backup.exists() && !target.exists()) {
                     if (!backup.renameTo(target)) {
                         error("Tiedoston palautus epäonnistui; varmuuskopio on tallessa: ${backup.absolutePath}")
                     }
@@ -503,7 +503,7 @@ object CloudSyncManager {
         fi.vladi.valvontapoytakirja.PremiumAccess.requireCloud()
         val date = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())
         val safeName = path.replace('/', '_').replace('\\', '_')
-        val target = conflictRoot.createFile("application/octet-stream", "${safeName}_local_${date}.conflict")
+        val target = conflictRoot.createFile("application/octet-stream", "${safeName}_local_${date}_${java.util.UUID.randomUUID()}.conflict")
             ?: error("Ristiriitaisen version tallentaminen epäonnistui.")
         try {
             context.contentResolver.openOutputStream(target.uri, "w")?.use { output ->
