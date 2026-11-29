@@ -198,6 +198,43 @@ object CloudSyncManager {
             addAll(remoteFiles.keys)
             addAll(baselinePaths)
         }.sortedWith(compareBy<String> { if (customDocumentPath(it)) 1 else 0 }.thenBy { it })
+        // Preflight before any report or attachment is replaced.
+        val sharedLocal = localFiles.filterKeys { isSharedPath(it) }
+        val sharedRemote = remoteFiles.filterKeys {
+            isSharedPath(it) && (!customAttachmentPath(it) || it in remoteCustomAttachments)
+        }
+        val localHashes = sharedLocal.mapValues { sha256(it.value) }
+        val remoteHashes = sharedRemote.mapValues { sha256(context, it.value) }
+        val conflictingPaths = allPaths.filter { path ->
+            syncDecision(localHashes[path], remoteHashes[path],
+                oldBaseline.optString(path).takeIf { it.isNotBlank() }) == SyncDecision.CONFLICT
+        }
+        if (conflictingPaths.isNotEmpty()) {
+            val archive = File.createTempFile("shared_conflict_", ".zip", context.cacheDir)
+            try {
+                writeConflictArchive(archive, localHashes, remoteHashes,
+                    { path -> sharedLocal.getValue(path).inputStream() },
+                    { path -> context.contentResolver.openInputStream(sharedRemote.getValue(path).uri)
+                        ?: error("Cannot read remote conflict entry") })
+                check(localHashes.all { (path, hash) -> sha256(sharedLocal.getValue(path)) == hash })
+                check(remoteHashes.all { (path, hash) -> sha256(context, sharedRemote.getValue(path)) == hash })
+                fi.vladi.valvontapoytakirja.PremiumAccess.requireCloud()
+                val saved = conflictRoot.createFile("application/zip", "shared_conflict_" + java.util.UUID.randomUUID() + ".zip")
+                    ?: error("Cannot create conflict archive")
+                try {
+                    context.contentResolver.openOutputStream(saved.uri, "w")?.use { out ->
+                        archive.inputStream().use { it.copyTo(out) }
+                    } ?: error("Cannot write conflict archive")
+                    check(sha256(context, saved) == sha256(archive))
+                } catch (failure: Throwable) {
+                    saved.delete()
+                    throw failure
+                }
+            } finally {
+                archive.delete()
+            }
+            return Result(0, 0, 0, conflictingPaths.size)
+        }
         var uploaded = 0
         var downloaded = 0
         var deleted = 0
@@ -484,7 +521,7 @@ object CloudSyncManager {
             }
             try {
                 check(!target.exists()) { "Local file appeared during replacement: $path" }
-                if (!temporary.renameTo(target)) error("Ladatun tiedoston käyttöönotto epäonnistui: $path")
+                check(restoreInterruptedLocalFile(temporary, target)) { "Cannot publish downloaded file: $path" }
                 backup.delete()
             } catch (error: Throwable) {
                 if (backup.exists() && !target.exists()) {
@@ -496,6 +533,34 @@ object CloudSyncManager {
             }
         } finally {
             temporary.delete()
+        }
+    }
+
+    internal fun writeConflictArchive(
+        destination: File,
+        local: Map<String, String>,
+        remote: Map<String, String>,
+        openLocal: (String) -> java.io.InputStream,
+        openRemote: (String) -> java.io.InputStream
+    ) {
+        try {
+            java.util.zip.ZipOutputStream(destination.outputStream().buffered()).use { zip ->
+                fun writeSide(side: String, hashes: Map<String, String>, open: (String) -> java.io.InputStream) {
+                    for ((path, expected) in hashes.toSortedMap()) {
+                        require(isSharedPath(path))
+                        zip.putNextEntry(java.util.zip.ZipEntry("$side/$path"))
+                        val digest = MessageDigest.getInstance("SHA-256")
+                        java.security.DigestInputStream(open(path), digest).use { it.copyTo(zip) }
+                        check(digest.digest().joinToString("") { "%02x".format(it) } == expected)
+                        zip.closeEntry()
+                    }
+                }
+                writeSide("local", local, openLocal)
+                writeSide("remote", remote, openRemote)
+            }
+        } catch (failure: Throwable) {
+            destination.delete()
+            throw failure
         }
     }
 
