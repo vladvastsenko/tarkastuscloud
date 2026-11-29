@@ -278,7 +278,7 @@ fun CloudBackupScreen(onBack: () -> Unit) {
                     showShareGuide = false
                     val driveIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://drive.google.com/drive/my-drive"))
                     runCatching { context.startActivity(Intent.createChooser(driveIntent, null)) }
-                        .onFailure { status = context.getString(R.string.cloud_read_error, it.message ?: context.getString(R.string.cloud_unknown_error)) }
+                        .onFailure { syncStatus = context.getString(R.string.cloud_read_error, context.getString(R.string.cloud_unknown_error)); android.util.Log.w("TarkastusSync", "Cannot open Drive", it) }
                 }) { Text(stringResource(R.string.cloud_share_open_drive)) }
             },
             dismissButton = { TextButton(onClick = { showShareGuide = false }) {
@@ -305,7 +305,7 @@ fun CloudBackupScreen(onBack: () -> Unit) {
                                 lastSyncCounts = listOf(result.uploaded, result.downloaded, result.deleted, result.conflicts, result.pdfFoundLocal, result.pdfFoundDrive, result.pdfUploaded, result.pdfDownloaded, result.pdfDeleted, result.pdfConflicts).joinToString(",")
                                 preferences.edit().putLong("last_sync_" + folderUri, lastSync)
                                     .putString("last_sync_counts_" + folderUri, lastSyncCounts).apply()
-                                context.getString(R.string.cloud_sync_complete, result.uploaded, result.downloaded, result.deleted, result.conflicts, result.pdfFoundLocal, result.pdfFoundDrive, result.pdfUploaded, result.pdfDownloaded, result.pdfDeleted, result.pdfConflicts)
+                                ""
                             }
                         } catch (error: Throwable) { if (error is kotlinx.coroutines.CancellationException) throw error;
                             context.getString(R.string.cloud_sync_error, context.getString(R.string.cloud_unknown_error)).also { android.util.Log.w("TarkastusSync", "Synchronization failed", error) }

@@ -412,7 +412,9 @@ object CloudSyncManager {
             }
             // Rename the verified old file rather than deleting it. Keep its
             // original name in the recovery suffix so a later sync can restore it.
-            val current = parent.findFile(name)?.takeIf { it.isFile }
+            val candidates = parent.listFiles().filter { it.name == name }
+            check(candidates.size <= 1 && candidates.all { it.isFile }) { "Ambiguous Drive file during staging: $path" }
+            val current = candidates.singleOrNull()
             check(current?.let { sha256(context, it) } == originalHash) { "Drive file changed during staging: $path" }
             val backupName = name + ".sync_backup"
             parent.findFile(backupName)?.let { pending ->
@@ -422,6 +424,7 @@ object CloudSyncManager {
             }
             if (existing != null) {
                 check(current != null && current.renameTo(backupName)) { "Cannot preserve Drive file: $path" }
+                check(sha256(context, current) == originalHash) { "Drive revision changed during rename: $path" }
             }
             try {
                 check(staged.renameTo(name)) { "Cannot publish staged Drive file: $path" }
