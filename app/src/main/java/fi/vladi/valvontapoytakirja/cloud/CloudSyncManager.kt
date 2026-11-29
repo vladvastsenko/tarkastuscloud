@@ -514,15 +514,18 @@ object CloudSyncManager {
 
     private fun saveConflict(context: Context, conflictRoot: DocumentFile, path: String, localFile: File) {
         fi.vladi.valvontapoytakirja.PremiumAccess.requireCloud()
-        val date = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())
+        val expectedHash = sha256(localFile)
         val safeName = path.replace('/', '_').replace('\\', '_')
-        val target = conflictRoot.createFile("application/octet-stream", "${safeName}_local_${date}_${java.util.UUID.randomUUID()}.conflict")
+        val name = "${safeName}_local_${expectedHash}.conflict"
+        // Repeated syncs of an unresolved conflict need only one verified copy.
+        if (conflictRoot.listFiles().any { it.isFile && it.name == name && sha256(context, it) == expectedHash }) return
+        val target = conflictRoot.createFile("application/octet-stream", name)
             ?: error("Ristiriitaisen version tallentaminen epäonnistui.")
         try {
             context.contentResolver.openOutputStream(target.uri, "w")?.use { output ->
                 localFile.inputStream().buffered().use { input -> input.copyTo(output) }
             } ?: error("Ristiriitaisen version kirjoittaminen epäonnistui.")
-            check(sha256(context, target) == sha256(localFile)) { "Conflict copy checksum mismatch" }
+            check(sha256(context, target) == expectedHash) { "Conflict copy checksum mismatch" }
         } catch (error: Throwable) {
             target.delete()
             throw error
