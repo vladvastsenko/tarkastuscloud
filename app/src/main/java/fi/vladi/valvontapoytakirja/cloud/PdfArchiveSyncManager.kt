@@ -25,6 +25,13 @@ internal object PdfArchiveSyncManager {
     private const val PDF_DIRECTORY = "Raportit/PDF"
     private const val REMOTE_FOLDER = "TarkastusCloud_PDF"
 
+    internal val pdfFolderName: String get() = REMOTE_FOLDER
+
+    internal fun openPdfFolder(root: DocumentFile): DocumentFile =
+        root.findFile(REMOTE_FOLDER)?.takeIf { it.isDirectory }
+            ?: root.createDirectory(REMOTE_FOLDER)
+            ?: error("Cannot open shared PDF folder")
+
     data class Result(
         val uploaded: Int = 0,
         val downloaded: Int = 0,

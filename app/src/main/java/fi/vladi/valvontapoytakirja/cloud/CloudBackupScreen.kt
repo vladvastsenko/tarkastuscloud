@@ -176,6 +176,37 @@ fun CloudBackupScreen(onBack: () -> Unit) {
         }
     } == true
     val selectedTree = folderUri?.takeIf { hasFolderPermission && !foldersOverlap(it, privateBackupUri) }?.let(Uri::parse)
+    val openPdfLabel = when (fi.vladi.tarkastuspoytakirja.AppLanguage.selected(context)) {
+        "ru" -> "Открыть общую папку PDF"
+        "fi" -> "Avaa yhteinen PDF-kansio"
+        "sv" -> "Öppna gemensam PDF-mapp"
+        "nb", "no" -> "Åpne felles PDF-mappe"
+        "da" -> "Åbn fælles PDF-mappe"
+        "et" -> "Ava ühine PDF-kaust"
+        "lv" -> "Atvērt kopīgo PDF mapi"
+        "lt" -> "Atidaryti bendrą PDF aplanką"
+        "fr" -> "Ouvrir le dossier PDF partagé"
+        "es" -> "Abrir carpeta PDF compartida"
+        "it" -> "Apri cartella PDF condivisa"
+        "de" -> "Gemeinsamen PDF-Ordner öffnen"
+        "pl" -> "Otwórz wspólny folder PDF"
+        else -> "Open shared PDF folder"
+    }
+    var pdfFolder by remember(folderUri) { mutableStateOf<androidx.documentfile.provider.DocumentFile?>(null) }
+    var pdfChildren by remember(pdfFolder) { mutableStateOf<List<androidx.documentfile.provider.DocumentFile>>(emptyList()) }
+    LaunchedEffect(pdfFolder) {
+        val folder = pdfFolder ?: return@LaunchedEffect
+        try {
+            pdfChildren = withContext(Dispatchers.IO) {
+                folder.listFiles().filter { it.isDirectory || (it.isFile && it.name.orEmpty().endsWith(".pdf", ignoreCase = true)) }
+                    .sortedWith(compareBy<androidx.documentfile.provider.DocumentFile> { !it.isDirectory }.thenBy { it.name.orEmpty() })
+            }
+        } catch (error: Exception) {
+            if (error is kotlinx.coroutines.CancellationException) throw error
+            syncStatus = context.getString(R.string.cloud_read_error, context.getString(R.string.cloud_unknown_error))
+            pdfFolder = null
+        }
+    }
     val selectedBackup = backups.firstOrNull { it.uri.toString() == selectedBackupUri }?.takeIf { privateBackupTree != null }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -193,6 +224,24 @@ fun CloudBackupScreen(onBack: () -> Unit) {
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
         OutlinedButton(onClick = { folderPicker.launch(null) }, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
             Text(stringResource(R.string.cloud_choose_folder))
+        }
+        if (selectedTree != null) {
+            OutlinedButton(onClick = {
+                busy = true
+                scope.launch {
+                    try {
+                        pdfFolder = withContext(Dispatchers.IO) {
+                            fi.vladi.valvontapoytakirja.PremiumAccess.requireCloud()
+                            val root = androidx.documentfile.provider.DocumentFile.fromTreeUri(context, selectedTree)
+                                ?: error("Shared folder unavailable")
+                            PdfArchiveSyncManager.openPdfFolder(root)
+                        }
+                    } catch (error: Exception) {
+                        if (error is kotlinx.coroutines.CancellationException) throw error
+                        syncStatus = context.getString(R.string.cloud_read_error, context.getString(R.string.cloud_unknown_error))
+                    } finally { busy = false }
+                }
+            }, modifier = Modifier.fillMaxWidth(), enabled = !busy) { Text(openPdfLabel) }
         }
         Text(stringResource(R.string.cloud_team_access_title), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.cloud_team_access_hint), style = MaterialTheme.typography.bodySmall)
@@ -264,6 +313,36 @@ fun CloudBackupScreen(onBack: () -> Unit) {
         }
         OutlinedButton(onClick = onBack, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.cloud_back)) }
         Spacer(Modifier.height(8.dp))
+    }
+
+    pdfFolder?.let { folder ->
+        AlertDialog(
+            onDismissRequest = { pdfFolder = null },
+            title = { Text(folder.name ?: openPdfLabel) },
+            text = {
+                Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                    pdfChildren.forEach { child ->
+                        TextButton(onClick = {
+                            if (child.isDirectory) pdfFolder = child
+                            else runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(child.uri, "application/pdf")
+                                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                            }.onFailure {
+                                pdfFolder = null
+                                syncStatus = context.getString(R.string.cloud_read_error, context.getString(R.string.cloud_unknown_error))
+                            }
+                        }) { Text((if (child.isDirectory) "📁 " else "PDF · ") + child.name.orEmpty()) }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { pdfFolder = null }) { Text(stringResource(R.string.cloud_back)) } },
+            dismissButton = {
+                val parent = folder.parentFile
+                if (parent != null && folder.name != PdfArchiveSyncManager.pdfFolderName) {
+                    TextButton(onClick = { pdfFolder = parent }) { Text("↑") }
+                }
+            }
+        )
     }
 
     if (showShareGuide) {
