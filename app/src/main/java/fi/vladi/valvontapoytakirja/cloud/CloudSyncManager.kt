@@ -293,7 +293,9 @@ object CloudSyncManager {
                 check(backup.renameTo(original)) { "Drive recovery failed: $path" }
             }
         }
-        directory.listFiles().forEach { child ->
+        val children = directory.listFiles()
+        check(children.filter { it.isDirectory || (it.isFile && !it.name.orEmpty().endsWith(".sync_tmp") && !it.name.orEmpty().endsWith(".sync_backup")) }.groupBy { it.name }.none { it.value.size > 1 }) { "Ambiguous Drive directory: $prefix" }
+        children.forEach { child ->
             val name = child.name ?: return@forEach
             val path = if (prefix.isEmpty()) name else "$prefix/$name"
             if (child.isDirectory && !(prefix.isEmpty() && name == "Versions")) {
@@ -419,13 +421,13 @@ object CloudSyncManager {
                 check(pending.renameTo(archivedName)) { "Cannot preserve unresolved Drive backup: $path" }
             }
             if (existing != null) {
-                check(existing.renameTo(backupName)) { "Cannot preserve Drive file: $path" }
+                check(current != null && current.renameTo(backupName)) { "Cannot preserve Drive file: $path" }
             }
             try {
                 check(staged.renameTo(name)) { "Cannot publish staged Drive file: $path" }
-                val published = parent.findFile(name) ?: error("Published file missing: $path")
+                val published = parent.listFiles().filter { it.name == name }.singleOrNull() ?: error("Ambiguous published file: $path")
                 check(sha256(context, published) == sha256(source)) { "Published checksum mismatch: $path" }
-                parent.findFile(backupName)?.delete()
+                // Keep the previous revision; another device may be replacing the shared file.
             } catch (error: Throwable) {
                 if (parent.findFile(name) == null) parent.findFile(backupName)?.renameTo(name)
                 throw error

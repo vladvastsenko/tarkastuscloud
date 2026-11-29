@@ -92,6 +92,7 @@ fun CloudBackupScreen(onBack: () -> Unit) {
         else -> listOf("Shared synchronization", "Personal backups", "Work reports, photos, customers, sites and PDFs are shared. Personal settings and templates are not shared.", "Last synchronization")
     }
     var syncStatus by remember(uid, folderUri) { mutableStateOf("") }
+    var lastSyncCounts by remember(uid, folderUri) { mutableStateOf(preferences.getString("last_sync_counts_" + folderUri, null)) }
     var lastSync by remember(uid, folderUri) { mutableStateOf(preferences.getLong("last_sync_" + folderUri, 0L)) }
     var sharedName by remember(folderUri) { mutableStateOf<String?>(null) }
     var privateName by remember(privateBackupUri) { mutableStateOf<String?>(null) }
@@ -183,6 +184,9 @@ fun CloudBackupScreen(onBack: () -> Unit) {
         Text(labels[0], style = MaterialTheme.typography.titleLarge)
         if (busy) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { CircularProgressIndicator(); Text(stringResource(R.string.cloud_processing)) }
         if (syncStatus.isNotBlank()) Text(syncStatus, style = MaterialTheme.typography.bodyMedium)
+        lastSyncCounts?.split(',')?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == 10 }?.let { counts ->
+            Text(context.getString(R.string.cloud_sync_complete, *counts.toTypedArray()), style = MaterialTheme.typography.bodyMedium)
+        }
         if (lastSync > 0L) Text(labels[3] + ": " + java.text.DateFormat.getDateTimeInstance().format(java.util.Date(lastSync)))
         if (selectedTree != null) sharedName?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
         Text(if (folderUri.isNullOrBlank()) context.getString(R.string.cloud_folder_missing) else if (!hasFolderPermission || foldersOverlap(folderUri, privateBackupUri)) context.getString(R.string.cloud_folder_access_denied) else context.getString(R.string.cloud_folder_selected),
@@ -199,7 +203,7 @@ fun CloudBackupScreen(onBack: () -> Unit) {
         ) { Text(stringResource(R.string.cloud_invite_teammate)) }
         Text(stringResource(R.string.cloud_invite_hint), style = MaterialTheme.typography.bodySmall)
         Button(
-            onClick = { if (selectedTree == null) status = context.getString(R.string.cloud_folder_access_denied) else showSyncConfirmation = true },
+            onClick = { if (selectedTree == null) syncStatus = context.getString(R.string.cloud_folder_access_denied) else showSyncConfirmation = true },
             modifier = Modifier.fillMaxWidth(),
             enabled = !busy
         ) { Text(stringResource(R.string.cloud_sync_now)) }
@@ -227,7 +231,7 @@ fun CloudBackupScreen(onBack: () -> Unit) {
                             backups = refreshed
                             selectedBackupUri = refreshed.firstOrNull()?.uri?.toString()
                             context.getString(R.string.cloud_backup_saved, result).also { preferences.edit().putString("last_backup_status", it).apply() }
-                        } catch (error: Throwable) { context.getString(R.string.cloud_backup_error, error.message ?: context.getString(R.string.cloud_unknown_error)) }
+                        } catch (error: Throwable) { if (error is kotlinx.coroutines.CancellationException) throw error; context.getString(R.string.cloud_backup_error, error.message ?: context.getString(R.string.cloud_unknown_error)) }
                         finally { busy = false }
                     }
                 }
@@ -298,11 +302,13 @@ fun CloudBackupScreen(onBack: () -> Unit) {
                         syncStatus = try {
                             withContext(Dispatchers.IO) { CloudSyncManager.sync(context, uri) }.let { result ->
                                 lastSync = System.currentTimeMillis()
-                                preferences.edit().putLong("last_sync_" + folderUri, lastSync).apply()
+                                lastSyncCounts = listOf(result.uploaded, result.downloaded, result.deleted, result.conflicts, result.pdfFoundLocal, result.pdfFoundDrive, result.pdfUploaded, result.pdfDownloaded, result.pdfDeleted, result.pdfConflicts).joinToString(",")
+                                preferences.edit().putLong("last_sync_" + folderUri, lastSync)
+                                    .putString("last_sync_counts_" + folderUri, lastSyncCounts).apply()
                                 context.getString(R.string.cloud_sync_complete, result.uploaded, result.downloaded, result.deleted, result.conflicts, result.pdfFoundLocal, result.pdfFoundDrive, result.pdfUploaded, result.pdfDownloaded, result.pdfDeleted, result.pdfConflicts)
                             }
-                        } catch (error: Throwable) {
-                            context.getString(R.string.cloud_sync_error, error.message ?: context.getString(R.string.cloud_unknown_error))
+                        } catch (error: Throwable) { if (error is kotlinx.coroutines.CancellationException) throw error;
+                            context.getString(R.string.cloud_sync_error, context.getString(R.string.cloud_unknown_error)).also { android.util.Log.w("TarkastusSync", "Synchronization failed", error) }
                         } finally { busy = false }
                     }
                 }) { Text(stringResource(R.string.cloud_sync_now)) }
@@ -330,7 +336,7 @@ fun CloudBackupScreen(onBack: () -> Unit) {
                             withContext(Dispatchers.IO) { CloudBackupManager.restoreCloudFromUri(context, backupToRestore.uri) }
                             restoreCompleted = true
                             context.getString(R.string.cloud_restore_safety_copy, context.getString(R.string.cloud_restore_success), safetyCopy)
-                        } catch (error: Throwable) {
+                        } catch (error: Throwable) { if (error is kotlinx.coroutines.CancellationException) throw error;
                             context.getString(R.string.cloud_restore_error, error.message ?: context.getString(R.string.cloud_unknown_error))
                         } finally { busy = false }
                     }
