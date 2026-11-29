@@ -158,7 +158,7 @@ object CloudSyncManager {
                 val target = File(backup.parentFile, backup.name.removeSuffix(".sync_backup"))
                 val relativePath = target.relativeTo(localRoot).invariantSeparatorsPath
                 if (isSharedPath(relativePath) && !target.exists()) {
-                    check(backup.renameTo(target)) {
+                    check(restoreInterruptedLocalFile(backup, target)) {
                         "Keskeytyneen synkronoinnin palautus epäonnistui: $relativePath"
                     }
                 } else if (isSharedPath(relativePath) && target.exists()) {
@@ -245,9 +245,9 @@ object CloudSyncManager {
                 SyncDecision.DOWNLOAD -> { download(context, requireNotNull(remote), localRoot, path, localHash, requireNotNull(remoteHash)); downloaded++ }
                 SyncDecision.CONFLICT -> {
                     saveConflict(context, conflictRoot, path, requireNotNull(local))
-                    download(context, requireNotNull(remote), localRoot, path, localHash, requireNotNull(remoteHash))
+                    // Keep both live revisions until an explicit conflict resolution.
+                    // Replacing a single file can detach photographs from its report.
                     conflicts++
-                    downloaded++
                 }
             }
 
@@ -488,7 +488,7 @@ object CloudSyncManager {
                 backup.delete()
             } catch (error: Throwable) {
                 if (backup.exists() && !target.exists()) {
-                    if (!backup.renameTo(target)) {
+                    if (!restoreInterruptedLocalFile(backup, target)) {
                         error("Tiedoston palautus epäonnistui; varmuuskopio on tallessa: ${backup.absolutePath}")
                     }
                 }
@@ -496,6 +496,19 @@ object CloudSyncManager {
             }
         } finally {
             temporary.delete()
+        }
+    }
+
+    internal fun restoreInterruptedLocalFile(backup: File, target: File): Boolean {
+        if (!backup.isFile || target.exists()) return false
+        // A hard link publishes without replacing a concurrently created target.
+        // Both files are in the same app-private directory.
+        return try {
+            java.nio.file.Files.createLink(target.toPath(), backup.toPath())
+            backup.delete()
+            true
+        } catch (_: java.io.IOException) {
+            false
         }
     }
 
