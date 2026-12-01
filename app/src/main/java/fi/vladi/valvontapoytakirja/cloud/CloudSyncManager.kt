@@ -85,6 +85,7 @@ object CloudSyncManager {
         if (parts.size < 2 || parts.any { it.isBlank() || it == "." || it == ".." || it.contains('\\') }) return false
         return when (parts.first()) {
             "custom_reports" -> customDocumentPath(path) || customAttachmentPath(path)
+            "site_plans" -> fi.vladi.tarkastuspoytakirja.plans.SitePlanStore.sharedPath(path)
             "customers", "customer_sites" -> parts.size == 2 &&
                 parts.last().endsWith(".json")
             "tarkastus_reports" ->

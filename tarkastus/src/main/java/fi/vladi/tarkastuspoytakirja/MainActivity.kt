@@ -672,6 +672,7 @@ private fun EditorScreen(
             onChange(report.copy(measurements = items))
         }
         }
+        if (report.siteId.isNotBlank()) fi.vladi.tarkastuspoytakirja.plans.SitePlanButton(report.siteId, editable = false)
         SectionTitle(stringResource(R.string.loc_observations_section))
         report.observations.forEachIndexed { index, observation ->
             Card(

@@ -319,6 +319,7 @@ fun SettingsScreen(
                             Text(stringResource(R.string.settings_extra_fields, site.fieldDefinitions.joinToString { it.label }), style = MaterialTheme.typography.bodySmall)
                         }
                         TextButton(onClick = { editingSite = site }) { Text(stringResource(R.string.settings_edit_site)) }
+                        fi.vladi.tarkastuspoytakirja.plans.SitePlanButton(site.id)
                     }
                 }
             }
