@@ -25,11 +25,11 @@ import java.io.FileOutputStream
 object ReportPdfGenerator {
     fun generate(context: Context, report: InspectionReport, settings: AppSettings = AppSettings()): File {
         val selectedLanguage = report.pdfLanguage.ifBlank { fi.vladi.tarkastuspoytakirja.AppLanguage.selected(context) }
-        val firstPass = render(report, settings, totalPages = null, language = selectedLanguage)
+        val firstPass = render(context, report, settings, totalPages = null, language = selectedLanguage)
         val totalPages = firstPass.second
         firstPass.first.close()
 
-        val finalPass = render(report, settings, totalPages, language = selectedLanguage)
+        val finalPass = render(context, report, settings, totalPages, language = selectedLanguage)
         val exportDirectory = File(context.cacheDir, "exports").apply { mkdirs() }
         val output = File(exportDirectory, PdfFileNames.name(selectedLanguage, fi.vladi.tarkastuspoytakirja.model.ReportTypes.title(report, selectedLanguage), report.siteAddress))
         try {
@@ -41,7 +41,7 @@ object ReportPdfGenerator {
         return output
     }
 
-    private fun render(report: InspectionReport, settings: AppSettings, totalPages: Int?, language: String): Pair<PdfDocument, Int> {
+    private fun render(context: Context, report: InspectionReport, settings: AppSettings, totalPages: Int?, language: String): Pair<PdfDocument, Int> {
         val document = PdfDocument()
         val freeform = report.reportType == "freeform"
         val logoPath = if (report.reportType == "freeform" && !report.useSharedSettings) "" else if (report.settingsSnapshotCreated) report.logoPath else report.logoPath.ifBlank { settings.logoPath }
@@ -99,11 +99,14 @@ object ReportPdfGenerator {
         val filledObservations = report.observations.filter {
             it.location.isNotBlank() || it.description.isNotBlank() || it.recommendedAction.isNotBlank() || it.photos.isNotEmpty() ||
                 it.status.isNotBlank() || it.priority.isNotBlank() || it.responsiblePerson.isNotBlank() ||
-                it.remediationDeadline.isNotBlank() || it.reinspectionDate.isNotBlank()
+                it.remediationDeadline.isNotBlank() || it.reinspectionDate.isNotBlank() || it.planPin?.valid() == true
         }
         if (filledObservations.isNotEmpty()) {
             if (!freeform) writer.section("TARKASTUSKOHTEET")
-            filledObservations.forEach { observation -> writer.observation(observation, freeform) }
+            filledObservations.forEach { observation ->
+                val markerNumber = if (observation.planPin?.valid() == true) report.observations.indexOfFirst { it.id == observation.id } + 1 else null
+                writer.observation(observation, freeform, markerNumber)
+            }
         }
         if (!freeform && report.summary.isNotBlank()) {
             writer.section("YHTEENVETO")
@@ -125,6 +128,16 @@ object ReportPdfGenerator {
             writer.labeledField("Sähköposti", inspectorEmail)
             if (!freeform) writer.labeledField("Tarkastuspäivä", report.inspectionDate)
             writer.signature(signature, signatureImagePath)
+        }
+        val markers = report.observations.mapIndexedNotNull { index, observation ->
+            observation.planPin?.takeIf { it.valid() }?.let {
+                fi.vladi.tarkastuspoytakirja.plans.NumberedPlanPin(index + 1, it, observation.status, observation.description)
+            }
+        }
+        markers.groupBy { it.pin.snapshotName }.values.forEach { group ->
+            val pin = group.first().pin
+            val bitmap = fi.vladi.tarkastuspoytakirja.plans.PlanPinStore.load(context, report.id, pin.snapshotName)
+            try { writer.planPage(pin.title, pin.page, bitmap, group) } finally { bitmap?.recycle() }
         }
         writer.finish()
         return document to writer.pageCount
@@ -285,7 +298,11 @@ object ReportPdfGenerator {
             spacer(8f)
         }
 
-        fun observation(observation: InspectionObservation, freeform: Boolean = false) {
+        fun observation(observation: InspectionObservation, freeform: Boolean = false, markerNumber: Int? = null) {
+            if (markerNumber != null) {
+                ensureSpace(40f)
+                drawWrapped("#$markerNumber · ${observation.planPin?.title.orEmpty()} (${(observation.planPin?.page ?: 0) + 1})", boldPaint, 14f)
+            }
             highlightedField("Tila / sijainti", observation.location)
             if (freeform) {
                 if (observation.description.isNotBlank()) drawWrapped(observation.description, bodyPaint, 14f)
@@ -479,6 +496,42 @@ object ReportPdfGenerator {
             }
             if (line.isNotEmpty()) lines += line
             return lines
+        }
+
+        fun planPage(name: String, index: Int, bitmap: Bitmap?, pins: List<fi.vladi.tarkastuspoytakirja.plans.NumberedPlanPin>) {
+            nextPage()
+            val planLabels = fi.vladi.tarkastuspoytakirja.plans.planLabels(language)
+            title(planLabels.plans)
+            drawWrapped("$name · ${index + 1}", boldPaint, 14f)
+            y += 14f
+            if (bitmap == null) {
+                drawWrapped(planLabels.error, bodyPaint, 14f)
+            } else {
+                val availableWidth = pageWidth - 2 * margin
+                val availableHeight = (pageHeight - 125f - y).coerceAtLeast(100f)
+                val scale = minOf(availableWidth / bitmap.width, availableHeight / bitmap.height)
+                val width = bitmap.width * scale
+                val height = bitmap.height * scale
+                val left = (pageWidth - width) / 2f
+                val rect = RectF(left, y, left + width, y + height)
+                page.canvas.drawBitmap(bitmap, null, rect, imagePaint)
+                val dot = Paint(Paint.ANTI_ALIAS_FLAG)
+                val text = Paint(boldPaint).apply { textSize = 9f; textAlign = Paint.Align.CENTER; color = Color.WHITE }
+                pins.forEach { marker ->
+                    val x = rect.left + rect.width() * marker.pin.x
+                    val yy = rect.top + rect.height() * marker.pin.y
+                    dot.color = Color.WHITE
+                    page.canvas.drawCircle(x, yy, 10.5f, dot)
+                    dot.color = fi.vladi.tarkastuspoytakirja.plans.PlanPinStore.color(marker.status)
+                    page.canvas.drawCircle(x, yy, 9f, dot)
+                    page.canvas.drawText(marker.number.toString(), x, yy - (text.ascent() + text.descent()) / 2f, text)
+                }
+                y += height + 12f
+            }
+            pins.forEach { marker ->
+                val status = FollowUpLabels.value(marker.status, language)
+                drawWrapped(listOf("#${marker.number}", status, marker.description).filter { it.isNotBlank() }.joinToString(" · "), bodyPaint, 14f)
+            }
         }
 
         fun finish() {

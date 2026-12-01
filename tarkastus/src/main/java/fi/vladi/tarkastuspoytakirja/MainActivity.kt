@@ -233,7 +233,7 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
                     checklist = template.checklist.map { it.copy(result = "") },
                     measurements = template.measurements.map { it.asTemplate() },
                     observations = if (template.observations.isEmpty()) listOf(InspectionObservation())
-                        else template.observations.map { it.copy(photos = emptyList(), status = "", remediationDeadline = "", reinspectionDate = "") }
+                        else template.observations.map { it.copy(photos = emptyList(), status = "", remediationDeadline = "", reinspectionDate = "", planPin = null) }
                 )))
             },
             onCreate = { type ->
@@ -688,6 +688,16 @@ private fun EditorScreen(
                                 Text(stringResource(R.string.ui_delete))
                             }
                         }
+                    }
+                    fi.vladi.tarkastuspoytakirja.plans.PlanPinButton(
+                        report.siteId, report.id, index + 1, observation.planPin,
+                        report.observations.mapIndexedNotNull { i, item -> item.planPin?.let {
+                            fi.vladi.tarkastuspoytakirja.plans.NumberedPlanPin(i + 1, it, item.status, item.description)
+                        } }
+                    ) { pin ->
+                        onChange(report.copy(observations = report.observations.map {
+                            if (it.id == observation.id) it.copy(planPin = pin) else it
+                        }))
                     }
                     Field(stringResource(R.string.loc4_location), observation.location) { value ->
                         onChange(report.copy(observations = report.observations.map {

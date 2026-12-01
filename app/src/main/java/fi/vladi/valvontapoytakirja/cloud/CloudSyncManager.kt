@@ -89,6 +89,7 @@ object CloudSyncManager {
             "customers", "customer_sites" -> parts.size == 2 &&
                 parts.last().endsWith(".json")
             "tarkastus_reports" ->
+                fi.vladi.tarkastuspoytakirja.plans.PlanPinStore.sharedPath(path) ||
                 (parts.size == 2 && parts.last().endsWith(".json")) ||
                 (parts.size == 4 && parts[2] == "photos" &&
                     parts.last().substringAfterLast('.', "").lowercase() in

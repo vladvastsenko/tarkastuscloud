@@ -1,0 +1,83 @@
+package fi.vladi.tarkastuspoytakirja.plans
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import kotlinx.serialization.Serializable
+import java.io.File
+import java.util.UUID
+
+/** Coordinates are relative to the visible, oriented page, independent of screen size. */
+@Serializable
+data class PlanPin(
+    val snapshotName: String,
+    val title: String,
+    val page: Int,
+    val x: Float,
+    val y: Float
+) {
+    fun valid(): Boolean = PlanPinStore.validName(snapshotName) && page >= 0 &&
+        x.isFinite() && y.isFinite() && x in 0f..1f && y in 0f..1f
+}
+
+data class NumberedPlanPin(val number: Int, val pin: PlanPin, val status: String = "", val description: String = "")
+
+object PlanPinStore {
+    fun validName(name: String): Boolean {
+        val id = name.substringBefore('_')
+        val index = name.substringAfter('_', "").removeSuffix(".png")
+        return SitePlanStore.validSite(id) && name.endsWith(".png") &&
+            index.length in 1..6 && index.all { it in '0'..'9' }
+    }
+
+    fun sharedPath(path: String): Boolean {
+        val p = path.split('/')
+        return p.size == 4 && p[0] == "tarkastus_reports" && SitePlanStore.validSite(p[1]) &&
+            p[2] == "plans" && validName(p[3])
+    }
+
+    fun snapshotName(plan: SitePlan, page: Int): String {
+        require(SitePlanStore.validSite(plan.id) && page in 0..999999)
+        return "${plan.id}_$page.png"
+    }
+
+    fun file(context: Context, reportId: String, snapshotName: String): File? {
+        if (!SitePlanStore.validSite(reportId) || !validName(snapshotName)) return null
+        return File(context.filesDir, "tarkastus_reports/$reportId/plans/$snapshotName")
+    }
+
+    /** Source plans are immutable; the report keeps its own immutable image of the marked page. */
+    @Synchronized
+    fun save(context: Context, reportId: String, plan: SitePlan, page: Int, bitmap: Bitmap, x: Float, y: Float): PlanPin {
+        val pin = PlanPin(snapshotName(plan, page), plan.title, page, x, y)
+        require(pin.valid())
+        val target = checkNotNull(file(context, reportId, pin.snapshotName))
+        val parent = checkNotNull(target.parentFile)
+        check(parent.isDirectory || parent.mkdirs())
+        if (!target.isFile) {
+            val temp = File(parent, "${UUID.randomUUID()}.pending")
+            try {
+                temp.outputStream().use { out -> check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) }
+                check(temp.length() > 0 && temp.renameTo(target))
+            } finally { temp.delete() }
+        }
+        check(target.length() > 0)
+        return pin
+    }
+
+    fun load(context: Context, reportId: String, name: String): Bitmap? {
+        val file = file(context, reportId, name)?.takeIf { it.isFile } ?: return null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 2400) sample *= 2
+        return BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
+    }
+
+    fun color(status: String): Int = when(status) {
+        "progress" -> android.graphics.Color.rgb(180, 110, 0)
+        "resolved", "verified" -> android.graphics.Color.rgb(20, 125, 68)
+        else -> android.graphics.Color.rgb(195, 36, 44)
+    }
+}

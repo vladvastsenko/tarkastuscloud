@@ -86,7 +86,8 @@ data class InspectionObservation(
     val priority: String = "",
     val responsiblePerson: String = "",
     val remediationDeadline: String = "",
-    val reinspectionDate: String = ""
+    val reinspectionDate: String = "",
+    val planPin: fi.vladi.tarkastuspoytakirja.plans.PlanPin? = null
 )
 
 @Serializable
