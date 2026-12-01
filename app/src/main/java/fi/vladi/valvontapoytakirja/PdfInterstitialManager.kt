@@ -98,7 +98,7 @@ internal class PdfInterstitialManager(
 
     // Only the report-list composable calls this. Never show in an editor or from an SDK callback.
     fun onReportList() {
-        val due = PdfCreationCounter.takeOpportunity()
+        val due = PdfCreationCounter.takeOpportunity(activity)
         if (loaded != null && SystemClock.elapsedRealtime() - loadedAt >= 55 * 60 * 1000L) loaded = null
         if (due && allowed() && online() && !showing &&
             activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {

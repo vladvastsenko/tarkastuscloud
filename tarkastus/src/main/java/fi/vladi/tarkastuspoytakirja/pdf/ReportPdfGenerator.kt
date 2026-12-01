@@ -38,7 +38,6 @@ object ReportPdfGenerator {
         } finally {
             finalPass.first.close()
         }
-        if (output.isFile && output.length() > 0L) PdfCreationCounter.recordSuccess(context)
         return output
     }
 
