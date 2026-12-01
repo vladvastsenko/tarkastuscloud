@@ -216,3 +216,76 @@ private fun PlanPinCanvas(bitmap: Bitmap, pins: List<NumberedPlanPin>, modifier:
         }
     }
 }
+
+@Composable
+fun ReportPlanOverview(reportId: String, pins: List<NumberedPlanPin>, onSelect: (Int) -> Unit) {
+    val valid = pins.filter { it.pin.valid() }
+    if (valid.isEmpty()) return
+    val context = LocalContext.current
+    val language = AppLanguage.selected(context)
+    val labels = planLabels(language)
+    var open by remember { mutableStateOf(false) }
+    var selectedName by remember { mutableStateOf<String?>(null) }
+    OutlinedButton(onClick = { selectedName = null; open = true }, modifier = Modifier.fillMaxWidth()) {
+        Text(pinLabels(language).first + " · " + valid.size)
+    }
+    if (!open) return
+    val groups = valid.groupBy { it.pin.snapshotName }
+    val group = groups[selectedName]
+    val bitmap by produceState<Bitmap?>(null, reportId, selectedName) {
+        value = selectedName?.let { name ->
+            withContext(Dispatchers.IO) { runCatching { PlanPinStore.load(context, reportId, name) }.getOrNull() }
+        }
+    }
+    Dialog(onDismissRequest = { open = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { if (selectedName == null) open = false else selectedName = null }) { Text("← " + labels.back) }
+                    Text(group?.firstOrNull()?.pin?.let { it.title + " · " + (it.page + 1) } ?: labels.plans,
+                        modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                }
+                if (group == null) {
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                        groups.forEach { (name, markers) ->
+                            val pin = markers.first().pin
+                            OutlinedButton(onClick = { selectedName = name }, modifier = Modifier.fillMaxWidth()) {
+                                Text("${pin.title} · ${pin.page + 1} · ${markers.size}")
+                            }
+                        }
+                    }
+                } else {
+                    val image = bitmap
+                    if (image != null) key(selectedName) {
+                        PlanPinCanvas(image, group, Modifier.weight(1f)) { x, y ->
+                            val closest = group.minByOrNull {
+                                val dx = (it.pin.x - x) * image.width
+                                val dy = (it.pin.y - y) * image.height
+                                dx * dx + dy * dy
+                            }
+                            if (closest != null) {
+                                val dx = (closest.pin.x - x) * image.width
+                                val dy = (closest.pin.y - y) * image.height
+                                val threshold = maxOf(image.width, image.height) * 0.06f
+                                if (dx * dx + dy * dy <= threshold * threshold) {
+                                    open = false
+                                    onSelect(closest.number)
+                                }
+                            }
+                        }
+                    } else Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Text(labels.error)
+                    }
+                    Column(Modifier.heightIn(max = 160.dp).verticalScroll(rememberScrollState())) {
+                        group.forEach { marker ->
+                            TextButton(onClick = { open = false; onSelect(marker.number) }, modifier = Modifier.fillMaxWidth()) {
+                                Text(listOf("#${marker.number}", FollowUpLabels.value(marker.status, language), marker.description)
+                                    .filter { it.isNotBlank() }.joinToString(" · "))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

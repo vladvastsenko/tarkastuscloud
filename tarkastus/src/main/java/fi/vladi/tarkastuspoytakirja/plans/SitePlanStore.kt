@@ -48,7 +48,7 @@ object SitePlanStore {
                 ?.use { if (it.moveToFirst()) it.getString(0) else null }?.substringBeforeLast('.')
         }.getOrNull().orEmpty()
 
-    fun import(context: Context, siteId: String, uri: Uri, title: String): SitePlan {
+    fun importPlan(context: Context, siteId: String, uri: Uri, title: String): SitePlan {
         val dir = directory(context, siteId)
         check(dir.isDirectory || dir.mkdirs())
         val safeTitle = title.trim().replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_").take(60)

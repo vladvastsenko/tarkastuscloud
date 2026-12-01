@@ -108,7 +108,7 @@ private fun SitePlanLibrary(siteId: String, editable: Boolean, onBack: () -> Uni
                             busy = true; failed = false
                             scope.launch {
                                 try {
-                                    withContext(Dispatchers.IO) { SitePlanStore.import(context, siteId, uri, name) }
+                                    withContext(Dispatchers.IO) { SitePlanStore.importPlan(context, siteId, uri, name) }
                                     clearPending(); refresh++
                                 } catch (cancelled: CancellationException) { throw cancelled }
                                 catch (_: Exception) { failed = true }

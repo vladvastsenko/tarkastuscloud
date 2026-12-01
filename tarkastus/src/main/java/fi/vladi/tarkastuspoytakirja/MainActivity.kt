@@ -12,6 +12,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -438,6 +440,7 @@ private fun HomeScreen(
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun EditorScreen(
     report: InspectionReport,
@@ -454,6 +457,13 @@ private fun EditorScreen(
     onDeletePhoto: (String, ReportPhoto) -> Unit,
     onDeleteObservation: (InspectionObservation) -> Unit
 ) {
+    val planNavigationScope = rememberCoroutineScope()
+    val observationRequesters = remember(report.id, report.observations.map { it.id }) {
+        report.observations.associate { it.id to BringIntoViewRequester() }
+    }
+    val numberedPins = report.observations.mapIndexedNotNull { i, item -> item.planPin?.let {
+        fi.vladi.tarkastuspoytakirja.plans.NumberedPlanPin(i + 1, it, item.status, item.description)
+    } }
     var photoBeingEdited by remember(report.id) { mutableStateOf<ReportPhoto?>(null) }
     if (photoBeingEdited != null) {
         val photo = photoBeingEdited!!
@@ -673,10 +683,15 @@ private fun EditorScreen(
         }
         }
         if (report.siteId.isNotBlank()) fi.vladi.tarkastuspoytakirja.plans.SitePlanButton(report.siteId, editable = false)
+        fi.vladi.tarkastuspoytakirja.plans.ReportPlanOverview(report.id, numberedPins) { number ->
+            report.observations.getOrNull(number - 1)?.let { item ->
+                planNavigationScope.launch { observationRequesters[item.id]?.bringIntoView() }
+            }
+        }
         SectionTitle(stringResource(R.string.loc_observations_section))
         report.observations.forEachIndexed { index, observation ->
             Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().bringIntoViewRequester(observationRequesters.getValue(observation.id)),
                 shape = RoundedCornerShape(16.dp)
             ) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -691,9 +706,7 @@ private fun EditorScreen(
                     }
                     fi.vladi.tarkastuspoytakirja.plans.PlanPinButton(
                         report.siteId, report.id, index + 1, observation.planPin,
-                        report.observations.mapIndexedNotNull { i, item -> item.planPin?.let {
-                            fi.vladi.tarkastuspoytakirja.plans.NumberedPlanPin(i + 1, it, item.status, item.description)
-                        } }
+                        numberedPins
                     ) { pin ->
                         onChange(report.copy(observations = report.observations.map {
                             if (it.id == observation.id) it.copy(planPin = pin) else it
