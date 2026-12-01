@@ -181,6 +181,7 @@ class ReportRepository(private val context: Context) {
             templateName = name.trim(),
             checklist = report.checklist.filter { it.label.isNotBlank() }.map { it.copy(result = "") },
             measurements = report.measurements.map { it.asTemplate() }.filter { it.hasContent() },
+            planPages = emptyList(),
             observations = report.observations.map { it.copy(photos = emptyList(), planPin = null) },
             signatureStrokes = emptyList()
         )

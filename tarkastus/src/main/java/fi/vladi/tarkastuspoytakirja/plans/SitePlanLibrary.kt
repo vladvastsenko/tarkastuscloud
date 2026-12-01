@@ -133,7 +133,7 @@ private fun SitePlanLibrary(siteId: String, editable: Boolean, onBack: () -> Uni
 }
 
 @Composable
-fun PlanViewer(plan: SitePlan, onBack: () -> Unit) {
+fun PlanViewer(plan: SitePlan, onBack: () -> Unit, onChoosePage: ((Int) -> Unit)? = null) {
     val context = LocalContext.current
     val labels = planLabels(AppLanguage.selected(context))
     var page by remember(plan.id) { mutableStateOf(0) }
@@ -169,6 +169,10 @@ fun PlanViewer(plan: SitePlan, onBack: () -> Unit) {
                             }, contentScale = ContentScale.Fit)
                     } else if (result?.isFailure == true || pages < 0) Text(labels.error)
                     else CircularProgressIndicator()
+                }
+                if (onChoosePage != null) {
+                    Button(onClick = { onChoosePage(page) }, enabled = result?.isSuccess == true && page in 0 until pages,
+                        modifier = Modifier.fillMaxWidth()) { Text(labels.add) }
                 }
             }
         }

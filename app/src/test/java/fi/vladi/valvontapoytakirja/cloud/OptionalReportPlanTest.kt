@@ -1,0 +1,40 @@
+package fi.vladi.valvontapoytakirja.cloud
+
+import fi.vladi.tarkastuspoytakirja.model.InspectionReport
+import fi.vladi.tarkastuspoytakirja.model.InspectionObservation
+import fi.vladi.tarkastuspoytakirja.plans.ReportPlanPage
+import fi.vladi.tarkastuspoytakirja.plans.selectedPlanPages
+import fi.vladi.tarkastuspoytakirja.plans.withPlanPages
+import kotlinx.serialization.json.Json
+import org.junit.Assert.*
+import org.junit.Test
+
+class OptionalReportPlanTest {
+    private val page = ReportPlanPage("12345678-1234-1234-1234-123456789abc_0.png", "Floor 1", 0)
+
+    @Test fun noPlanByDefaultAndAttachmentDoesNotRequirePin() {
+        val report = InspectionReport(siteId = "12345678-1234-1234-1234-123456789abc")
+        assertTrue(report.selectedPlanPages().isEmpty())
+        val attached = report.withPlanPages(listOf(page, page))
+        assertEquals(listOf(page), attached.selectedPlanPages())
+        assertTrue(attached.observations.none { it.planPin != null })
+        assertEquals(attached, Json.decodeFromString(InspectionReport.serializer(),
+            Json.encodeToString(InspectionReport.serializer(), attached)))
+    }
+
+    @Test fun detachingClearsOnlyPlanReferences() {
+        val item = InspectionObservation(description = "Defect", planPin = page.pin(0.5f, 0.7f))
+        val report = InspectionReport(observations = listOf(item))
+        assertEquals(listOf(page), report.selectedPlanPages())
+        val detached = report.withPlanPages(emptyList())
+        assertTrue(detached.selectedPlanPages().isEmpty())
+        assertEquals(item.copy(planPin = null), detached.observations.single())
+        assertTrue(detached.planPages!!.isEmpty())
+    }
+
+    @Test fun explicitEmptySelectionNeverInfersPlansFromPins() {
+        val stale = InspectionReport(planPages = emptyList(), observations =
+            listOf(InspectionObservation(planPin = page.pin(0.1f, 0.2f))))
+        assertTrue(stale.selectedPlanPages().isEmpty())
+    }
+}

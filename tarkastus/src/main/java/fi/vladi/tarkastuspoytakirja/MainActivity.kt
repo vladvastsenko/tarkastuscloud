@@ -14,6 +14,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.relocation.BringIntoViewRequester
+import fi.vladi.tarkastuspoytakirja.plans.selectedPlanPages
+import fi.vladi.tarkastuspoytakirja.plans.withPlanPages
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -232,6 +234,7 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
                     id = java.util.UUID.randomUUID().toString(),
                     createdAt = LocalDate.now().toString(),
                     templateName = "",
+                    planPages = emptyList(),
                     checklist = template.checklist.map { it.copy(result = "") },
                     measurements = template.measurements.map { it.asTemplate() },
                     observations = if (template.observations.isEmpty()) listOf(InspectionObservation())
@@ -461,7 +464,8 @@ private fun EditorScreen(
     val observationRequesters = remember(report.id, report.observations.map { it.id }) {
         report.observations.associate { it.id to BringIntoViewRequester() }
     }
-    val numberedPins = report.observations.mapIndexedNotNull { i, item -> item.planPin?.let {
+    val attachedPages = report.selectedPlanPages()
+    val numberedPins = report.observations.mapIndexedNotNull { i, item -> item.planPin?.takeIf { pin -> attachedPages.any { it.snapshotName == pin.snapshotName } }?.let {
         fi.vladi.tarkastuspoytakirja.plans.NumberedPlanPin(i + 1, it, item.status, item.description)
     } }
     var photoBeingEdited by remember(report.id) { mutableStateOf<ReportPhoto?>(null) }
@@ -568,6 +572,8 @@ private fun EditorScreen(
                 onChange(report.copy(
                     customerId = id,
                     siteId = "",
+                    planPages = emptyList(),
+                    observations = report.observations.map { it.copy(planPin = null) },
                     customerName = customer?.name.orEmpty(),
                     customerBusinessId = customer?.businessId.orEmpty(),
                     customerAddress = customer?.address.orEmpty(),
@@ -597,6 +603,8 @@ private fun EditorScreen(
                         val site = customerSites.firstOrNull { it.id == id }
                         onChange(report.copy(
                             siteId = id,
+                            planPages = if (report.siteId == id) report.planPages else emptyList(),
+                            observations = if (report.siteId == id) report.observations else report.observations.map { it.copy(planPin = null) },
                             siteName = site?.name.orEmpty(),
                             siteAddress = site?.address.orEmpty(),
                             customFields = if (freeform) report.customFields else site?.fieldDefinitions?.map { definition ->
@@ -682,7 +690,9 @@ private fun EditorScreen(
             onChange(report.copy(measurements = items))
         }
         }
-        if (report.siteId.isNotBlank()) fi.vladi.tarkastuspoytakirja.plans.SitePlanButton(report.siteId, editable = false)
+        fi.vladi.tarkastuspoytakirja.plans.ReportPlanAttachments(report.siteId, report.id, attachedPages) { pages ->
+            onChange(report.withPlanPages(pages))
+        }
         fi.vladi.tarkastuspoytakirja.plans.ReportPlanOverview(report.id, numberedPins) { number ->
             report.observations.getOrNull(number - 1)?.let { item ->
                 planNavigationScope.launch { observationRequesters[item.id]?.bringIntoView() }
@@ -705,7 +715,7 @@ private fun EditorScreen(
                         }
                     }
                     fi.vladi.tarkastuspoytakirja.plans.PlanPinButton(
-                        report.siteId, report.id, index + 1, observation.planPin,
+                        report.id, index + 1, observation.planPin, attachedPages,
                         numberedPins
                     ) { pin ->
                         onChange(report.copy(observations = report.observations.map {

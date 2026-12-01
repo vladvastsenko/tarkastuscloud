@@ -4,6 +4,7 @@ import fi.vladi.tarkastuspoytakirja.model.PhotoCategories
 import fi.vladi.tarkastuspoytakirja.model.MeasurementLabels
 import fi.vladi.tarkastuspoytakirja.model.ChecklistLabels
 import fi.vladi.tarkastuspoytakirja.model.FollowUpLabels
+import fi.vladi.tarkastuspoytakirja.plans.selectedPlanPages
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -96,15 +97,17 @@ object ReportPdfGenerator {
                 writer.spacer(8f)
             }
         }
+        val selectedPages = report.selectedPlanPages()
+        val selectedNames = selectedPages.map { it.snapshotName }.toSet()
         val filledObservations = report.observations.filter {
             it.location.isNotBlank() || it.description.isNotBlank() || it.recommendedAction.isNotBlank() || it.photos.isNotEmpty() ||
                 it.status.isNotBlank() || it.priority.isNotBlank() || it.responsiblePerson.isNotBlank() ||
-                it.remediationDeadline.isNotBlank() || it.reinspectionDate.isNotBlank() || it.planPin?.valid() == true
+                it.remediationDeadline.isNotBlank() || it.reinspectionDate.isNotBlank() || it.planPin?.let { pin -> pin.valid() && pin.snapshotName in selectedNames } == true
         }
         if (filledObservations.isNotEmpty()) {
             if (!freeform) writer.section("TARKASTUSKOHTEET")
             filledObservations.forEach { observation ->
-                val markerNumber = if (observation.planPin?.valid() == true) report.observations.indexOfFirst { it.id == observation.id } + 1 else null
+                val markerNumber = if (observation.planPin?.let { it.valid() && it.snapshotName in selectedNames } == true) report.observations.indexOfFirst { it.id == observation.id } + 1 else null
                 writer.observation(observation, freeform, markerNumber)
             }
         }
@@ -130,14 +133,15 @@ object ReportPdfGenerator {
             writer.signature(signature, signatureImagePath)
         }
         val markers = report.observations.mapIndexedNotNull { index, observation ->
-            observation.planPin?.takeIf { it.valid() }?.let {
+            observation.planPin?.takeIf { it.valid() && it.snapshotName in selectedNames }?.let {
                 fi.vladi.tarkastuspoytakirja.plans.NumberedPlanPin(index + 1, it, observation.status, observation.description)
             }
         }
-        markers.groupBy { it.pin.snapshotName }.values.forEach { group ->
-            val pin = group.first().pin
-            val bitmap = fi.vladi.tarkastuspoytakirja.plans.PlanPinStore.load(context, report.id, pin.snapshotName)
-            try { writer.planPage(pin.title, pin.page, bitmap, group) } finally { bitmap?.recycle() }
+        val byPage = markers.groupBy { it.pin.snapshotName }
+        selectedPages.forEach { attachment ->
+            val bitmap = fi.vladi.tarkastuspoytakirja.plans.PlanPinStore.load(context, report.id, attachment.snapshotName)
+            try { writer.planPage(attachment.title, attachment.page, bitmap, byPage[attachment.snapshotName].orEmpty()) }
+            finally { bitmap?.recycle() }
         }
         writer.finish()
         return document to writer.pageCount

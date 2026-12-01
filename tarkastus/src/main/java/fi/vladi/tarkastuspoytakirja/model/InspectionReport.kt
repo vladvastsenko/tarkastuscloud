@@ -44,7 +44,8 @@ data class InspectionReport(
     val documentTitle: String = "",
     val checklist: List<ChecklistItem> = emptyList(),
     val measurements: List<MeasurementItem> = emptyList(),
-    val useSharedSettings: Boolean = true
+    val useSharedSettings: Boolean = true,
+    val planPages: List<fi.vladi.tarkastuspoytakirja.plans.ReportPlanPage>? = null
 )
 
 @Serializable

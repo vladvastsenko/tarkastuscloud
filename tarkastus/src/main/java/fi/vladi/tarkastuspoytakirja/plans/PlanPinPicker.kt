@@ -52,123 +52,80 @@ private fun pinLabels(language: String): Pair<String, String> = when(language.su
 }
 
 @Composable
-fun PlanPinButton(siteId: String, reportId: String, number: Int, pin: PlanPin?,
+fun PlanPinButton(reportId: String, number: Int, pin: PlanPin?, pages: List<ReportPlanPage>,
     allPins: List<NumberedPlanPin>, onChange: (PlanPin?) -> Unit) {
-    if (!SitePlanStore.validSite(siteId) && pin == null) return
+    val available = pages.filter { it.valid() }.distinctBy { it.snapshotName }
+    if (available.isEmpty()) return
     val context = LocalContext.current
     val language = AppLanguage.selected(context)
     val words = pinLabels(language)
+    val current = pin?.takeIf { saved -> available.any { it.snapshotName == saved.snapshotName } }
     var open by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         OutlinedButton(onClick = { open = true }, modifier = Modifier.weight(1f)) {
-            Text(if (pin == null) words.first else "#$number · ${pin.title} · ${pin.page + 1}")
+            Text(if (current == null) words.first else "#$number · ${current.title} · ${current.page + 1}")
         }
-        if (pin != null) TextButton(onClick = { onChange(null) }) { Text(FollowUpLabels.text("clear", language)) }
+        if (current != null) TextButton(onClick = { onChange(null) }) { Text(FollowUpLabels.text("clear", language)) }
     }
-    if (open) PinPicker(siteId, reportId, number, pin, allPins, onBack = { open = false },
+    if (open) PinPicker(reportId, number, current, available, allPins, onBack = { open = false },
         onSave = { updated -> onChange(updated); open = false })
 }
 
 @Composable
-private fun PinPicker(siteId: String, reportId: String, number: Int, original: PlanPin?,
+private fun PinPicker(reportId: String, number: Int, original: PlanPin?, pages: List<ReportPlanPage>,
     allPins: List<NumberedPlanPin>, onBack: () -> Unit, onSave: (PlanPin) -> Unit) {
     val context = LocalContext.current
     val language = AppLanguage.selected(context)
     val labels = planLabels(language)
     val words = pinLabels(language)
-    val scope = rememberCoroutineScope()
-    val plans by produceState<List<SitePlan>?>(null, siteId) {
-        value = withContext(Dispatchers.IO) { SitePlanStore.list(context, siteId) }
-    }
-    var selected by remember { mutableStateOf<SitePlan?>(null) }
-    var page by remember { mutableStateOf(0) }
-    var point by remember { mutableStateOf<Offset?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
-    LaunchedEffect(plans) {
-        val match = plans?.firstOrNull { original?.snapshotName?.substringBefore('_') == it.id }
-        if (match != null && selected == null) {
-            selected = match
-            page = original?.page ?: 0
-            point = original?.let { Offset(it.x, it.y) }
-        }
-    }
-    val plan = selected
-    val pages by produceState(0, plan) {
-        value = if (plan == null) 0 else withContext(Dispatchers.IO) { runCatching { SitePlanStore.pages(plan) }.getOrDefault(-1) }
-    }
-    val result by produceState<Result<Bitmap>?>(null, plan, page, original) {
+    var selected by remember { mutableStateOf(pages.firstOrNull { it.snapshotName == original?.snapshotName } ?: pages.first()) }
+    var point by remember { mutableStateOf(original?.let { Offset(it.x, it.y) }) }
+    val result by produceState<Result<Bitmap>?>(null, reportId, selected.snapshotName) {
         value = null
-        if (plan != null) value = withContext(Dispatchers.IO) { runCatching { SitePlanStore.render(plan, page) } }
-        else if (original != null) value = withContext(Dispatchers.IO) {
-            runCatching { checkNotNull(PlanPinStore.load(context, reportId, original.snapshotName)) }
-        }
+        value = withContext(Dispatchers.IO) { runCatching { checkNotNull(PlanPinStore.load(context, reportId, selected.snapshotName)) } }
     }
-    Dialog(onDismissRequest = { if (!busy) onBack() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onBack, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = onBack, enabled = !busy) { Text("← " + labels.back) }
+                    TextButton(onClick = onBack) { Text("← " + labels.back) }
                     Text(words.first + " #$number", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 }
                 var menu by remember { mutableStateOf(false) }
                 Box {
-                    OutlinedButton(onClick = { menu = true }, enabled = !busy && !plans.isNullOrEmpty(), modifier = Modifier.fillMaxWidth()) {
-                        Text(plan?.title ?: original?.title ?: labels.plans)
+                    OutlinedButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("${selected.title} · ${selected.page + 1}")
                     }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        plans.orEmpty().forEach { item ->
-                            DropdownMenuItem(text = { Text(item.title) }, onClick = {
-                                menu = false; selected = item; page = 0; point = null; failed = false
+                        pages.forEach { item ->
+                            DropdownMenuItem(text = { Text("${item.title} · ${item.page + 1}") }, onClick = {
+                                menu = false
+                                if (selected.snapshotName != item.snapshotName) {
+                                    selected = item
+                                    point = original?.takeIf { it.snapshotName == item.snapshotName }?.let { Offset(it.x, it.y) }
+                                }
                             })
                         }
                     }
                 }
-                if (pages > 1) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { page--; point = null }, enabled = page > 0 && !busy) { Text("‹") }
-                    Text("${page + 1} / $pages")
-                    TextButton(onClick = { page++; point = null }, enabled = page < pages - 1 && !busy) { Text("›") }
-                }
                 val bitmap = result?.getOrNull()
-                val name = plan?.let { PlanPinStore.snapshotName(it, page) } ?: original?.snapshotName
-                val otherPins = allPins.filter { it.number != number && it.pin.snapshotName == name && it.pin.valid() }
                 if (bitmap != null) {
-                    val current = point?.let { NumberedPlanPin(number, PlanPin(name.orEmpty(), plan?.title ?: original?.title.orEmpty(), page, it.x, it.y),
-                        allPins.firstOrNull { marker -> marker.number == number }?.status.orEmpty()) }
-                        ?: original?.takeIf { plan == null && it.valid() }?.let { NumberedPlanPin(number, it) }
+                    val otherPins = allPins.filter { it.number != number && it.pin.snapshotName == selected.snapshotName && it.pin.valid() }
+                    val current = point?.let {
+                        NumberedPlanPin(number, selected.pin(it.x, it.y), allPins.firstOrNull { marker -> marker.number == number }?.status.orEmpty())
+                    }
                     Text(words.second, style = MaterialTheme.typography.bodySmall)
-                    key(name) {
-                        PlanPinCanvas(bitmap, otherPins + listOfNotNull(current), Modifier.weight(1f),
-                            onTap = if (busy) null else { x, y -> point = Offset(x, y) })
+                    key(selected.snapshotName) {
+                        PlanPinCanvas(bitmap, otherPins + listOfNotNull(current), Modifier.weight(1f)) { x, y -> point = Offset(x, y) }
                     }
                 } else Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    when {
-                        result?.isFailure == true || pages < 0 -> Text(labels.error)
-                        plans == null || plan != null || original != null -> CircularProgressIndicator()
-                        plans.isNullOrEmpty() -> Text(labels.empty)
-                        else -> Column(Modifier.verticalScroll(rememberScrollState())) {
-                            plans.orEmpty().forEach { item ->
-                                TextButton(onClick = { selected = item; page = 0; point = null }) { Text(item.title) }
-                            }
-                        }
-                    }
+                    if (result?.isFailure == true) Text(labels.error) else CircularProgressIndicator()
                 }
-                if (failed) Text(labels.error, color = MaterialTheme.colorScheme.error)
-                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 Button(onClick = {
                     val position = point ?: return@Button
-                    val image = bitmap ?: return@Button
-                    busy = true; failed = false
-                    scope.launch {
-                        try {
-                            val pin = if (plan == null) checkNotNull(original).copy(x = position.x, y = position.y)
-                            else withContext(Dispatchers.IO) { PlanPinStore.save(context, reportId, plan, page, image, position.x, position.y) }
-                            onSave(pin)
-                        } catch (cancelled: CancellationException) { throw cancelled }
-                        catch (_: Exception) { failed = true }
-                        finally { busy = false }
-                    }
-                }, modifier = Modifier.fillMaxWidth(), enabled = !busy && bitmap != null && point != null) { Text(labels.save) }
+                    val pin = selected.pin(position.x, position.y)
+                    if (pin.valid()) onSave(pin)
+                }, modifier = Modifier.fillMaxWidth(), enabled = bitmap != null && point != null) { Text(labels.save) }
             }
         }
     }
@@ -176,7 +133,7 @@ private fun PinPicker(siteId: String, reportId: String, number: Int, original: P
 
 /** Draw and hit-test in the exact same fitted rectangle; zoom does not change stored coordinates. */
 @Composable
-private fun PlanPinCanvas(bitmap: Bitmap, pins: List<NumberedPlanPin>, modifier: Modifier, onTap: ((Float, Float) -> Unit)?) {
+internal fun PlanPinCanvas(bitmap: Bitmap, pins: List<NumberedPlanPin>, modifier: Modifier, onTap: ((Float, Float) -> Unit)?) {
     var zoom by remember { mutableStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
     val transform = rememberTransformableState { scale, move, _ ->

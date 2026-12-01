@@ -32,7 +32,7 @@ object PlanPinStore {
 
     fun sharedPath(path: String): Boolean {
         val p = path.split('/')
-        return p.size == 4 && p[0] == "tarkastus_reports" && SitePlanStore.validSite(p[1]) &&
+        return p.size == 4 && p[0] in setOf("tarkastus_reports", "reports") && SitePlanStore.validSite(p[1]) &&
             p[2] == "plans" && validName(p[3])
     }
 
@@ -41,9 +41,9 @@ object PlanPinStore {
         return "${plan.id}_$page.png"
     }
 
-    fun file(context: Context, reportId: String, snapshotName: String): File? {
-        if (!SitePlanStore.validSite(reportId) || !validName(snapshotName)) return null
-        return File(context.filesDir, "tarkastus_reports/$reportId/plans/$snapshotName")
+    fun file(context: Context, reportId: String, snapshotName: String, root: String = "tarkastus_reports"): File? {
+        if (root !in setOf("tarkastus_reports", "reports") || !SitePlanStore.validSite(reportId) || !validName(snapshotName)) return null
+        return File(context.filesDir, "$root/$reportId/plans/$snapshotName")
     }
 
     /** Source plans are immutable; the report keeps its own immutable image of the marked page. */
@@ -51,7 +51,15 @@ object PlanPinStore {
     fun save(context: Context, reportId: String, plan: SitePlan, page: Int, bitmap: Bitmap, x: Float, y: Float): PlanPin {
         val pin = PlanPin(snapshotName(plan, page), plan.title, page, x, y)
         require(pin.valid())
-        val target = checkNotNull(file(context, reportId, pin.snapshotName))
+        savePage(context, reportId, plan, page, bitmap)
+        return pin
+    }
+
+    @Synchronized
+    fun savePage(context: Context, reportId: String, plan: SitePlan, page: Int, bitmap: Bitmap, root: String = "tarkastus_reports"): ReportPlanPage {
+        val attachment = ReportPlanPage(snapshotName(plan, page), plan.title, page)
+        require(attachment.valid())
+        val target = checkNotNull(file(context, reportId, attachment.snapshotName, root))
         val parent = checkNotNull(target.parentFile)
         check(parent.isDirectory || parent.mkdirs())
         if (!target.isFile) {
@@ -62,11 +70,11 @@ object PlanPinStore {
             } finally { temp.delete() }
         }
         check(target.length() > 0)
-        return pin
+        return attachment
     }
 
-    fun load(context: Context, reportId: String, name: String): Bitmap? {
-        val file = file(context, reportId, name)?.takeIf { it.isFile } ?: return null
+    fun load(context: Context, reportId: String, name: String, root: String = "tarkastus_reports"): Bitmap? {
+        val file = file(context, reportId, name, root)?.takeIf { it.isFile } ?: return null
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.path, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
