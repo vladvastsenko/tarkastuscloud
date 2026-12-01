@@ -16,6 +16,7 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import fi.vladi.tarkastuspoytakirja.plans.selectedPlanPages
 import fi.vladi.tarkastuspoytakirja.plans.withPlanPages
+import fi.vladi.tarkastuspoytakirja.plans.withoutSitePlanPages
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -569,11 +570,9 @@ private fun EditorScreen(
             options = customers.map { it.id to it.name },
             onSelected = { id ->
                 val customer = customers.firstOrNull { it.id == id }
-                onChange(report.copy(
+                onChange(report.withoutSitePlanPages().copy(
                     customerId = id,
                     siteId = "",
-                    planPages = emptyList(),
-                    observations = report.observations.map { it.copy(planPin = null) },
                     customerName = customer?.name.orEmpty(),
                     customerBusinessId = customer?.businessId.orEmpty(),
                     customerAddress = customer?.address.orEmpty(),
@@ -601,10 +600,8 @@ private fun EditorScreen(
                     options = customerSites.map { it.id to (it.name + " — " + it.address) },
                     onSelected = { id ->
                         val site = customerSites.firstOrNull { it.id == id }
-                        onChange(report.copy(
+                        onChange((if (report.siteId == id) report else report.withoutSitePlanPages()).copy(
                             siteId = id,
-                            planPages = if (report.siteId == id) report.planPages else emptyList(),
-                            observations = if (report.siteId == id) report.observations else report.observations.map { it.copy(planPin = null) },
                             siteName = site?.name.orEmpty(),
                             siteAddress = site?.address.orEmpty(),
                             customFields = if (freeform) report.customFields else site?.fieldDefinitions?.map { definition ->

@@ -5,7 +5,12 @@ import kotlinx.serialization.Serializable
 
 /** A plan page explicitly attached to a report, independent of whether it has pins. */
 @Serializable
-data class ReportPlanPage(val snapshotName: String, val title: String, val page: Int) {
+data class ReportPlanPage(
+    val snapshotName: String,
+    val title: String,
+    val page: Int,
+    val standalone: Boolean = false
+) {
     fun valid(): Boolean = PlanPinStore.validName(snapshotName) && page in 0..999999 &&
         snapshotName.substringAfter('_').removeSuffix(".png").toIntOrNull() == page
     fun pin(x: Float, y: Float) = PlanPin(snapshotName, title, page, x, y)
@@ -24,3 +29,7 @@ fun InspectionReport.withPlanPages(pages: List<ReportPlanPage>): InspectionRepor
         if (it.planPin != null && it.planPin.snapshotName !in names) it.copy(planPin = null) else it
     })
 }
+
+/** Changing the site detaches site-specific pages, never directly imported pages. */
+fun InspectionReport.withoutSitePlanPages(): InspectionReport =
+    withPlanPages(selectedPlanPages().filter { it.standalone })

@@ -1,6 +1,12 @@
 package fi.vladi.tarkastuspoytakirja.plans
 
 import android.graphics.Bitmap
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.core.content.FileProvider
+import java.io.File
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -44,10 +50,39 @@ fun ReportPlanAttachments(
         var busy by remember { mutableStateOf(false) }
         var failed by remember { mutableStateOf(false) }
 
-        if (plans.isNotEmpty()) {
-            OutlinedButton(onClick = { choose = true; failed = false }, enabled = !busy,
-                modifier = Modifier.fillMaxWidth()) { Text(labels.add) }
+        var temporary by remember { mutableStateOf<SitePlan?>(null) }
+        var pendingUri by rememberSaveable { mutableStateOf<String?>(null) }
+        var cameraPath by rememberSaveable { mutableStateOf<String?>(null) }
+        var title by rememberSaveable { mutableStateOf("") }
+
+        // A temporary source is removed after page selection or cancellation.
+        // Only confirmed page snapshots enter the report storage and ZIP/Drive.
+        DisposableEffect(temporary?.file) {
+            val file = temporary?.file
+            onDispose { file?.delete() }
         }
+
+        fun clearPending() {
+            pendingUri = null
+            cameraPath?.let { File(it).delete() }
+            cameraPath = null
+        }
+        val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) {
+                pendingUri = uri.toString()
+                title = SitePlanStore.suggestedTitle(context, uri).ifBlank { labels.plans }
+            }
+        }
+        val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+            val file = cameraPath?.let(::File)
+            if (success && file?.isFile == true) {
+                pendingUri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file).toString()
+                title = labels.plans
+            } else clearPending()
+        }
+
+        OutlinedButton(onClick = { choose = true; failed = false }, enabled = !busy && pendingUri == null,
+            modifier = Modifier.fillMaxWidth()) { Text(labels.add) }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (failed) Text(labels.error, color = MaterialTheme.colorScheme.error)
 
@@ -71,35 +106,96 @@ fun ReportPlanAttachments(
             title = { Text(labels.add) },
             text = {
                 Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                    plans.forEach { plan ->
-                        TextButton(onClick = { choose = false; preview = plan }, modifier = Modifier.fillMaxWidth()) {
-                            Text(plan.title)
+                    OutlinedButton(onClick = {
+                        choose = false
+                        try { picker.launch(arrayOf("application/pdf", "image/jpeg", "image/png")) }
+                        catch (_: Exception) { failed = true }
+                    }, modifier = Modifier.fillMaxWidth()) { Text("PDF / JPG / PNG") }
+                    OutlinedButton(onClick = {
+                        choose = false
+                        try {
+                            val file = File.createTempFile("report_plan_camera_", ".jpg", context.cacheDir)
+                            cameraPath = file.path
+                            camera.launch(FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file))
+                        } catch (_: Exception) { clearPending(); failed = true }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(labels.camera) }
+                    if (plans.isNotEmpty()) {
+                        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                        Text(labels.plans, style = MaterialTheme.typography.titleSmall)
+                        plans.forEach { plan ->
+                            TextButton(onClick = { choose = false; preview = plan }, modifier = Modifier.fillMaxWidth()) {
+                                Text(plan.title)
+                            }
                         }
                     }
                 }
             },
             confirmButton = { TextButton(onClick = { choose = false }) { Text(labels.back) } }
         )
-        preview?.let { plan ->
-            PlanViewer(plan, onBack = { preview = null }, onChoosePage = { page ->
-                preview = null
-                val name = PlanPinStore.snapshotName(plan, page)
-                if (latestPages.none { it.snapshotName == name }) {
-                    busy = true
+        if (pendingUri != null) AlertDialog(
+            onDismissRequest = { if (!busy) clearPending() },
+            title = { Text(labels.name) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(title, { title = it }, singleLine = true,
+                        enabled = !busy, modifier = Modifier.fillMaxWidth())
+                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (failed) Text(labels.error, color = MaterialTheme.colorScheme.error)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !busy && title.isNotBlank(), onClick = {
+                    val uri = Uri.parse(pendingUri!!)
+                    val name = title
+                    busy = true; failed = false
                     scope.launch {
                         try {
-                            val attachment = withContext(Dispatchers.IO) {
-                                val bitmap = SitePlanStore.render(plan, page)
-                                try { PlanPinStore.savePage(context, reportId, plan, page, bitmap, root) }
-                                finally { bitmap.recycle() }
-                            }
-                            latestChange((latestPages + attachment).distinctBy { it.snapshotName })
+                            val imported = withContext(Dispatchers.IO) { SitePlanStore.importTemporaryPlan(context, uri, name) }
+                            temporary = imported
+                            preview = imported
+                            clearPending()
                         } catch (cancelled: CancellationException) { throw cancelled }
                         catch (_: Exception) { failed = true }
                         finally { busy = false }
                     }
-                }
-            })
+                }) { Text(labels.save) }
+            },
+            dismissButton = { TextButton(enabled = !busy, onClick = { clearPending() }) { Text(labels.back) } }
+        )
+        preview?.let { plan ->
+            val standalone = temporary?.file == plan.file
+            PlanViewer(
+                plan,
+                onBack = {
+                    if (!busy) {
+                        preview = null
+                        temporary = null
+                    }
+                },
+                onChoosePage = { page ->
+                    val name = PlanPinStore.snapshotName(plan, page)
+                    if (!busy && latestPages.none { it.snapshotName == name }) {
+                        busy = true
+                        failed = false
+                        scope.launch {
+                            try {
+                                val attachment = withContext(Dispatchers.IO) {
+                                    val bitmap = SitePlanStore.render(plan, page)
+                                    try { PlanPinStore.savePage(context, reportId, plan, page, bitmap, root).copy(standalone = standalone) }
+                                    finally { bitmap.recycle() }
+                                }
+                                latestChange((latestPages + attachment).distinctBy { it.snapshotName })
+                                // Keep a newly imported multi-page document open to attach more pages.
+                                if (!standalone) preview = null
+                            } catch (cancelled: CancellationException) { throw cancelled }
+                            catch (_: Exception) { failed = true; preview = null; temporary = null }
+                            finally { busy = false }
+                        }
+                    }
+                },
+                choosingEnabled = !busy,
+                chosenPages = pages.filter { it.snapshotName.substringBefore('_') == plan.id }.map { it.page }.toSet()
+            )
         }
         attachedPreview?.let { attachment ->
             val image by produceState<Result<Bitmap>?>(null, attachment, reportId, root) {

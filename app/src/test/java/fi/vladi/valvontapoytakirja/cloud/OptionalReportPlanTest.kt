@@ -5,6 +5,7 @@ import fi.vladi.tarkastuspoytakirja.model.InspectionObservation
 import fi.vladi.tarkastuspoytakirja.plans.ReportPlanPage
 import fi.vladi.tarkastuspoytakirja.plans.selectedPlanPages
 import fi.vladi.tarkastuspoytakirja.plans.withPlanPages
+import fi.vladi.tarkastuspoytakirja.plans.withoutSitePlanPages
 import kotlinx.serialization.json.Json
 import org.junit.Assert.*
 import org.junit.Test
@@ -36,5 +37,19 @@ class OptionalReportPlanTest {
         val stale = InspectionReport(planPages = emptyList(), observations =
             listOf(InspectionObservation(planPin = page.pin(0.1f, 0.2f))))
         assertTrue(stale.selectedPlanPages().isEmpty())
+    }
+    @Test fun standalonePlanNeedsNoCustomerAndSurvivesSiteChange() {
+        val direct = page.copy(snapshotName = "22345678-1234-1234-1234-123456789abc_0.png", standalone = true)
+        val report = InspectionReport().withPlanPages(listOf(direct, page))
+        val marked = report.copy(observations = listOf(
+            InspectionObservation(planPin = direct.pin(0.3f, 0.4f)),
+            InspectionObservation(planPin = page.pin(0.1f, 0.2f))
+        ))
+        assertTrue(marked.customerId.isBlank())
+        assertTrue(marked.siteId.isBlank())
+        val changed = marked.withoutSitePlanPages()
+        assertEquals(listOf(direct), changed.selectedPlanPages())
+        assertEquals(marked.observations[0].planPin, changed.observations[0].planPin)
+        assertNull(changed.observations[1].planPin)
     }
 }

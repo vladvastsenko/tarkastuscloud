@@ -48,8 +48,14 @@ object SitePlanStore {
                 ?.use { if (it.moveToFirst()) it.getString(0) else null }?.substringBeforeLast('.')
         }.getOrNull().orEmpty()
 
-    fun importPlan(context: Context, siteId: String, uri: Uri, title: String): SitePlan {
-        val dir = directory(context, siteId)
+    fun importPlan(context: Context, siteId: String, uri: Uri, title: String): SitePlan =
+        importInto(context, directory(context, siteId), uri, title)
+
+    /** Import for preview only; source is never published in the site library or cloud. */
+    fun importTemporaryPlan(context: Context, uri: Uri, title: String): SitePlan =
+        importInto(context, File(context.cacheDir, "report_plan_imports"), uri, title)
+
+    private fun importInto(context: Context, dir: File, uri: Uri, title: String): SitePlan {
         check(dir.isDirectory || dir.mkdirs())
         val safeTitle = title.trim().replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_").take(60)
         require(safeTitle.isNotBlank())

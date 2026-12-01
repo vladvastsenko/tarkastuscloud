@@ -133,7 +133,13 @@ private fun SitePlanLibrary(siteId: String, editable: Boolean, onBack: () -> Uni
 }
 
 @Composable
-fun PlanViewer(plan: SitePlan, onBack: () -> Unit, onChoosePage: ((Int) -> Unit)? = null) {
+fun PlanViewer(
+    plan: SitePlan,
+    onBack: () -> Unit,
+    onChoosePage: ((Int) -> Unit)? = null,
+    choosingEnabled: Boolean = true,
+    chosenPages: Set<Int> = emptySet()
+) {
     val context = LocalContext.current
     val labels = planLabels(AppLanguage.selected(context))
     var page by remember(plan.id) { mutableStateOf(0) }
@@ -171,8 +177,12 @@ fun PlanViewer(plan: SitePlan, onBack: () -> Unit, onChoosePage: ((Int) -> Unit)
                     else CircularProgressIndicator()
                 }
                 if (onChoosePage != null) {
-                    Button(onClick = { onChoosePage(page) }, enabled = result?.isSuccess == true && page in 0 until pages,
-                        modifier = Modifier.fillMaxWidth()) { Text(labels.add) }
+                    Button(onClick = { onChoosePage(page) },
+                        enabled = choosingEnabled && result?.isSuccess == true && page in 0 until pages && page !in chosenPages,
+                        modifier = Modifier.fillMaxWidth()) {
+                        Text(if (page in chosenPages) "✓ " + labels.add else labels.add)
+                    }
+                    if (!choosingEnabled) LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
             }
         }
