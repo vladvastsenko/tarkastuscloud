@@ -14,6 +14,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -120,11 +123,18 @@ fun ReportPlanAttachments(
                         Text("${attachment.title} · ${attachment.page + 1}", style = MaterialTheme.typography.titleSmall)
                         val bitmap = image?.getOrNull()
                         if (bitmap != null) {
-                            Image(bitmap.asImageBitmap(), contentDescription = cardLabels.open,
-                                modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp)
-                                    .aspectRatio(bitmap.width.toFloat() / bitmap.height)
-                                    .clickable(enabled = !busy) { attachedPreview = attachment.snapshotName },
-                                contentScale = ContentScale.Fit)
+                            // Give the image an explicit measured slot. An aspectRatio modifier
+                            // can choose an oversized dimension when width and height constraints conflict.
+                            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                                val previewHeight = minOf(
+                                    maxWidth * (bitmap.height.toFloat() / bitmap.width), 320.dp
+                                ).coerceAtLeast(1.dp)
+                                Image(bitmap.asImageBitmap(), contentDescription = cardLabels.open,
+                                    modifier = Modifier.fillMaxWidth().height(previewHeight)
+                                        .clipToBounds()
+                                        .clickable(enabled = !busy) { attachedPreview = attachment.snapshotName },
+                                    contentScale = ContentScale.Fit)
+                            }
                         } else if (image == null) {
                             LinearProgressIndicator(Modifier.fillMaxWidth())
                         } else {
@@ -134,14 +144,23 @@ fun ReportPlanAttachments(
                                 Text(labels.refresh)
                             }
                         }
+                        // Keep the label and text entry on an opaque surface below the image.
+                        Text(cardLabels.commentField, style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface)
                         OutlinedTextField(value = attachment.comment,
                             onValueChange = { comment ->
                                 latestChange(latestPages.map {
                                     if (it.snapshotName == attachment.snapshotName) it.copy(comment = comment) else it
                                 })
                             },
-                            label = { Text(cardLabels.commentField) },
-                            enabled = !busy, modifier = Modifier.fillMaxWidth())
+                            minLines = 2,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                                disabledContainerColor = MaterialTheme.colorScheme.surface
+                            ),
+                            enabled = !busy, modifier = Modifier.fillMaxWidth()
+                                .semantics { contentDescription = cardLabels.commentField })
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             OutlinedButton(onClick = { editingPage = attachment.snapshotName },
                                 enabled = !busy && bitmap != null, modifier = Modifier.weight(1f)) {
@@ -320,6 +339,7 @@ fun ReportPlanAttachments(
                             outputFileOverride = target,
                             titleOverride = cardLabels.edit,
                             clearSavedMarkup = true,
+                            controlsAboveImage = true,
                             onSaveOriginal = {
                                 latestChange(latestPages.map { page ->
                                     if (page.snapshotName == attachment.snapshotName) page.copy(annotatedSnapshotName = "") else page

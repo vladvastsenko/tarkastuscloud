@@ -942,6 +942,7 @@ internal fun PhotoMarkupEditor(
     titleOverride: String? = null,
     hintOverride: String? = null,
     clearSavedMarkup: Boolean = false,
+    controlsAboveImage: Boolean = false,
     onSaveOriginal: (() -> Unit)? = null,
     onSave: (String) -> Unit
 ) {
@@ -959,89 +960,7 @@ internal fun PhotoMarkupEditor(
     val loadedBitmap = bitmap
     var strokes by remember(photo.id) { mutableStateOf<List<List<Offset>>>(emptyList()) }
 
-    Column(
-        modifier = Modifier.fillMaxSize().padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(titleOverride ?: stringResource(R.string.loc3_photo_edit_title), modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            OutlinedButton(onClick = onCancel) { Text(stringResource(R.string.ui_back_plain)) }
-        }
-        Text(hintOverride ?: stringResource(R.string.ui_draw_hint))
-        if (loadedBitmap != null) {
-            BoxWithConstraints(
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                val scale = minOf(
-                    constraints.maxWidth.toFloat() / loadedBitmap.width,
-                    constraints.maxHeight.toFloat() / loadedBitmap.height
-                ).coerceAtMost(1f)
-                val imageWidth = (loadedBitmap.width * scale).toInt().coerceAtLeast(1)
-                val imageHeight = (loadedBitmap.height * scale).toInt().coerceAtLeast(1)
-                Canvas(
-                    modifier = Modifier.size(
-                        with(androidx.compose.ui.platform.LocalDensity.current) { imageWidth.toDp() },
-                        with(androidx.compose.ui.platform.LocalDensity.current) { imageHeight.toDp() }
-                    ).pointerInput(photo.id, imageWidth, imageHeight) {
-                        detectDragGestures(
-                            onDragStart = { point ->
-                                val normalized = Offset(
-                                    (point.x / size.width).coerceIn(0f, 1f),
-                                    (point.y / size.height).coerceIn(0f, 1f)
-                                )
-                                strokes = strokes + listOf(listOf(normalized))
-                            },
-                            onDrag = { change, _ ->
-                                change.consume()
-                                val normalized = Offset(
-                                    (change.position.x / size.width).coerceIn(0f, 1f),
-                                    (change.position.y / size.height).coerceIn(0f, 1f)
-                                )
-                                if (strokes.isNotEmpty()) {
-                                    strokes = strokes.dropLast(1) + listOf(strokes.last() + normalized)
-                                }
-                            }
-                        )
-                    }
-                ) {
-                    drawImage(
-                        image = loadedBitmap.asImageBitmap(),
-                        dstSize = IntSize(size.width.toInt(), size.height.toInt())
-                    )
-                    strokes.forEach { points ->
-                        if (points.isNotEmpty()) {
-                            val path = ComposePath()
-                            points.forEachIndexed { index, point ->
-                                val x = point.x * size.width
-                                val y = point.y * size.height
-                                if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                            }
-                            if (points.size == 1) {
-                                drawCircle(
-                                    color = Color.Red,
-                                    radius = size.minDimension * 0.006f,
-                                    center = Offset(points.first().x * size.width, points.first().y * size.height)
-                                )
-                            } else {
-                                drawPath(
-                                    path = path,
-                                    color = Color.Red,
-                                    style = Stroke(
-                                        width = size.minDimension * 0.009f,
-                                        cap = StrokeCap.Round,
-                                        join = StrokeJoin.Round
-                                    )
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        } else {
-            Text(stringResource(R.string.loc3_photo_error), modifier = Modifier.weight(1f))
-        }
+    val actionButtons: @Composable () -> Unit = {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
                 onClick = { if (strokes.isNotEmpty()) strokes = strokes.dropLast(1) },
@@ -1123,6 +1042,95 @@ internal fun PhotoMarkupEditor(
                 modifier = Modifier.weight(1f)
             ) { Text(stringResource(R.string.ui_save_marks)) }
         }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize()
+            .then(if (controlsAboveImage) Modifier.safeDrawingPadding() else Modifier)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(titleOverride ?: stringResource(R.string.loc3_photo_edit_title), modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            OutlinedButton(onClick = onCancel) { Text(stringResource(R.string.ui_back_plain)) }
+        }
+        if (controlsAboveImage) actionButtons()
+        Text(hintOverride ?: stringResource(R.string.ui_draw_hint))
+        if (loadedBitmap != null) {
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
+                val scale = minOf(
+                    constraints.maxWidth.toFloat() / loadedBitmap.width,
+                    constraints.maxHeight.toFloat() / loadedBitmap.height
+                ).coerceAtMost(1f)
+                val imageWidth = (loadedBitmap.width * scale).toInt().coerceAtLeast(1)
+                val imageHeight = (loadedBitmap.height * scale).toInt().coerceAtLeast(1)
+                Canvas(
+                    modifier = Modifier.size(
+                        with(androidx.compose.ui.platform.LocalDensity.current) { imageWidth.toDp() },
+                        with(androidx.compose.ui.platform.LocalDensity.current) { imageHeight.toDp() }
+                    ).pointerInput(photo.id, imageWidth, imageHeight) {
+                        detectDragGestures(
+                            onDragStart = { point ->
+                                val normalized = Offset(
+                                    (point.x / size.width).coerceIn(0f, 1f),
+                                    (point.y / size.height).coerceIn(0f, 1f)
+                                )
+                                strokes = strokes + listOf(listOf(normalized))
+                            },
+                            onDrag = { change, _ ->
+                                change.consume()
+                                val normalized = Offset(
+                                    (change.position.x / size.width).coerceIn(0f, 1f),
+                                    (change.position.y / size.height).coerceIn(0f, 1f)
+                                )
+                                if (strokes.isNotEmpty()) {
+                                    strokes = strokes.dropLast(1) + listOf(strokes.last() + normalized)
+                                }
+                            }
+                        )
+                    }
+                ) {
+                    drawImage(
+                        image = loadedBitmap.asImageBitmap(),
+                        dstSize = IntSize(size.width.toInt(), size.height.toInt())
+                    )
+                    strokes.forEach { points ->
+                        if (points.isNotEmpty()) {
+                            val path = ComposePath()
+                            points.forEachIndexed { index, point ->
+                                val x = point.x * size.width
+                                val y = point.y * size.height
+                                if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                            }
+                            if (points.size == 1) {
+                                drawCircle(
+                                    color = Color.Red,
+                                    radius = size.minDimension * 0.006f,
+                                    center = Offset(points.first().x * size.width, points.first().y * size.height)
+                                )
+                            } else {
+                                drawPath(
+                                    path = path,
+                                    color = Color.Red,
+                                    style = Stroke(
+                                        width = size.minDimension * 0.009f,
+                                        cap = StrokeCap.Round,
+                                        join = StrokeJoin.Round
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            Text(stringResource(R.string.loc3_photo_error), modifier = Modifier.weight(1f))
+        }
+        if (!controlsAboveImage) actionButtons()
     }
 }
 
