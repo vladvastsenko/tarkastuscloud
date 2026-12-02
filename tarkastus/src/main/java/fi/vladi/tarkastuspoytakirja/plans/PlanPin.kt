@@ -79,7 +79,8 @@ object PlanPinStore {
         BitmapFactory.decodeFile(file.path, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
         var sample = 1
-        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > maxSide.coerceAtLeast(1)) sample *= 2
+        val limit = maxSide.coerceIn(64, 2400)
+        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > limit) sample *= 2
         return BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
     }
 
@@ -90,10 +91,17 @@ object PlanPinStore {
         return checkNotNull(file(context, reportId, "${UUID.randomUUID()}_${attachment.page}.png", root))
     }
 
+    private fun readableImage(file: File): Boolean {
+        if (!file.isFile) return false
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, bounds)
+        return bounds.outWidth > 0 && bounds.outHeight > 0
+    }
+
     fun displayFile(context: Context, reportId: String, attachment: ReportPlanPage,
         root: String = "tarkastus_reports"): File? =
-        attachment.annotationName()?.let { file(context, reportId, it, root) }?.takeIf { it.isFile }
-            ?: file(context, reportId, attachment.snapshotName, root)?.takeIf { it.isFile }
+        attachment.annotationName()?.let { file(context, reportId, it, root) }?.takeIf(::readableImage)
+            ?: file(context, reportId, attachment.snapshotName, root)?.takeIf(::readableImage)
 
     fun loadDisplay(context: Context, reportId: String, attachment: ReportPlanPage,
         root: String = "tarkastus_reports", maxSide: Int = 2400): Bitmap? =

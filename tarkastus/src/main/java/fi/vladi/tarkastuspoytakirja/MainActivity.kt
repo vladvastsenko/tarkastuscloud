@@ -690,7 +690,7 @@ private fun EditorScreen(
             onChange(report.copy(measurements = items))
         }
         }
-        fi.vladi.tarkastuspoytakirja.plans.ReportPlanAttachments(report.siteId, report.id, attachedPages) { pages ->
+        fi.vladi.tarkastuspoytakirja.plans.ReportPlanAttachments(report.siteId, report.id, attachedPages, pins = numberedPins) { pages ->
             onChange(report.withPlanPages(pages))
         }
         fi.vladi.tarkastuspoytakirja.plans.ReportPlanOverview(report.id, numberedPins, attachedPages) { number ->
@@ -942,6 +942,7 @@ internal fun PhotoMarkupEditor(
     titleOverride: String? = null,
     hintOverride: String? = null,
     clearSavedMarkup: Boolean = false,
+    onSaveOriginal: (() -> Unit)? = null,
     onSave: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -1061,7 +1062,9 @@ internal fun PhotoMarkupEditor(
             Button(
                 onClick = {
                     val base = loadedBitmap
-                    if (base != null) {
+                    if (base != null && resetSaved && strokes.isEmpty() && onSaveOriginal != null) {
+                        onSaveOriginal()
+                    } else if (base != null) {
                         val outputBitmap = base.copy(Bitmap.Config.ARGB_8888, true)
                         val canvas = android.graphics.Canvas(outputBitmap)
                         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

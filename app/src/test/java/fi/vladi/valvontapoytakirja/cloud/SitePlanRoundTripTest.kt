@@ -102,6 +102,11 @@ class SitePlanRoundTripTest {
             val display = checkNotNull(PlanPinStore.loadDisplay(context(b), report.id, restored.selectedPlanPages().single()))
             assertEquals(android.graphics.Color.RED, display.getPixel(0, 0))
             display.recycle()
+            val restoredAnnotation = File(b, annotationPath)
+            restoredAnnotation.writeText("damaged image")
+            assertEquals(snapshot.name, PlanPinStore.displayFile(context(b), report.id, markedPage)?.name)
+            val fallback = checkNotNull(PlanPinStore.loadDisplay(context(b), report.id, markedPage))
+            try { assertNotEquals(android.graphics.Color.RED, fallback.getPixel(0, 0)) } finally { fallback.recycle() }
             val reset = checkNotNull(PlanPinStore.loadDisplay(context(b), report.id, originalPage))
             assertNotEquals(android.graphics.Color.RED, reset.getPixel(0, 0))
             reset.recycle()

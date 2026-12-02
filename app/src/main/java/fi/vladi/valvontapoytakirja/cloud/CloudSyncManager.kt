@@ -207,7 +207,7 @@ object CloudSyncManager {
             addAll(localFiles.keys)
             addAll(remoteFiles.keys)
             addAll(baselinePaths)
-        }.sortedWith(compareBy<String> { if (customDocumentPath(it)) 1 else 0 }.thenBy { it })
+        }.sortedWith(compareBy<String> { if (it.endsWith(".json")) 1 else 0 }.thenBy { it })
         var uploaded = 0
         var downloaded = 0
         var deleted = 0

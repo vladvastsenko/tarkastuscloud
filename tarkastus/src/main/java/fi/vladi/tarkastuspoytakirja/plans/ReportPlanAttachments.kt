@@ -40,9 +40,10 @@ fun ReportPlanAttachments(
     reportId: String,
     pages: List<ReportPlanPage>,
     root: String = "tarkastus_reports",
+    pins: List<NumberedPlanPin> = emptyList(),
     onChange: (List<ReportPlanPage>) -> Unit
 ) {
-    key(siteId, reportId) {
+    key(siteId, reportId, root) {
         val context = LocalContext.current
         val labels = planLabels(AppLanguage.selected(context))
         val editLabels = planEditLabels(AppLanguage.selected(context))
@@ -82,6 +83,7 @@ fun ReportPlanAttachments(
         }
         val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) {
+                runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
                 pendingUri = uri.toString()
                 title = SitePlanStore.suggestedTitle(context, uri).ifBlank { labels.plans }
             }
@@ -104,7 +106,8 @@ fun ReportPlanAttachments(
         // Render each attached page directly in the report, not as a filename list.
         pages.forEach { attachment ->
             key(attachment.snapshotName) {
-                val image by key(attachment.annotatedSnapshotName) {
+                var retry by remember { mutableIntStateOf(0) }
+                val image by key(attachment.annotatedSnapshotName, retry) {
                     produceState<Result<Bitmap>?>(null, reportId, root, attachment.snapshotName) {
                         value = withContext(Dispatchers.IO) {
                             runCatching { checkNotNull(PlanPinStore.loadDisplay(context, reportId, attachment, root, maxSide = 1000)) }
@@ -114,6 +117,7 @@ fun ReportPlanAttachments(
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.fillMaxWidth().padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("${attachment.title} · ${attachment.page + 1}", style = MaterialTheme.typography.titleSmall)
                         val bitmap = image?.getOrNull()
                         if (bitmap != null) {
                             Image(bitmap.asImageBitmap(), contentDescription = cardLabels.open,
@@ -125,9 +129,9 @@ fun ReportPlanAttachments(
                             LinearProgressIndicator(Modifier.fillMaxWidth())
                         } else {
                             Text(labels.error, color = MaterialTheme.colorScheme.error)
-                            TextButton(onClick = { attachedPreview = attachment.snapshotName },
+                            TextButton(onClick = { retry++ },
                                 enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                                Text(cardLabels.open)
+                                Text(labels.refresh)
                             }
                         }
                         OutlinedTextField(value = attachment.comment,
@@ -289,7 +293,9 @@ fun ReportPlanAttachments(
                             })
                         }) { Text(editLabels.reset) }
                         val bitmap = image?.getOrNull()
-                        if (bitmap != null) PlanPinCanvas(bitmap, emptyList(), Modifier.weight(1f), null)
+                        if (bitmap != null) key(attachment.snapshotName) {
+                            PlanPinCanvas(bitmap, pins.filter { it.pin.snapshotName == attachment.snapshotName }, Modifier.weight(1f), null)
+                        }
                         else Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                             if (image?.isFailure == true) Text(labels.error) else CircularProgressIndicator()
                         }
@@ -300,7 +306,7 @@ fun ReportPlanAttachments(
         editingPage?.let { name -> pages.firstOrNull { it.snapshotName == name } }?.let { attachment ->
             val original = PlanPinStore.file(context, reportId, attachment.snapshotName, root)
             val display = PlanPinStore.displayFile(context, reportId, attachment, root)
-            if (original != null && display != null) {
+            if (original?.isFile == true && display != null) {
                 val target = remember(reportId, attachment.snapshotName, attachment.annotatedSnapshotName) {
                     PlanPinStore.annotationTarget(context, reportId, attachment, root)
                 }
@@ -314,6 +320,12 @@ fun ReportPlanAttachments(
                             outputFileOverride = target,
                             titleOverride = cardLabels.edit,
                             clearSavedMarkup = true,
+                            onSaveOriginal = {
+                                latestChange(latestPages.map { page ->
+                                    if (page.snapshotName == attachment.snapshotName) page.copy(annotatedSnapshotName = "") else page
+                                })
+                                editingPage = null
+                            },
                             hintOverride = editLabels.hint,
                             onSave = {
                                 latestChange(latestPages.map { page ->
