@@ -186,6 +186,28 @@ internal fun exportCustomPdf(context: Context, store: CustomStore, report: Custo
                 y += 100f
             }
         }
+        val planLanguage = report.pdfLanguage.ifBlank { fi.vladi.tarkastuspoytakirja.AppLanguage.selected(context) }
+        report.planPages.filter { it.valid() }.distinctBy { it.snapshotName }.forEach { attachment ->
+            newPage()
+            afterDedicatedPhotos = false
+            val planLabels = fi.vladi.tarkastuspoytakirja.plans.planLabels(planLanguage)
+            line(planLabels.plans, true)
+            line(attachment.title + " · " + (attachment.page + 1))
+            val bitmap = fi.vladi.tarkastuspoytakirja.plans.PlanPinStore.loadDisplay(
+                context, report.id, attachment, root = "custom_reports")
+            if (bitmap == null) line(planLabels.error)
+            else try {
+                val scale = minOf(510f / bitmap.width, (745f - y).coerceAtLeast(100f) / bitmap.height)
+                val width = bitmap.width * scale
+                val height = bitmap.height * scale
+                val left = (595f - width) / 2f
+                page.canvas.drawBitmap(bitmap, null, RectF(left, y, left + width, y + height), paint)
+                y += height + 18f
+            } finally { bitmap.recycle() }
+            if (attachment.comment.isNotBlank()) {
+                line(fi.vladi.tarkastuspoytakirja.plans.planCardLabels(planLanguage).comment + ": " + attachment.comment)
+            }
+        }
         finish()
         val file = File.createTempFile("custom_", ".pdf", context.cacheDir)
         try {

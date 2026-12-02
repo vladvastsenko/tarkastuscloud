@@ -32,7 +32,7 @@ object PlanPinStore {
 
     fun sharedPath(path: String): Boolean {
         val p = path.split('/')
-        return p.size == 4 && p[0] in setOf("tarkastus_reports", "reports") && SitePlanStore.validSite(p[1]) &&
+        return p.size == 4 && p[0] in setOf("tarkastus_reports", "reports", "custom_reports") && SitePlanStore.validSite(p[1]) &&
             p[2] == "plans" && validName(p[3])
     }
 
@@ -42,7 +42,7 @@ object PlanPinStore {
     }
 
     fun file(context: Context, reportId: String, snapshotName: String, root: String = "tarkastus_reports"): File? {
-        if (root !in setOf("tarkastus_reports", "reports") || !SitePlanStore.validSite(reportId) || !validName(snapshotName)) return null
+        if (root !in setOf("tarkastus_reports", "reports", "custom_reports") || !SitePlanStore.validSite(reportId) || !validName(snapshotName)) return null
         return File(context.filesDir, "$root/$reportId/plans/$snapshotName")
     }
 

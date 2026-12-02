@@ -169,17 +169,25 @@ internal fun CustomReportScreen(onBack: () -> Unit) {
                 val inspectors = remember(repository) { repository.listInspectors() }
                 CustomSharedChoice(sharedLabels[0], d.customerText, customers.map { it.id to it.name }) { id ->
                     val selected = customers.firstOrNull { it.id == id }
-                    document?.let { updateDocument(it.copy(customerId = id, customerText = selected?.let { p -> listOf(p.name,p.businessId,p.address,listOf(p.postalCode,p.city).filter { v -> v.isNotBlank() }.joinToString(" "),p.contactPerson,p.phone,p.email).filter { v -> v.isNotBlank() }.joinToString("\n") }.orEmpty(),siteId = "",siteText = "")) }
+                    document?.let { updateDocument(it.copy(customerId = id, customerText = selected?.let { p -> listOf(p.name,p.businessId,p.address,listOf(p.postalCode,p.city).filter { v -> v.isNotBlank() }.joinToString(" "),p.contactPerson,p.phone,p.email).filter { v -> v.isNotBlank() }.joinToString("\n") }.orEmpty(),siteId = "",siteText = "",planPages = it.planPages.filter { page -> page.standalone })) }
                 }
                 CustomSharedChoice(sharedLabels[1], d.siteText, sites.map { it.id to it.name }) { id ->
                     val selected = sites.firstOrNull { it.id == id }
-                    document?.let { updateDocument(it.copy(siteId = id, siteText = selected?.let { p -> listOf(p.name,p.address).filter { v -> v.isNotBlank() }.joinToString("\n") }.orEmpty())) }
+                    document?.let { updateDocument(it.copy(siteId = id, planPages = if (it.siteId == id) it.planPages else it.planPages.filter { page -> page.standalone }, siteText = selected?.let { p -> listOf(p.name,p.address).filter { v -> v.isNotBlank() }.joinToString("\n") }.orEmpty())) }
                 }
                 CustomSharedChoice(sharedLabels[2], d.inspectorText, inspectors.map { it.id to it.name }) { id ->
                     val selected = inspectors.firstOrNull { it.id == id }
                     document?.let { updateDocument(it.copy(inspectorId = id, inspectorText = selected?.let { p -> listOf(p.name,p.certificateNumber,p.phone,p.email).filter { v -> v.isNotBlank() }.joinToString("\n") }.orEmpty())) }
                 }
             }
+            fi.vladi.tarkastuspoytakirja.plans.ReportPlanAttachments(
+                siteId = if (d.useSharedSettings) d.siteId else "",
+                reportId = d.id,
+                pages = d.planPages.filter { it.valid() }.distinctBy { it.snapshotName },
+                root = "custom_reports"
+            ) { pages -> document?.let { current ->
+                if (current.id == d.id) updateDocument(current.copy(planPages = pages))
+            } }
             for (section in d.template.sections) {
                 Text(section.title, style = MaterialTheme.typography.titleMedium)
                 for (field in section.fields) key(field.id) {

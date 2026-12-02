@@ -11,6 +11,40 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class CustomRecordValidationTest {
+    @Test fun planImagesAndCommentSurviveCustomBackup() {
+        val root = java.nio.file.Files.createTempDirectory("custom-plan-backup").toFile()
+        try {
+            val source = File(root, "source").apply { mkdirs() }
+            val restored = File(root, "restored").apply { mkdirs() }
+            val plan = fi.vladi.tarkastuspoytakirja.plans.ReportPlanPage(
+                "12345678-1234-1234-1234-123456789abc_0.png", "Floor", 0,
+                standalone = true, annotatedSnapshotName = "22345678-1234-1234-1234-123456789abc_0.png", comment = "Door")
+            val doc = CustomDocument(planPages = listOf(plan))
+            val dir = File(source, "custom_reports/${doc.id}/plans").apply { mkdirs() }
+            val image = android.graphics.Bitmap.createBitmap(32, 16, android.graphics.Bitmap.Config.ARGB_8888)
+            try {
+                image.eraseColor(android.graphics.Color.WHITE)
+                File(dir, plan.snapshotName).outputStream().use { assertTrue(image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)) }
+                image.eraseColor(android.graphics.Color.RED)
+                File(dir, plan.annotatedSnapshotName).outputStream().use { assertTrue(image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)) }
+            } finally { image.recycle() }
+            CustomStore(File(source, "custom_reports")).saveDocument(doc)
+            val paths = CloudSyncManager.referencedCustomPaths(source)
+            assertEquals(3, paths.size)
+            val record = paths.single { CloudSyncManager.customDocumentPath(it) }
+            CloudSyncManager.validateCustomRecord(record, File(source, record).readBytes(), source)
+            val zip = File(root, "backup.zip")
+            writeBackupArchive(source, zip)
+            extractBackup(zip.inputStream(), restored)
+            assertEquals(doc, CustomStore(File(restored, "custom_reports")).load().documents.single())
+            paths.forEach { assertArrayEquals(File(source, it).readBytes(), File(restored, it).readBytes()) }
+            CloudSyncManager.validateCustomRecord(record, File(restored, record).readBytes(), restored)
+            val annotationPath = "custom_reports/${doc.id}/plans/${plan.annotatedSnapshotName}"
+            assertTrue(File(restored, annotationPath).delete())
+            assertTrue(runCatching { CloudSyncManager.validateCustomRecord(record, File(restored, record).readBytes(), restored) }.isFailure)
+        } finally { root.deleteRecursively() }
+    }
+
     @Test fun validatesIdentityAndRejectsMissingAttachments() {
         val root = java.nio.file.Files.createTempDirectory("custom-validation").toFile()
         try {

@@ -32,8 +32,30 @@ object CloudSyncManager {
     internal fun customDocumentPath(path: String): Boolean =
         Regex("custom_reports/records/d-[0-9a-f]{64}\\.json").matches(path)
 
-    internal fun customAttachmentPath(path: String): Boolean =
+    private fun customPhotoPath(path: String): Boolean =
         Regex("custom_reports/[0-9a-fA-F-]{36}\\.(image|png)").matches(path)
+
+    internal fun customAttachmentPath(path: String): Boolean =
+        customPhotoPath(path) || (path.startsWith("custom_reports/") &&
+            fi.vladi.tarkastuspoytakirja.plans.PlanPinStore.sharedPath(path))
+
+    private fun customAttachmentReferences(document: fi.vladi.valvontapoytakirja.CustomDocument): Set<String> = buildSet {
+        document.attachments.values.flatten().forEach { name ->
+            val path = "custom_reports/$name"
+            require(customPhotoPath(path)) { "Invalid custom photo attachment" }
+            add(path)
+        }
+        document.planPages.forEach { attachment ->
+            require(attachment.valid()) { "Invalid custom plan" }
+            val annotation = attachment.annotationName()
+            require(attachment.annotatedSnapshotName.isBlank() || annotation != null) { "Invalid plan annotation" }
+            listOfNotNull(attachment.snapshotName, annotation).forEach { name ->
+                val path = "custom_reports/${document.id}/plans/$name"
+                require(customAttachmentPath(path)) { "Invalid custom plan path" }
+                add(path)
+            }
+        }
+    }
 
     internal fun customReferences(path: String, bytes: ByteArray): Set<String> {
         require(customDocumentPath(path))
@@ -43,27 +65,17 @@ object CloudSyncManager {
         val key = MessageDigest.getInstance("SHA-256").digest(document.id.toByteArray())
             .joinToString("") { "%02x".format(it.toInt() and 255) }
         require(path == "custom_reports/records/d-$key.json")
-        return document.attachments.values.flatten().map { name ->
-            "custom_reports/$name".also { require(customAttachmentPath(it)) }
-        }.toSet()
+        return customAttachmentReferences(document)
     }
 
     internal fun validateCustomRecord(path: String, bytes: ByteArray, root: File) {
-        require(customDocumentPath(path))
-        require(bytes.size <= 16 * 1024 * 1024) { "Custom document too large" }
-        val document = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
-            .decodeFromString(fi.vladi.valvontapoytakirja.CustomDocument.serializer(), bytes.decodeToString())
-        val key = MessageDigest.getInstance("SHA-256").digest(document.id.toByteArray())
-            .joinToString("") { "%02x".format(it.toInt() and 255) }
-        require(path == "custom_reports/records/d-$key.json") { "Custom document ID mismatch" }
-        for (name in document.attachments.values.flatten()) {
-            require(customAttachmentPath("custom_reports/$name")) { "Invalid custom attachment" }
-            val image = File(root, "custom_reports/$name")
-            require(image.isFile && image.canonicalFile.parentFile == File(root, "custom_reports").canonicalFile &&
-                image.length() in 1..(50L * 1024 * 1024)) { "Missing or invalid custom attachment: $name" }
+        for (relative in customReferences(path, bytes)) {
+            val image = File(root.canonicalFile, relative)
+            require(image.isFile && image.canonicalFile == image.absoluteFile &&
+                image.length() in 1..(50L * 1024 * 1024)) { "Missing or invalid custom attachment: $relative" }
             val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
             android.graphics.BitmapFactory.decodeFile(image.path, bounds)
-            require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Invalid custom image: $name" }
+            require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Invalid custom image: $relative" }
         }
     }
 
@@ -72,11 +84,7 @@ object CloudSyncManager {
         return store.load().documents.flatMap { document ->
             val key = MessageDigest.getInstance("SHA-256").digest(document.id.toByteArray())
                 .joinToString("") { "%02x".format(it.toInt() and 255) }
-            listOf("custom_reports/records/d-$key.json") + document.attachments.values.flatten().map { name ->
-                val path = "custom_reports/$name"
-                require(customAttachmentPath(path)) { "Invalid custom attachment" }
-                path
-            }
+            listOf("custom_reports/records/d-$key.json") + customAttachmentReferences(document)
         }.toSet()
     }
 
