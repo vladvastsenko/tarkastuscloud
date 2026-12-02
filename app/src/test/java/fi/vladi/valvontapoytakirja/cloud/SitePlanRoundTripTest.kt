@@ -7,6 +7,8 @@ import android.net.Uri
 import fi.vladi.tarkastuspoytakirja.model.InspectionObservation
 import fi.vladi.tarkastuspoytakirja.model.InspectionReport
 import fi.vladi.tarkastuspoytakirja.plans.PlanPinStore
+import fi.vladi.tarkastuspoytakirja.plans.ReportPlanPage
+import fi.vladi.tarkastuspoytakirja.plans.selectedPlanPages
 import fi.vladi.tarkastuspoytakirja.plans.SitePlanStore
 import kotlinx.serialization.json.Json
 import org.junit.Assert.*
@@ -50,7 +52,23 @@ class SitePlanRoundTripTest {
             val image = SitePlanStore.render(plan, 0)
             val pin = try { PlanPinStore.save(context(a), report.id, plan, 0, image, 0.25f, 0.75f) }
                 finally { image.recycle() }
-            val record = report.copy(observations = listOf(InspectionObservation(description = "Defect", planPin = pin)))
+            val originalPage = ReportPlanPage(pin.snapshotName, pin.title, pin.page)
+            val annotation = PlanPinStore.annotationTarget(context(a), report.id, originalPage)
+            val painted = checkNotNull(PlanPinStore.load(context(a), report.id, pin.snapshotName))
+            try {
+                val mutable = painted.copy(Bitmap.Config.ARGB_8888, true)
+                try {
+                    mutable.setPixel(0, 0, android.graphics.Color.RED)
+                    annotation.outputStream().use { assertTrue(mutable.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+                } finally { mutable.recycle() }
+            } finally { painted.recycle() }
+            val markedPage = originalPage.copy(annotatedSnapshotName = annotation.name)
+            assertEquals(annotation.name, markedPage.annotationName())
+            assertNull(originalPage.copy(annotatedSnapshotName = "../bad.png").annotationName())
+            assertNull(originalPage.copy(annotatedSnapshotName = originalPage.snapshotName).annotationName())
+            val annotationPath = annotation.relativeTo(a).invariantSeparatorsPath
+            assertTrue(CloudSyncManager.isSharedPath(annotationPath))
+            val record = report.copy(planPages = listOf(markedPage), observations = listOf(InspectionObservation(description = "Defect", planPin = pin)))
             val reportFile = File(a, "tarkastus_reports/${report.id}.json")
             reportFile.writeText(Json.encodeToString(InspectionReport.serializer(), record))
             val planPath = plan.file.relativeTo(a).invariantSeparatorsPath
@@ -67,13 +85,21 @@ class SitePlanRoundTripTest {
             extractBackup(zip.inputStream(), b)
             assertArrayEquals(plan.file.readBytes(), File(b, planPath).readBytes())
             assertArrayEquals(snapshot.readBytes(), File(b, snapshotPath).readBytes())
+            assertArrayEquals(annotation.readBytes(), File(b, annotationPath).readBytes())
             val restored = Json.decodeFromString(InspectionReport.serializer(), File(b, reportFile.relativeTo(a).path).readText())
             assertEquals(record, restored)
             assertTrue(File(b, planPath).delete())
             val restoredImage = checkNotNull(PlanPinStore.load(context(b), report.id, pin.snapshotName))
             assertEquals(64, restoredImage.width)
             assertEquals(32, restoredImage.height)
+            assertNotEquals(android.graphics.Color.RED, restoredImage.getPixel(0, 0))
             restoredImage.recycle()
+            val display = checkNotNull(PlanPinStore.loadDisplay(context(b), report.id, restored.selectedPlanPages().single()))
+            assertEquals(android.graphics.Color.RED, display.getPixel(0, 0))
+            display.recycle()
+            val reset = checkNotNull(PlanPinStore.loadDisplay(context(b), report.id, originalPage))
+            assertNotEquals(android.graphics.Color.RED, reset.getPixel(0, 0))
+            reset.recycle()
         } finally { root.deleteRecursively() }
     }
 }
