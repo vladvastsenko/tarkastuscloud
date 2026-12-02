@@ -58,14 +58,17 @@ internal class AdConsentManager(private val activity: Activity) {
         request()
     }
 
-    /** Refresh only for users who can actually receive ads. Recheck after asynchronous UMP work. */
-    fun requestForAds(allowedNow: () -> Boolean) {
-        if (automaticComplete || !allowedNow()) return
-        request(allowedNow) { automaticComplete = allowedNow() }
+    /** Refresh UMP once per activity launch, independent of subscription or login. */
+    fun requestForLaunch(completed: () -> Unit) {
+        if (automaticComplete) { completed(); return }
+        request {
+            automaticComplete = true
+            completed()
+        }
     }
 
-    fun request(allowedNow: () -> Boolean = { true }, completed: () -> Unit = {}) {
-        if (requestInProgress || !allowedNow()) return
+    fun request(completed: () -> Unit = {}) {
+        if (requestInProgress) return
         requestInProgress = true
         diagnostic = "Requesting consent information…"
         // A previously valid UMP decision can be reused while the refresh completes.
@@ -81,7 +84,7 @@ internal class AdConsentManager(private val activity: Activity) {
         val params = builder.build()
         info.requestConsentInfoUpdate(activity, params, {
             update()
-            if (!allowedNow() || activity.isFinishing || activity.isDestroyed) {
+            if (activity.isFinishing || activity.isDestroyed) {
                 requestInProgress = false
                 completed()
             } else {

@@ -123,8 +123,20 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                         if (!guideContinued && !guideSuppressed) {
                             FirstLaunchGuideDialog(onContinue = { guideContinued = true })
                         } else {
-                            if (BuildConfig.OFFLINE_PREVIEW) UnifiedLauncher(onSignOut = {})
-                            else CloudAuthGate { signOut, checkout, finished, declined -> UnifiedLauncher(onSignOut = signOut, registrationCheckout = checkout, onCheckoutFinished = finished, onCheckoutDeclined = declined) }
+                            val consent = remember { if (BuildConfig.OFFLINE_PREVIEW) null else AdConsentManager(this@MainActivity) }
+                            var consentChecked by remember { mutableStateOf(consent == null) }
+                            LaunchedEffect(consent) {
+                                consent?.requestForLaunch { consentChecked = true }
+                            }
+                            if (!consentChecked) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    androidx.compose.material3.CircularProgressIndicator()
+                                }
+                            } else if (BuildConfig.OFFLINE_PREVIEW) UnifiedLauncher(onSignOut = {}, consent = consent)
+                            else CloudAuthGate { signOut, checkout, finished, declined ->
+                                UnifiedLauncher(onSignOut = signOut, registrationCheckout = checkout,
+                                    onCheckoutFinished = finished, onCheckoutDeclined = declined, consent = consent)
+                            }
                         }
                     }
                 }
@@ -185,7 +197,7 @@ private fun FirstLaunchLanguageScreen(onContinue: (String) -> Unit) {
 }
 
 @Composable
-private fun UnifiedLauncher(onSignOut: () -> Unit, registrationCheckout: Boolean = false, onCheckoutFinished: () -> Unit = {}, onCheckoutDeclined: () -> Unit = {}) {
+private fun UnifiedLauncher(onSignOut: () -> Unit, registrationCheckout: Boolean = false, onCheckoutFinished: () -> Unit = {}, onCheckoutDeclined: () -> Unit = {}, consent: AdConsentManager?) {
     val context = LocalContext.current
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) { SharedDocumentsArchive.ensureFolder(context) }
@@ -203,12 +215,7 @@ private fun UnifiedLauncher(onSignOut: () -> Unit, registrationCheckout: Boolean
         if (registrationCheckout && !premium.active) onCheckoutDeclined()
     }
     var showLocalBackup by rememberSaveable { mutableStateOf(false) }
-    val consent = remember(context) { if (BuildConfig.OFFLINE_PREVIEW) null else AdConsentManager(context as android.app.Activity) }
     val checkoutState = androidx.compose.runtime.rememberUpdatedState(registrationCheckout)
-    val adsEligible = adsAccountEligible(premium, registrationCheckout)
-    LaunchedEffect(consent, adsEligible) {
-        if (adsEligible) consent?.requestForAds { adsAccountEligible(premium, checkoutState.value) }
-    }
     val interstitial = remember(context, premium, consent) {
         PdfInterstitialManager(context as ComponentActivity) {
             pdfAdsAllowed(premium, consent, checkoutState.value)

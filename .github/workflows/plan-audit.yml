@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/plan-audit.yml'
+      - '**/build.gradle.kts'
+      - 'app/src/test/resources/robolectric.properties'
       - 'tarkastus/src/main/java/fi/vladi/tarkastuspoytakirja/plans/PlanPinPicker.kt'
       - 'tarkastus/src/main/java/fi/vladi/tarkastuspoytakirja/plans/SitePlanLibrary.kt'
       - 'app/src/main/java/fi/vladi/valvontapoytakirja/AdConsentManager.kt'
@@ -32,6 +34,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
+      - name: Install Android API 36
+        run: sdkmanager 'platforms;android-36'
       - name: Validate Firebase configuration
         env:
           FIREBASE_CONFIG: ${{ secrets.CLOUD_GOOGLE_SERVICES_JSON }}

@@ -16,13 +16,13 @@ val cloudKeyAlias = System.getenv("CLOUD_KEY_ALIAS")
 
 android {
     namespace = "fi.vladi.valvontapoytakirja"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "fi.vladi.tarkastuscloud"
         minSdk = 26
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 1
         versionName = if (preview) "0.1.0-preview" else "0.1.0"
         buildConfigField("boolean", "OFFLINE_PREVIEW", preview.toString())

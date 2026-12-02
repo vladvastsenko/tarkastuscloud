@@ -44,7 +44,7 @@ internal fun adsAccountEligible(premium: PremiumController, checkout: Boolean): 
 }
 
 internal fun pdfAdsAllowed(premium: PremiumController, consent: AdConsentManager?, checkout: Boolean): Boolean =
-    adsAccountEligible(premium, checkout) && consent?.canRequestAds == true
+    adsAccountEligible(premium, checkout) && consent?.canRequestAds == true && !consent.requestInProgress
 
 /** All SDK operations are on the main thread. Loading an ad never triggers its display. */
 internal class PdfInterstitialManager(
