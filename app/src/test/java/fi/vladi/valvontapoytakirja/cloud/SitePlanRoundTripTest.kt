@@ -70,7 +70,9 @@ class SitePlanRoundTripTest {
             assertTrue(CloudSyncManager.isSharedPath(annotationPath))
             val record = report.copy(planPages = listOf(markedPage), observations = listOf(InspectionObservation(description = "Defect", planPin = pin)))
             val reportFile = File(a, "tarkastus_reports/${report.id}.json")
-            reportFile.writeText(Json.encodeToString(InspectionReport.serializer(), record))
+            val repository = fi.vladi.tarkastuspoytakirja.data.ReportRepository(context(a))
+            repository.save(record)
+            assertEquals(record, fi.vladi.tarkastuspoytakirja.data.ReportRepository(context(a)).listReports().single { it.id == report.id })
             val planPath = plan.file.relativeTo(a).invariantSeparatorsPath
             val snapshot = checkNotNull(PlanPinStore.file(context(a), report.id, pin.snapshotName))
             val snapshotPath = snapshot.relativeTo(a).invariantSeparatorsPath
@@ -88,6 +90,9 @@ class SitePlanRoundTripTest {
             assertArrayEquals(annotation.readBytes(), File(b, annotationPath).readBytes())
             val restored = Json.decodeFromString(InspectionReport.serializer(), File(b, reportFile.relativeTo(a).path).readText())
             assertEquals(record, restored)
+            assertEquals(record, fi.vladi.tarkastuspoytakirja.data.ReportRepository(context(b)).listReports().single { it.id == report.id })
+            repository.save(record.copy(planPages = emptyList()))
+            assertTrue(plan.file.isFile)
             assertTrue(File(b, planPath).delete())
             val restoredImage = checkNotNull(PlanPinStore.load(context(b), report.id, pin.snapshotName))
             assertEquals(64, restoredImage.width)

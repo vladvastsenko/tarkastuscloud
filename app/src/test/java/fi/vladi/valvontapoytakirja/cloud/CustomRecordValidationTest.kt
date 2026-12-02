@@ -10,6 +10,7 @@ import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
+@org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
 class CustomRecordValidationTest {
     @Test fun planImagesAndCommentSurviveCustomBackup() {
         val root = java.nio.file.Files.createTempDirectory("custom-plan-backup").toFile()
