@@ -34,8 +34,21 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
-      - name: Install Android API 36
-        run: sdkmanager 'platforms;android-36'
+      - name: Install Android API 36 if needed
+        shell: bash
+        run: |
+          set -eu
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ -f "$sdk/platforms/android-36/android.jar" ]; then
+            echo "Android API 36 is already installed"
+          else
+            manager="$(find "$sdk/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort -V | tail -1)"
+            if [ -z "$manager" ]; then
+              echo "SDK manager unavailable on PATH; Gradle will provision the platform using accepted SDK licenses"
+            else
+              "$manager" --sdk_root="$sdk" 'platforms;android-36'
+            fi
+          fi
       - name: Validate Firebase configuration
         env:
           FIREBASE_CONFIG: ${{ secrets.CLOUD_GOOGLE_SERVICES_JSON }}
