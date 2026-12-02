@@ -80,9 +80,9 @@ private fun PinPicker(reportId: String, number: Int, original: PlanPin?, pages: 
     val words = pinLabels(language)
     var selected by remember { mutableStateOf(pages.firstOrNull { it.snapshotName == original?.snapshotName } ?: pages.first()) }
     var point by remember { mutableStateOf(original?.let { Offset(it.x, it.y) }) }
-    val result by produceState<Result<Bitmap>?>(null, reportId, selected.snapshotName) {
+    val result by produceState<Result<Bitmap>?>(null, reportId, selected.snapshotName, selected.annotatedSnapshotName) {
         value = null
-        value = withContext(Dispatchers.IO) { runCatching { checkNotNull(PlanPinStore.load(context, reportId, selected.snapshotName)) } }
+        value = withContext(Dispatchers.IO) { runCatching { checkNotNull(PlanPinStore.loadDisplay(context, reportId, selected)) } }
     }
     Dialog(onDismissRequest = onBack, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
@@ -175,7 +175,7 @@ internal fun PlanPinCanvas(bitmap: Bitmap, pins: List<NumberedPlanPin>, modifier
 }
 
 @Composable
-fun ReportPlanOverview(reportId: String, pins: List<NumberedPlanPin>, onSelect: (Int) -> Unit) {
+fun ReportPlanOverview(reportId: String, pins: List<NumberedPlanPin>, pages: List<ReportPlanPage>, onSelect: (Int) -> Unit) {
     val valid = pins.filter { it.pin.valid() }
     if (valid.isEmpty()) return
     val context = LocalContext.current
@@ -189,9 +189,14 @@ fun ReportPlanOverview(reportId: String, pins: List<NumberedPlanPin>, onSelect: 
     if (!open) return
     val groups = valid.groupBy { it.pin.snapshotName }
     val group = groups[selectedName]
-    val bitmap by produceState<Bitmap?>(null, reportId, selectedName) {
+    val bitmap by produceState<Bitmap?>(null, reportId, selectedName, pages) {
+        value = null
         value = selectedName?.let { name ->
-            withContext(Dispatchers.IO) { runCatching { PlanPinStore.load(context, reportId, name) }.getOrNull() }
+            val page = pages.firstOrNull { it.snapshotName == name }
+            withContext(Dispatchers.IO) {
+                runCatching { if (page != null) PlanPinStore.loadDisplay(context, reportId, page)
+                    else PlanPinStore.load(context, reportId, name) }.getOrNull()
+            }
         }
     }
     Dialog(onDismissRequest = { open = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {

@@ -3,6 +3,7 @@ package fi.vladi.tarkastuspoytakirja.plans
 import android.net.Uri
 import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.rememberTransformableState
@@ -63,6 +64,13 @@ private fun SitePlanLibrary(siteId: String, editable: Boolean, onBack: () -> Uni
             title = SitePlanStore.suggestedTitle(context, uri)
         }
     }
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            pendingUri = uri.toString()
+            title = SitePlanStore.suggestedTitle(context, uri).ifBlank { labels.plans }
+        }
+    }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
         val file = cameraPath?.let(::File)
         if (success && file?.isFile == true) {
@@ -90,6 +98,11 @@ private fun SitePlanLibrary(siteId: String, editable: Boolean, onBack: () -> Uni
                 if (editable) {
                     Button(onClick = { picker.launch(arrayOf("application/pdf", "image/jpeg", "image/png")) },
                         enabled = !busy && pendingUri == null, modifier = Modifier.fillMaxWidth()) { Text(labels.add) }
+                    OutlinedButton(onClick = {
+                        gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    }, enabled = !busy && pendingUri == null, modifier = Modifier.fillMaxWidth()) {
+                        Text(planEditLabels(AppLanguage.selected(context)).gallery)
+                    }
                     OutlinedButton(onClick = {
                         try {
                             val file = File.createTempFile("plan_camera_", ".jpg", context.cacheDir)
@@ -160,29 +173,38 @@ fun PlanViewer(
                     Text("${page + 1} / $pages")
                     TextButton(onClick = { page++ }, enabled = page < pages - 1) { Text("›") }
                 }
-                Box(Modifier.weight(1f).fillMaxWidth().clipToBounds(), contentAlignment = Alignment.Center) {
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                     val bitmap = result?.getOrNull()
-                    if (bitmap != null) key(plan.id, page) {
-                        var scale by remember { mutableStateOf(1f) }
-                        var pan by remember { mutableStateOf(Offset.Zero) }
-                        val transform = rememberTransformableState { zoom, move, _ ->
-                            scale = (scale * zoom).coerceIn(1f, 6f)
-                            pan = if (scale == 1f) Offset.Zero else pan + move
+                    val reserve = if (onChoosePage != null) 72.dp else 0.dp
+                    val available = (maxHeight - reserve).coerceAtLeast(1.dp)
+                    val fittedHeight = bitmap?.let {
+                        minOf(maxWidth * (it.height.toFloat() / it.width), available)
+                    } ?: available
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.fillMaxWidth().height(fittedHeight).clipToBounds(), contentAlignment = Alignment.Center) {
+                            if (bitmap != null) key(plan.id, page) {
+                                var scale by remember { mutableStateOf(1f) }
+                                var pan by remember { mutableStateOf(Offset.Zero) }
+                                val transform = rememberTransformableState { zoom, move, _ ->
+                                    scale = (scale * zoom).coerceIn(1f, 6f)
+                                    pan = if (scale == 1f) Offset.Zero else pan + move
+                                }
+                                Image(bitmap.asImageBitmap(), contentDescription = plan.title,
+                                    modifier = Modifier.fillMaxSize().transformable(transform).graphicsLayer {
+                                        scaleX = scale; scaleY = scale; translationX = pan.x; translationY = pan.y
+                                    }, contentScale = ContentScale.Fit)
+                            } else if (result?.isFailure == true || pages < 0) Text(labels.error)
+                            else CircularProgressIndicator()
                         }
-                        Image(bitmap.asImageBitmap(), contentDescription = plan.title,
-                            modifier = Modifier.fillMaxSize().transformable(transform).graphicsLayer {
-                                scaleX = scale; scaleY = scale; translationX = pan.x; translationY = pan.y
-                            }, contentScale = ContentScale.Fit)
-                    } else if (result?.isFailure == true || pages < 0) Text(labels.error)
-                    else CircularProgressIndicator()
-                }
-                if (onChoosePage != null) {
-                    Button(onClick = { onChoosePage(page) },
-                        enabled = choosingEnabled && result?.isSuccess == true && page in 0 until pages && page !in chosenPages,
-                        modifier = Modifier.fillMaxWidth()) {
-                        Text(if (page in chosenPages) "✓ " + labels.add else labels.add)
+                        if (onChoosePage != null) {
+                            Button(onClick = { onChoosePage(page) },
+                                enabled = choosingEnabled && result?.isSuccess == true && page in 0 until pages && page !in chosenPages,
+                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                                Text(if (page in chosenPages) "✓ " + labels.add else labels.add)
+                            }
+                            if (!choosingEnabled) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        }
                     }
-                    if (!choosingEnabled) LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
             }
         }

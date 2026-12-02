@@ -83,6 +83,23 @@ object PlanPinStore {
         return BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
     }
 
+    /** Keep the original snapshot immutable; annotations are separate portable files. */
+    fun annotationTarget(context: Context, reportId: String, attachment: ReportPlanPage,
+        root: String = "tarkastus_reports"): File {
+        require(attachment.valid())
+        return checkNotNull(file(context, reportId, "${UUID.randomUUID()}_${attachment.page}.png", root))
+    }
+
+    fun displayFile(context: Context, reportId: String, attachment: ReportPlanPage,
+        root: String = "tarkastus_reports"): File? =
+        attachment.annotationName()?.let { file(context, reportId, it, root) }?.takeIf { it.isFile }
+            ?: file(context, reportId, attachment.snapshotName, root)?.takeIf { it.isFile }
+
+    fun loadDisplay(context: Context, reportId: String, attachment: ReportPlanPage,
+        root: String = "tarkastus_reports"): Bitmap? =
+        attachment.annotationName()?.let { load(context, reportId, it, root) }
+            ?: load(context, reportId, attachment.snapshotName, root)
+
     fun color(status: String): Int = when(status) {
         "progress" -> android.graphics.Color.rgb(180, 110, 0)
         "resolved", "verified" -> android.graphics.Color.rgb(20, 125, 68)

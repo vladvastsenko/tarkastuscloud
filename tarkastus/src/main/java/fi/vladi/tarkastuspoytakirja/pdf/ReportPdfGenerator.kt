@@ -138,7 +138,7 @@ object ReportPdfGenerator {
         }
         val byPage = markers.groupBy { it.pin.snapshotName }
         selectedPages.forEach { attachment ->
-            val bitmap = fi.vladi.tarkastuspoytakirja.plans.PlanPinStore.load(context, report.id, attachment.snapshotName)
+            val bitmap = fi.vladi.tarkastuspoytakirja.plans.PlanPinStore.loadDisplay(context, report.id, attachment)
             try { writer.planPage(attachment.title, attachment.page, bitmap, byPage[attachment.snapshotName].orEmpty()) }
             finally { bitmap?.recycle() }
         }

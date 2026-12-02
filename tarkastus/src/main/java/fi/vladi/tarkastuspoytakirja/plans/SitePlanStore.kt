@@ -81,7 +81,17 @@ object SitePlanStore {
                 read >= 5 && String(header, 0, 5, Charsets.US_ASCII) == "%PDF-" -> "pdf"
                 read >= 8 && header.contentEquals(byteArrayOf(-119, 80, 78, 71, 13, 10, 26, 10)) -> "png"
                 read >= 3 && header[0] == (-1).toByte() && header[1] == (-40).toByte() && header[2] == (-1).toByte() -> "jpg"
-                else -> error("Unsupported plan format")
+                else -> {
+                    // Android gallery may provide HEIC/WebP instead of JPEG/PNG.
+                    val bitmap = render(SitePlan(temporary), 0)
+                    try {
+                        temporary.outputStream().use { out ->
+                            check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, out))
+                        }
+                    } finally { bitmap.recycle() }
+                    require(temporary.length() in 1L..MAX_BYTES)
+                    "png"
+                }
             }
             if (extension == "pdf") {
                 ParcelFileDescriptor.open(temporary, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->

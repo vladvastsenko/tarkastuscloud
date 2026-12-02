@@ -692,7 +692,7 @@ private fun EditorScreen(
         fi.vladi.tarkastuspoytakirja.plans.ReportPlanAttachments(report.siteId, report.id, attachedPages) { pages ->
             onChange(report.withPlanPages(pages))
         }
-        fi.vladi.tarkastuspoytakirja.plans.ReportPlanOverview(report.id, numberedPins) { number ->
+        fi.vladi.tarkastuspoytakirja.plans.ReportPlanOverview(report.id, numberedPins, attachedPages) { number ->
             report.observations.getOrNull(number - 1)?.let { item ->
                 planNavigationScope.launch { observationRequesters[item.id]?.bringIntoView() }
             }
@@ -934,11 +934,15 @@ private fun PhotoCard(
 }
 
 @Composable
-private fun PhotoMarkupEditor(
+internal fun PhotoMarkupEditor(
     photo: ReportPhoto,
     onCancel: () -> Unit,
+    outputFileOverride: File? = null,
+    titleOverride: String? = null,
+    hintOverride: String? = null,
     onSave: (String) -> Unit
 ) {
+    val context = LocalContext.current
     val sourcePath = photo.annotatedPath.takeIf { it.isNotBlank() && File(it).exists() } ?: photo.filePath
     val bitmap by produceState<Bitmap?>(initialValue = null, sourcePath) {
         value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(sourcePath) }
@@ -951,11 +955,11 @@ private fun PhotoMarkupEditor(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.loc3_photo_edit_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.weight(1f))
+            Text(titleOverride ?: stringResource(R.string.loc3_photo_edit_title), modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             OutlinedButton(onClick = onCancel) { Text(stringResource(R.string.ui_back_plain)) }
         }
-        Text(stringResource(R.string.ui_draw_hint))
+        Text(hintOverride ?: stringResource(R.string.ui_draw_hint))
         if (loadedBitmap != null) {
             BoxWithConstraints(
                 modifier = Modifier.fillMaxWidth().weight(1f),
@@ -1077,15 +1081,28 @@ private fun PhotoMarkupEditor(
                                 }
                             }
                         }
-                        val outputFile = File(
+                        val outputFile = outputFileOverride ?: File(
                             File(photo.filePath).parentFile,
                             "marked_${System.currentTimeMillis()}_${photo.id.take(8)}.png"
                         )
-                        outputFile.outputStream().use {
-                            outputBitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+                        val atomic = android.util.AtomicFile(outputFile)
+                        try {
+                            val stream = atomic.startWrite()
+                            try {
+                                check(outputBitmap.compress(Bitmap.CompressFormat.PNG, 100, stream))
+                                atomic.finishWrite(stream)
+                            } catch (error: Exception) {
+                                atomic.failWrite(stream)
+                                throw error
+                            }
+                            onSave(outputFile.absolutePath)
+                        } catch (error: Exception) {
+                            android.util.Log.w("PhotoMarkupEditor", "Cannot save marks", error)
+                            android.widget.Toast.makeText(context, context.getString(R.string.loc3_photo_error),
+                                android.widget.Toast.LENGTH_LONG).show()
+                        } finally {
+                            outputBitmap.recycle()
                         }
-                        outputBitmap.recycle()
-                        onSave(outputFile.absolutePath)
                     }
                 },
                 enabled = loadedBitmap != null,

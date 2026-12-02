@@ -9,10 +9,15 @@ data class ReportPlanPage(
     val snapshotName: String,
     val title: String,
     val page: Int,
-    val standalone: Boolean = false
+    val standalone: Boolean = false,
+    val annotatedSnapshotName: String = ""
 ) {
     fun valid(): Boolean = PlanPinStore.validName(snapshotName) && page in 0..999999 &&
         snapshotName.substringAfter('_').removeSuffix(".png").toIntOrNull() == page
+    fun annotationName(): String? = annotatedSnapshotName.takeIf {
+        PlanPinStore.validName(it) && it != snapshotName &&
+            it.substringAfter('_').removeSuffix(".png").toIntOrNull() == page
+    }
     fun pin(x: Float, y: Float) = PlanPin(snapshotName, title, page, x, y)
 }
 

@@ -3,6 +3,9 @@ package fi.vladi.tarkastuspoytakirja.plans
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import fi.vladi.tarkastuspoytakirja.PhotoMarkupEditor
+import fi.vladi.tarkastuspoytakirja.model.ReportPhoto
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.core.content.FileProvider
@@ -38,6 +41,7 @@ fun ReportPlanAttachments(
     key(siteId, reportId) {
         val context = LocalContext.current
         val labels = planLabels(AppLanguage.selected(context))
+        val editLabels = planEditLabels(AppLanguage.selected(context))
         val scope = rememberCoroutineScope()
         val plans by produceState<List<SitePlan>>(emptyList(), siteId) {
             value = withContext(Dispatchers.IO) { SitePlanStore.list(context, siteId) }
@@ -46,7 +50,8 @@ fun ReportPlanAttachments(
         val latestChange by rememberUpdatedState(onChange)
         var choose by remember { mutableStateOf(false) }
         var preview by remember { mutableStateOf<SitePlan?>(null) }
-        var attachedPreview by remember { mutableStateOf<ReportPlanPage?>(null) }
+        var attachedPreview by remember { mutableStateOf<String?>(null) }
+        var editingPage by remember { mutableStateOf<String?>(null) }
         var busy by remember { mutableStateOf(false) }
         var failed by remember { mutableStateOf(false) }
 
@@ -63,12 +68,22 @@ fun ReportPlanAttachments(
         }
 
         fun clearPending() {
+            pendingUri?.let { value ->
+                runCatching { context.contentResolver.releasePersistableUriPermission(Uri.parse(value), android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            }
             pendingUri = null
             cameraPath?.let { File(it).delete() }
             cameraPath = null
         }
         val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) {
+                pendingUri = uri.toString()
+                title = SitePlanStore.suggestedTitle(context, uri).ifBlank { labels.plans }
+            }
+        }
+        val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+            if (uri != null) {
+                runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
                 pendingUri = uri.toString()
                 title = SitePlanStore.suggestedTitle(context, uri).ifBlank { labels.plans }
             }
@@ -91,7 +106,7 @@ fun ReportPlanAttachments(
             Text(labels.plans, style = MaterialTheme.typography.titleMedium)
             pages.forEach { attachment ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { attachedPreview = attachment }, modifier = Modifier.weight(1f),
+                    TextButton(onClick = { attachedPreview = attachment.snapshotName }, modifier = Modifier.weight(1f),
                         enabled = !busy) {
                         Text("${attachment.title} · ${attachment.page + 1}")
                     }
@@ -111,6 +126,11 @@ fun ReportPlanAttachments(
                         try { picker.launch(arrayOf("application/pdf", "image/jpeg", "image/png")) }
                         catch (_: Exception) { failed = true }
                     }, modifier = Modifier.fillMaxWidth()) { Text("PDF / JPG / PNG") }
+                    OutlinedButton(onClick = {
+                        choose = false
+                        try { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                        catch (_: Exception) { failed = true }
+                    }, modifier = Modifier.fillMaxWidth()) { Text(editLabels.gallery) }
                     OutlinedButton(onClick = {
                         choose = false
                         try {
@@ -197,10 +217,11 @@ fun ReportPlanAttachments(
                 chosenPages = pages.filter { it.snapshotName.substringBefore('_') == plan.id }.map { it.page }.toSet()
             )
         }
-        attachedPreview?.let { attachment ->
+        attachedPreview?.let { name -> pages.firstOrNull { it.snapshotName == name } }?.let { attachment ->
             val image by produceState<Result<Bitmap>?>(null, attachment, reportId, root) {
+                value = null
                 value = withContext(Dispatchers.IO) {
-                    runCatching { checkNotNull(PlanPinStore.load(context, reportId, attachment.snapshotName, root)) }
+                    runCatching { checkNotNull(PlanPinStore.loadDisplay(context, reportId, attachment, root)) }
                 }
             }
             Dialog(onDismissRequest = { attachedPreview = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -208,6 +229,17 @@ fun ReportPlanAttachments(
                     Column(Modifier.fillMaxSize().padding(12.dp)) {
                         TextButton(onClick = { attachedPreview = null }) { Text("← " + labels.back) }
                         Text("${attachment.title} · ${attachment.page + 1}", style = MaterialTheme.typography.titleMedium)
+                        OutlinedButton(onClick = {
+                            attachedPreview = null
+                            editingPage = attachment.snapshotName
+                        }, enabled = image?.isSuccess == true, modifier = Modifier.fillMaxWidth()) {
+                            Text(editLabels.draw)
+                        }
+                        if (attachment.annotationName() != null) TextButton(onClick = {
+                            latestChange(latestPages.map {
+                                if (it.snapshotName == attachment.snapshotName) it.copy(annotatedSnapshotName = "") else it
+                            })
+                        }) { Text(editLabels.reset) }
                         val bitmap = image?.getOrNull()
                         if (bitmap != null) PlanPinCanvas(bitmap, emptyList(), Modifier.weight(1f), null)
                         else Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -215,6 +247,38 @@ fun ReportPlanAttachments(
                         }
                     }
                 }
+            }
+        }
+        editingPage?.let { name -> pages.firstOrNull { it.snapshotName == name } }?.let { attachment ->
+            val original = PlanPinStore.file(context, reportId, attachment.snapshotName, root)
+            val display = PlanPinStore.displayFile(context, reportId, attachment, root)
+            if (original != null && display != null) {
+                val target = remember(reportId, attachment.snapshotName, attachment.annotatedSnapshotName) {
+                    PlanPinStore.annotationTarget(context, reportId, attachment, root)
+                }
+                Dialog(onDismissRequest = { editingPage = null; attachedPreview = attachment.snapshotName },
+                    properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                    Surface(Modifier.fillMaxSize()) {
+                        PhotoMarkupEditor(
+                            photo = ReportPhoto(id = attachment.snapshotName, filePath = original.absolutePath,
+                                annotatedPath = display.absolutePath),
+                            onCancel = { editingPage = null; attachedPreview = attachment.snapshotName },
+                            outputFileOverride = target,
+                            titleOverride = editLabels.draw,
+                            hintOverride = editLabels.hint,
+                            onSave = {
+                                latestChange(latestPages.map { page ->
+                                    if (page.snapshotName == attachment.snapshotName)
+                                        page.copy(annotatedSnapshotName = target.name) else page
+                                })
+                                editingPage = null
+                                attachedPreview = attachment.snapshotName
+                            }
+                        )
+                    }
+                }
+            } else {
+                LaunchedEffect(attachment) { editingPage = null; failed = true }
             }
         }
     }
