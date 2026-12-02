@@ -21,6 +21,10 @@ internal class AdConsentManager(private val activity: Activity) {
     var privacyOptionsRequired by mutableStateOf(false)
         private set
 
+    var requestInProgress by mutableStateOf(false)
+        private set
+    private var automaticComplete = false
+
     var diagnostic by mutableStateOf("Not requested")
         private set
 
@@ -54,7 +58,15 @@ internal class AdConsentManager(private val activity: Activity) {
         request()
     }
 
-    fun request() {
+    /** Refresh only for users who can actually receive ads. Recheck after asynchronous UMP work. */
+    fun requestForAds(allowedNow: () -> Boolean) {
+        if (automaticComplete || !allowedNow()) return
+        request(allowedNow) { automaticComplete = allowedNow() }
+    }
+
+    fun request(allowedNow: () -> Boolean = { true }, completed: () -> Unit = {}) {
+        if (requestInProgress || !allowedNow()) return
+        requestInProgress = true
         diagnostic = "Requesting consent information…"
         // A previously valid UMP decision can be reused while the refresh completes.
         update()
@@ -69,14 +81,23 @@ internal class AdConsentManager(private val activity: Activity) {
         val params = builder.build()
         info.requestConsentInfoUpdate(activity, params, {
             update()
-            diagnostic = "Consent information updated; checking form…"
-            UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) { formError ->
-                update()
-                diagnostic = if (formError == null) "Consent form check completed" else "Consent form error ${formError.errorCode}: ${formError.message}"
+            if (!allowedNow() || activity.isFinishing || activity.isDestroyed) {
+                requestInProgress = false
+                completed()
+            } else {
+                diagnostic = "Consent information updated; checking form…"
+                UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) { formError ->
+                    update()
+                    diagnostic = if (formError == null) "Consent form check completed" else "Consent form error ${formError.errorCode}: ${formError.message}"
+                    requestInProgress = false
+                    completed()
+                }
             }
         }, { error ->
             update()
             diagnostic = "Consent request error ${error.errorCode}: ${error.message}"
+            requestInProgress = false
+            completed()
         })
     }
 
@@ -89,7 +110,30 @@ internal class AdConsentManager(private val activity: Activity) {
 
     fun statusText(): String = "Consent status: ${info.consentStatus}; ads allowed: $canRequestAds; privacy options: ${info.privacyOptionsRequirementStatus}; test EEA: $debugEea; result: $diagnostic"
 
-    fun showPrivacyOptions() {
-        UserMessagingPlatform.showPrivacyOptionsForm(activity) { update() }
+    /** Explicit user action is available even for Premium or unknown UMP status. */
+    fun openPrivacyOptions(onUnavailable: () -> Unit) {
+        if (requestInProgress || activity.isFinishing || activity.isDestroyed) return
+        requestInProgress = true
+        canRequestAds = false
+        fun finish(unavailable: Boolean) {
+            update()
+            requestInProgress = false
+            if (unavailable && !activity.isFinishing && !activity.isDestroyed) onUnavailable()
+        }
+        fun showIfRequired() {
+            if (activity.isFinishing || activity.isDestroyed) {
+                finish(false)
+            } else if (info.privacyOptionsRequirementStatus == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED) {
+                UserMessagingPlatform.showPrivacyOptionsForm(activity) { error -> finish(error != null) }
+            } else finish(true)
+        }
+        if (info.privacyOptionsRequirementStatus == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED) {
+            showIfRequired()
+        } else {
+            info.requestConsentInfoUpdate(activity, ConsentRequestParameters.Builder().build(),
+                { showIfRequired() }, { finish(true) })
+        }
     }
+
+    fun showPrivacyOptions() = openPrivacyOptions { }
 }

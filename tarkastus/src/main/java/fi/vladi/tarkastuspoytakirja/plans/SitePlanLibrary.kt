@@ -87,7 +87,7 @@ private fun SitePlanLibrary(siteId: String, editable: Boolean, onBack: () -> Uni
     Dialog(onDismissRequest = { if (!busy) { clearPending(); onBack() } },
         properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()),
+            Column(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { clearPending(); onBack() }, enabled = !busy) { Text("← " + labels.back) }
@@ -163,7 +163,7 @@ fun PlanViewer(
     }
     Dialog(onDismissRequest = onBack, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().padding(12.dp)) {
+            Column(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = onBack) { Text("← " + labels.back) }
                     Text(plan.title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)

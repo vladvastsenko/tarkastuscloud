@@ -297,7 +297,7 @@ fun ReportPlanAttachments(
             }
             Dialog(onDismissRequest = { attachedPreview = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(Modifier.fillMaxSize()) {
-                    Column(Modifier.fillMaxSize().padding(12.dp)) {
+                    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
                         TextButton(onClick = { attachedPreview = null }) { Text("← " + labels.back) }
                         Text("${attachment.title} · ${attachment.page + 1}", style = MaterialTheme.typography.titleMedium)
                         OutlinedButton(onClick = {

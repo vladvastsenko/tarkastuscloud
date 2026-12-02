@@ -11,6 +11,9 @@ import kotlinx.coroutines.delay
 internal class PremiumController {
     var active by mutableStateOf(false)
         private set
+    // Do not mistake the initial FREE placeholder for verified advertising eligibility.
+    var adsStatusKnown by mutableStateOf(false)
+        private set
     var error by mutableStateOf(false)
         private set
     var subscriptionState by mutableStateOf(SubscriptionState.FREE)
@@ -36,11 +39,11 @@ internal class PremiumController {
     var billing: PremiumBilling? = null
     private var generation = 0
     private var deadline = 0L
-    fun invalidate() { PremiumAccess.clear(); generation++; subscriptionState = SubscriptionState.FREE; active = false; busy = false; deadline = 0L }
+    fun invalidate() { PremiumAccess.clear(); generation++; adsStatusKnown = false; subscriptionState = SubscriptionState.FREE; active = false; busy = false; deadline = 0L }
     fun tick() { if (isDeveloperTestAccount()) { refresh(); return }; if (deadline == Long.MAX_VALUE) { PremiumAccess.resetDeveloperMode(); invalidate() }; if (active && SystemClock.elapsedRealtime() >= deadline) { active = false; subscriptionState = SubscriptionState.UNKNOWN; PremiumAccess.clear() } }
     fun refresh() {
         if (isDeveloperTestAccount()) {
-            generation++; busy = false; error = false; active = PremiumAccess.developerPremium()
+            generation++; busy = false; error = false; active = PremiumAccess.developerPremium(); adsStatusKnown = true
             deadline = Long.MAX_VALUE
             subscriptionState = if (active) SubscriptionState.ACTIVE else SubscriptionState.FREE
             return
@@ -59,6 +62,7 @@ internal class PremiumController {
                     ?: candidates.singleOrNull()
             }
             if (result.responseCode != BillingClient.BillingResponseCode.OK || purchase == null) {
+                adsStatusKnown = result.responseCode == BillingClient.BillingResponseCode.OK
                 subscriptionState = if (result.responseCode != BillingClient.BillingResponseCode.OK) SubscriptionState.UNKNOWN else if (purchases.any { it.purchaseState == Purchase.PurchaseState.PENDING && it.accountIdentifiers?.obfuscatedAccountId == account?.let(::premiumAccountHash) }) SubscriptionState.PENDING else SubscriptionState.FREE
                 PremiumAccess.clear(); busy = false; active = false; error = result.responseCode != BillingClient.BillingResponseCode.OK; return@queryPurchases
             }
@@ -70,6 +74,7 @@ internal class PremiumController {
                     deadline = start + duration
                     active = !purchase.isSuspended && verified?.permitsPremium(account, System.currentTimeMillis()) == true && SystemClock.elapsedRealtime() < deadline
                     subscriptionState = verified?.state ?: SubscriptionState.UNKNOWN
+                    adsStatusKnown = verified != null
                     PremiumAccess.update(if (active) verified else null, deadline)
                     error = verified == null
                     busy = false

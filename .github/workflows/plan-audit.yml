@@ -5,6 +5,14 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/plan-audit.yml'
+      - 'tarkastus/src/main/java/fi/vladi/tarkastuspoytakirja/plans/PlanPinPicker.kt'
+      - 'tarkastus/src/main/java/fi/vladi/tarkastuspoytakirja/plans/SitePlanLibrary.kt'
+      - 'app/src/main/java/fi/vladi/valvontapoytakirja/AdConsentManager.kt'
+      - 'app/src/main/java/fi/vladi/valvontapoytakirja/PremiumController.kt'
+      - 'app/src/main/java/fi/vladi/valvontapoytakirja/PdfInterstitialManager.kt'
+      - 'app/src/main/java/fi/vladi/valvontapoytakirja/SettingsScreen.kt'
+      - 'app/src/main/java/fi/vladi/valvontapoytakirja/AdPrivacySettings.kt'
+      - 'app/src/test/java/fi/vladi/valvontapoytakirja/AdsEligibilityTest.kt'
       - 'app/src/main/java/fi/vladi/valvontapoytakirja/MainActivity.kt'
       - 'app/src/main/java/fi/vladi/valvontapoytakirja/FirstLaunchGuideDialog.kt'
       - 'app/src/test/java/fi/vladi/valvontapoytakirja/GuideReminderTest.kt'

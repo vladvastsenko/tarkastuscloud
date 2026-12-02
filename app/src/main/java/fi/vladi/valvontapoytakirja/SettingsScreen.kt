@@ -62,7 +62,8 @@ fun SettingsScreen(
     onRemoveLogo: () -> Unit,
     onPickSignature: () -> Unit,
     onRemoveSignature: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    privacySettings: @Composable () -> Unit = {}
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var editingInspector by remember { mutableStateOf<InspectorProfile?>(null) }
@@ -81,6 +82,7 @@ fun SettingsScreen(
             Text(stringResource(R.string.settings_settings), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         }
 
+        privacySettings()
         SettingsSection(stringResource(R.string.settings_personal))
         SettingField(stringResource(R.string.settings_inspector), settings.inspectorName) {
             onSettingsChange(settings.copy(inspectorName = it))

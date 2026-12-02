@@ -86,7 +86,7 @@ private fun PinPicker(reportId: String, number: Int, original: PlanPin?, pages: 
     }
     Dialog(onDismissRequest = onBack, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = onBack) { Text("← " + labels.back) }
                     Text(words.first + " #$number", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
@@ -109,6 +109,11 @@ private fun PinPicker(reportId: String, number: Int, original: PlanPin?, pages: 
                     }
                 }
                 val bitmap = result?.getOrNull()
+                Button(onClick = {
+                    val position = point ?: return@Button
+                    val pin = selected.pin(position.x, position.y)
+                    if (pin.valid()) onSave(pin)
+                }, modifier = Modifier.fillMaxWidth(), enabled = bitmap != null && point != null) { Text(labels.save) }
                 if (bitmap != null) {
                     val otherPins = allPins.filter { it.number != number && it.pin.snapshotName == selected.snapshotName && it.pin.valid() }
                     val current = point?.let {
@@ -121,11 +126,7 @@ private fun PinPicker(reportId: String, number: Int, original: PlanPin?, pages: 
                 } else Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     if (result?.isFailure == true) Text(labels.error) else CircularProgressIndicator()
                 }
-                Button(onClick = {
-                    val position = point ?: return@Button
-                    val pin = selected.pin(position.x, position.y)
-                    if (pin.valid()) onSave(pin)
-                }, modifier = Modifier.fillMaxWidth(), enabled = bitmap != null && point != null) { Text(labels.save) }
+
             }
         }
     }
@@ -201,7 +202,7 @@ fun ReportPlanOverview(reportId: String, pins: List<NumberedPlanPin>, pages: Lis
     }
     Dialog(onDismissRequest = { open = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { if (selectedName == null) open = false else selectedName = null }) { Text("← " + labels.back) }
                     Text(group?.firstOrNull()?.pin?.let { it.title + " · " + (it.page + 1) } ?: labels.plans,

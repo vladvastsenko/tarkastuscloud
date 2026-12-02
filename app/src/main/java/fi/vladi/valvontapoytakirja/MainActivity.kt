@@ -204,8 +204,11 @@ private fun UnifiedLauncher(onSignOut: () -> Unit, registrationCheckout: Boolean
     }
     var showLocalBackup by rememberSaveable { mutableStateOf(false) }
     val consent = remember(context) { if (BuildConfig.OFFLINE_PREVIEW) null else AdConsentManager(context as android.app.Activity) }
-    LaunchedEffect(consent) { consent?.request() }
     val checkoutState = androidx.compose.runtime.rememberUpdatedState(registrationCheckout)
+    val adsEligible = adsAccountEligible(premium, registrationCheckout)
+    LaunchedEffect(consent, adsEligible) {
+        if (adsEligible) consent?.requestForAds { adsAccountEligible(premium, checkoutState.value) }
+    }
     val interstitial = remember(context, premium, consent) {
         PdfInterstitialManager(context as ComponentActivity) {
             pdfAdsAllowed(premium, consent, checkoutState.value)
@@ -236,15 +239,15 @@ private fun UnifiedLauncher(onSignOut: () -> Unit, registrationCheckout: Boolean
     } else if (showUserGuide) {
         Column(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.weight(1f)) { UserGuideScreen(onBack = { showUserGuide = false }) }
-            if ((consent?.canRequestAds == true && !premium.active)) CloudAdMobBanner()
+            if ((pdfAdsEnabled)) CloudAdMobBanner()
         }
     } else if (showCloudBackup && premium.active && !BuildConfig.OFFLINE_PREVIEW) {
         Column(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.weight(1f)) { CloudBackupScreen(onBack = { showCloudBackup = false }) }
-            if ((consent?.canRequestAds == true && !premium.active)) CloudAdMobBanner()
+            if ((pdfAdsEnabled)) CloudAdMobBanner()
         }
     } else if (showSharedSettings) {
-        SharedSettingsApp(onBack = { showSharedSettings = false })
+        SharedSettingsApp(onBack = { showSharedSettings = false }, consent = consent)
     } else if (showManagement) {
         Column(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.weight(1f)) {
@@ -261,14 +264,14 @@ private fun UnifiedLauncher(onSignOut: () -> Unit, registrationCheckout: Boolean
             consent = consent
                 )
             }
-            if ((consent?.canRequestAds == true && !premium.active)) CloudAdMobBanner()
+            if ((pdfAdsEnabled)) CloudAdMobBanner()
         }
     } else {
         fi.vladi.tarkastuspoytakirja.TarkastusApp(
             onManagement = { showManagement = true },
             homeFooter = {
                 PdfInterstitialReportList(interstitial)
-                if (consent?.canRequestAds == true && !premium.active) CloudAdMobBanner()
+                if (pdfAdsEnabled) CloudAdMobBanner()
             }
         )
     }
@@ -373,6 +376,7 @@ private fun ManagementScreen(
         }
         OutlinedButton(onClick = onLocalBackup, modifier = Modifier.fillMaxWidth()) { Text(localBackupLabels(AppLanguage.selected(context))[0]) }
         OutlinedButton(onClick = onPremium, modifier = Modifier.fillMaxWidth()) { Text("Premium") }
+        AdPrivacySettingsButton(consent)
         if (!guestMode) BiometricSettingsControl()
         else {
             Text(stringResource(R.string.bio_title))
@@ -400,17 +404,12 @@ private fun ManagementScreen(
             enabled = !BuildConfig.OFFLINE_PREVIEW, modifier = Modifier.fillMaxWidth()) {
             Text(if (guestMode) stringResource(R.string.guest_sign_in) else stringResource(R.string.sign_out))
         }
-        if (consent?.privacyOptionsRequired == true) {
-            OutlinedButton(onClick = { consent.showPrivacyOptions() }, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.ad_privacy_options))
-            }
-        }
         if (!guestMode) DeleteAccountControl(onDeleted = onSignOut)
     }
 }
 
 @Composable
-private fun SharedSettingsApp(onBack: () -> Unit) {
+private fun SharedSettingsApp(onBack: () -> Unit, consent: AdConsentManager?) {
     val context = LocalContext.current
     val repository = remember { ReportRepository(context) }
     var appSettings by remember { mutableStateOf(repository.loadSettings()) }
@@ -494,7 +493,8 @@ private fun SharedSettingsApp(onBack: () -> Unit) {
             onRemoveLogo = { saveAppSettings(appSettings.copy(logoPath = "")) },
             onPickSignature = { settingsSignatureLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             onRemoveSignature = { saveAppSettings(appSettings.copy(signatureImagePath = "")) },
-            onBack = onBack
+            onBack = onBack,
+            privacySettings = { AdPrivacySettingsButton(consent) }
         )
 
 }

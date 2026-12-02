@@ -19,16 +19,32 @@ import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
 import com.google.firebase.auth.FirebaseAuth
 import fi.vladi.tarkastuspoytakirja.pdf.PdfCreationCounter
 
-// Fail closed during subscription verification, checkout and UMP denial.
-internal fun pdfAdsAllowed(premium: PremiumController, consent: AdConsentManager?, checkout: Boolean): Boolean {
-    if (BuildConfig.OFFLINE_PREVIEW || checkout || consent?.canRequestAds != true || premium.active) return false
-    val user = FirebaseAuth.getInstance().currentUser ?: return true
-    if (premium.uid != user.uid) return false
-    if (isDeveloperTestAccount()) return !PremiumAccess.developerPremium()
-    return premium.ready && !premium.busy && !premium.error &&
-        premium.subscriptionState in setOf(SubscriptionState.FREE, SubscriptionState.EXPIRED,
+// Shared by UMP, banners and PDF interstitials. Fail closed while account status is unknown.
+internal fun permitsAdsForAccount(
+    preview: Boolean, checkout: Boolean, active: Boolean, guest: Boolean,
+    sameAccount: Boolean, developerFree: Boolean?, known: Boolean, ready: Boolean,
+    busy: Boolean, error: Boolean, state: SubscriptionState
+): Boolean {
+    if (preview || checkout || active) return false
+    if (guest) return true
+    if (!sameAccount) return false
+    if (developerFree != null) return developerFree
+    return known && ready && !busy && !error &&
+        state in setOf(SubscriptionState.FREE, SubscriptionState.EXPIRED,
             SubscriptionState.ON_HOLD, SubscriptionState.PAUSED)
 }
+
+internal fun adsAccountEligible(premium: PremiumController, checkout: Boolean): Boolean {
+    if (BuildConfig.OFFLINE_PREVIEW || checkout) return false
+    val user = FirebaseAuth.getInstance().currentUser
+    return permitsAdsForAccount(false, checkout, premium.active, user == null,
+        premium.uid == user?.uid,
+        if (isDeveloperTestAccount()) !PremiumAccess.developerPremium() else null,
+        premium.adsStatusKnown, premium.ready, premium.busy, premium.error, premium.subscriptionState)
+}
+
+internal fun pdfAdsAllowed(premium: PremiumController, consent: AdConsentManager?, checkout: Boolean): Boolean =
+    adsAccountEligible(premium, checkout) && consent?.canRequestAds == true
 
 /** All SDK operations are on the main thread. Loading an ad never triggers its display. */
 internal class PdfInterstitialManager(
