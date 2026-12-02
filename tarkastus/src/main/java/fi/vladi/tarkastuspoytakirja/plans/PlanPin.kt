@@ -73,13 +73,13 @@ object PlanPinStore {
         return attachment
     }
 
-    fun load(context: Context, reportId: String, name: String, root: String = "tarkastus_reports"): Bitmap? {
+    fun load(context: Context, reportId: String, name: String, root: String = "tarkastus_reports", maxSide: Int = 2400): Bitmap? {
         val file = file(context, reportId, name, root)?.takeIf { it.isFile } ?: return null
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.path, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
         var sample = 1
-        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 2400) sample *= 2
+        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > maxSide.coerceAtLeast(1)) sample *= 2
         return BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
     }
 
@@ -96,9 +96,9 @@ object PlanPinStore {
             ?: file(context, reportId, attachment.snapshotName, root)?.takeIf { it.isFile }
 
     fun loadDisplay(context: Context, reportId: String, attachment: ReportPlanPage,
-        root: String = "tarkastus_reports"): Bitmap? =
-        attachment.annotationName()?.let { load(context, reportId, it, root) }
-            ?: load(context, reportId, attachment.snapshotName, root)
+        root: String = "tarkastus_reports", maxSide: Int = 2400): Bitmap? =
+        attachment.annotationName()?.let { load(context, reportId, it, root, maxSide) }
+            ?: load(context, reportId, attachment.snapshotName, root, maxSide)
 
     fun color(status: String): Int = when(status) {
         "progress" -> android.graphics.Color.rgb(180, 110, 0)

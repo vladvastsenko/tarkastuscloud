@@ -17,3 +17,24 @@ internal fun planEditLabels(language: String): PlanEditLabels = when (language.s
     "pl" -> PlanEditLabels("Z galerii", "Rysuj na planie", "Rysuj palcem lub rysikiem. Oznaczenia znajdą się w PDF.", "Usuń rysunki")
     else -> PlanEditLabels("From gallery", "Draw on plan", "Draw with a finger or stylus. Marks will appear in the PDF.", "Remove drawings")
 }
+
+/** Labels shared by the report card and the independent PDF language. */
+data class PlanCardLabels(val edit: String, val comment: String, val optional: String, val open: String) {
+    val commentField: String get() = "$comment ($optional)"
+}
+fun planCardLabels(language: String): PlanCardLabels = when (language.substringBefore('-')) {
+    "ru" -> PlanCardLabels("Редактировать план", "Комментарий к плану", "необязательно", "Открыть план")
+    "fi" -> PlanCardLabels("Muokkaa pohjapiirrosta", "Pohjapiirroksen kommentti", "valinnainen", "Avaa pohjapiirros")
+    "sv" -> PlanCardLabels("Redigera planritning", "Kommentar till planritningen", "valfritt", "Öppna planritning")
+    "nb", "no" -> PlanCardLabels("Rediger plantegning", "Kommentar til plantegningen", "valgfritt", "Åpne plantegning")
+    "da" -> PlanCardLabels("Rediger plantegning", "Kommentar til plantegningen", "valgfrit", "Åbn plantegning")
+    "et" -> PlanCardLabels("Muuda plaani", "Plaani kommentaar", "valikuline", "Ava plaan")
+    "lv" -> PlanCardLabels("Rediģēt plānu", "Komentārs par plānu", "neobligāti", "Atvērt plānu")
+    "lt" -> PlanCardLabels("Redaguoti planą", "Plano komentaras", "neprivaloma", "Atidaryti planą")
+    "fr" -> PlanCardLabels("Modifier le plan", "Commentaire du plan", "facultatif", "Ouvrir le plan")
+    "es" -> PlanCardLabels("Editar plano", "Comentario del plano", "opcional", "Abrir plano")
+    "it" -> PlanCardLabels("Modifica planimetria", "Commento alla planimetria", "facoltativo", "Apri planimetria")
+    "de" -> PlanCardLabels("Grundriss bearbeiten", "Kommentar zum Grundriss", "optional", "Grundriss öffnen")
+    "pl" -> PlanCardLabels("Edytuj plan", "Komentarz do planu", "opcjonalnie", "Otwórz plan")
+    else -> PlanCardLabels("Edit plan", "Plan comment", "optional", "Open plan")
+}

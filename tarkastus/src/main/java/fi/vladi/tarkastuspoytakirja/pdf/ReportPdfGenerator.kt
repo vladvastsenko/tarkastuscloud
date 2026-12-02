@@ -139,7 +139,7 @@ object ReportPdfGenerator {
         val byPage = markers.groupBy { it.pin.snapshotName }
         selectedPages.forEach { attachment ->
             val bitmap = fi.vladi.tarkastuspoytakirja.plans.PlanPinStore.loadDisplay(context, report.id, attachment)
-            try { writer.planPage(attachment.title, attachment.page, bitmap, byPage[attachment.snapshotName].orEmpty()) }
+            try { writer.planPage(attachment.title, attachment.page, bitmap, byPage[attachment.snapshotName].orEmpty(), attachment.comment) }
             finally { bitmap?.recycle() }
         }
         writer.finish()
@@ -501,7 +501,7 @@ object ReportPdfGenerator {
             return lines
         }
 
-        fun planPage(name: String, index: Int, bitmap: Bitmap?, pins: List<fi.vladi.tarkastuspoytakirja.plans.NumberedPlanPin>) {
+        fun planPage(name: String, index: Int, bitmap: Bitmap?, pins: List<fi.vladi.tarkastuspoytakirja.plans.NumberedPlanPin>, comment: String) {
             nextPage()
             val planLabels = fi.vladi.tarkastuspoytakirja.plans.planLabels(language)
             title(planLabels.plans)
@@ -530,6 +530,9 @@ object ReportPdfGenerator {
                     page.canvas.drawText(marker.number.toString(), x, yy - (text.ascent() + text.descent()) / 2f, text)
                 }
                 y += height + 12f
+            }
+            if (comment.isNotBlank()) {
+                drawWrapped(fi.vladi.tarkastuspoytakirja.plans.planCardLabels(language).comment + ": " + comment, bodyPaint, 14f)
             }
             pins.forEach { marker ->
                 val status = FollowUpLabels.value(marker.status, language)

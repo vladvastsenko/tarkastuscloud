@@ -23,6 +23,26 @@ class OptionalReportPlanTest {
             Json.encodeToString(InspectionReport.serializer(), attached)))
     }
 
+    @Test fun commentSurvivesLegacyDecodeAndReportUpdate() {
+        val old = Json.decodeFromString(ReportPlanPage.serializer(),
+            """{"snapshotName":"12345678-1234-1234-1234-123456789abc_0.png","title":"Floor 1","page":0}""")
+        assertEquals("", old.comment)
+        val pin = old.pin(0.2f, 0.3f)
+        val report = InspectionReport(observations = listOf(InspectionObservation(planPin = pin)))
+        val updated = report.withPlanPages(listOf(old.copy(comment = "Door threshold")))
+        val restored = Json.decodeFromString(InspectionReport.serializer(),
+            Json.encodeToString(InspectionReport.serializer(), updated))
+        assertEquals("Door threshold", restored.selectedPlanPages().single().comment)
+        assertEquals(pin, restored.observations.single().planPin)
+    }
+
+    @Test fun planCardLabelsCoverAllLanguages() {
+        val languages = listOf("en","fi","sv","nb","da","et","lv","lt","ru","fr","es","it","de","pl")
+        val labels = languages.map { fi.vladi.tarkastuspoytakirja.plans.planCardLabels(it) }
+        assertEquals(14, labels.distinct().size)
+        assertTrue(labels.all { it.edit.isNotBlank() && it.commentField.isNotBlank() && it.open.isNotBlank() })
+    }
+
     @Test fun detachingClearsOnlyPlanReferences() {
         val item = InspectionObservation(description = "Defect", planPin = page.pin(0.5f, 0.7f))
         val report = InspectionReport(observations = listOf(item))

@@ -940,12 +940,19 @@ internal fun PhotoMarkupEditor(
     outputFileOverride: File? = null,
     titleOverride: String? = null,
     hintOverride: String? = null,
+    clearSavedMarkup: Boolean = false,
     onSave: (String) -> Unit
 ) {
     val context = LocalContext.current
-    val sourcePath = photo.annotatedPath.takeIf { it.isNotBlank() && File(it).exists() } ?: photo.filePath
-    val bitmap by produceState<Bitmap?>(initialValue = null, sourcePath) {
-        value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(sourcePath) }
+    var resetSaved by remember(photo.id) { mutableStateOf(false) }
+    val hasSavedMarkup = photo.annotatedPath != photo.filePath &&
+        photo.annotatedPath.isNotBlank() && File(photo.annotatedPath).exists()
+    val sourcePath = if (resetSaved) photo.filePath else
+        photo.annotatedPath.takeIf { it.isNotBlank() && File(it).exists() } ?: photo.filePath
+    val bitmap by key(sourcePath) {
+        produceState<Bitmap?>(initialValue = null, sourcePath) {
+            value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(sourcePath) }
+        }
     }
     val loadedBitmap = bitmap
     var strokes by remember(photo.id) { mutableStateOf<List<List<Offset>>>(emptyList()) }
@@ -1040,8 +1047,11 @@ internal fun PhotoMarkupEditor(
                 modifier = Modifier.weight(1f)
             ) { Text(stringResource(R.string.ui_undo)) }
             OutlinedButton(
-                onClick = { strokes = emptyList() },
-                enabled = strokes.isNotEmpty(),
+                onClick = {
+                    strokes = emptyList()
+                    if (clearSavedMarkup && hasSavedMarkup) resetSaved = true
+                },
+                enabled = strokes.isNotEmpty() || (clearSavedMarkup && hasSavedMarkup && !resetSaved),
                 modifier = Modifier.weight(1f)
             ) { Text(stringResource(R.string.ui_clear)) }
         }

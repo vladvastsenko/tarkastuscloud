@@ -62,7 +62,7 @@ class SitePlanRoundTripTest {
                     annotation.outputStream().use { assertTrue(mutable.compress(Bitmap.CompressFormat.PNG, 100, it)) }
                 } finally { mutable.recycle() }
             } finally { painted.recycle() }
-            val markedPage = originalPage.copy(annotatedSnapshotName = annotation.name)
+            val markedPage = originalPage.copy(annotatedSnapshotName = annotation.name, comment = "Defect near entrance")
             assertEquals(annotation.name, markedPage.annotationName())
             assertNull(originalPage.copy(annotatedSnapshotName = "../bad.png").annotationName())
             assertNull(originalPage.copy(annotatedSnapshotName = originalPage.snapshotName).annotationName())

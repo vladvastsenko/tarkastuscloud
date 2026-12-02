@@ -10,6 +10,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.core.content.FileProvider
 import java.io.File
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -42,6 +46,7 @@ fun ReportPlanAttachments(
         val context = LocalContext.current
         val labels = planLabels(AppLanguage.selected(context))
         val editLabels = planEditLabels(AppLanguage.selected(context))
+        val cardLabels = planCardLabels(AppLanguage.selected(context))
         val scope = rememberCoroutineScope()
         val plans by produceState<List<SitePlan>>(emptyList(), siteId) {
             value = withContext(Dispatchers.IO) { SitePlanStore.list(context, siteId) }
@@ -96,26 +101,58 @@ fun ReportPlanAttachments(
             } else clearPending()
         }
 
+        // Render each attached page directly in the report, not as a filename list.
+        pages.forEach { attachment ->
+            key(attachment.snapshotName) {
+                val image by key(attachment.annotatedSnapshotName) {
+                    produceState<Bitmap?>(null, reportId, root, attachment.snapshotName) {
+                        value = withContext(Dispatchers.IO) {
+                            runCatching { PlanPinStore.loadDisplay(context, reportId, attachment, root, maxSide = 1000) }.getOrNull()
+                        }
+                    }
+                }
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val bitmap = image
+                        if (bitmap != null) {
+                            Image(bitmap.asImageBitmap(), contentDescription = cardLabels.open,
+                                modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp)
+                                    .aspectRatio(bitmap.width.toFloat() / bitmap.height)
+                                    .clickable(enabled = !busy) { attachedPreview = attachment.snapshotName },
+                                contentScale = ContentScale.Fit)
+                        } else {
+                            TextButton(onClick = { attachedPreview = attachment.snapshotName },
+                                enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                                Text(cardLabels.open)
+                            }
+                        }
+                        OutlinedTextField(value = attachment.comment,
+                            onValueChange = { comment ->
+                                latestChange(latestPages.map {
+                                    if (it.snapshotName == attachment.snapshotName) it.copy(comment = comment) else it
+                                })
+                            },
+                            label = { Text(cardLabels.commentField) },
+                            enabled = !busy, modifier = Modifier.fillMaxWidth())
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedButton(onClick = { editingPage = attachment.snapshotName },
+                                enabled = !busy && bitmap != null, modifier = Modifier.weight(1f)) {
+                                Text(cardLabels.edit)
+                            }
+                            if (!busy) DeleteReportIconButton {
+                                latestChange(latestPages.filterNot { it.snapshotName == attachment.snapshotName })
+                            }
+                        }
+                    }
+                }
+            }
+        }
         OutlinedButton(onClick = { choose = true; failed = false }, enabled = !busy && pendingUri == null,
             modifier = Modifier.fillMaxWidth()) { Text(labels.add) }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (failed) Text(labels.error, color = MaterialTheme.colorScheme.error)
 
-        // No heading, placeholder or PDF content until at least one plan page is attached.
-        if (pages.isNotEmpty()) {
-            Text(labels.plans, style = MaterialTheme.typography.titleMedium)
-            pages.forEach { attachment ->
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { attachedPreview = attachment.snapshotName }, modifier = Modifier.weight(1f),
-                        enabled = !busy) {
-                        Text("${attachment.title} · ${attachment.page + 1}")
-                    }
-                    if (!busy) DeleteReportIconButton {
-                        latestChange(latestPages.filterNot { it.snapshotName == attachment.snapshotName })
-                    }
-                }
-            }
-        }
         if (choose) AlertDialog(
             onDismissRequest = { choose = false },
             title = { Text(labels.add) },
@@ -233,7 +270,7 @@ fun ReportPlanAttachments(
                             attachedPreview = null
                             editingPage = attachment.snapshotName
                         }, enabled = image?.isSuccess == true, modifier = Modifier.fillMaxWidth()) {
-                            Text(editLabels.draw)
+                            Text(cardLabels.edit)
                         }
                         if (attachment.annotationName() != null) TextButton(onClick = {
                             latestChange(latestPages.map {
@@ -256,15 +293,16 @@ fun ReportPlanAttachments(
                 val target = remember(reportId, attachment.snapshotName, attachment.annotatedSnapshotName) {
                     PlanPinStore.annotationTarget(context, reportId, attachment, root)
                 }
-                Dialog(onDismissRequest = { editingPage = null; attachedPreview = attachment.snapshotName },
+                Dialog(onDismissRequest = { editingPage = null },
                     properties = DialogProperties(usePlatformDefaultWidth = false)) {
                     Surface(Modifier.fillMaxSize()) {
                         PhotoMarkupEditor(
                             photo = ReportPhoto(id = attachment.snapshotName, filePath = original.absolutePath,
                                 annotatedPath = display.absolutePath),
-                            onCancel = { editingPage = null; attachedPreview = attachment.snapshotName },
+                            onCancel = { editingPage = null },
                             outputFileOverride = target,
-                            titleOverride = editLabels.draw,
+                            titleOverride = cardLabels.edit,
+                            clearSavedMarkup = true,
                             hintOverride = editLabels.hint,
                             onSave = {
                                 latestChange(latestPages.map { page ->
@@ -272,7 +310,6 @@ fun ReportPlanAttachments(
                                         page.copy(annotatedSnapshotName = target.name) else page
                                 })
                                 editingPage = null
-                                attachedPreview = attachment.snapshotName
                             }
                         )
                     }

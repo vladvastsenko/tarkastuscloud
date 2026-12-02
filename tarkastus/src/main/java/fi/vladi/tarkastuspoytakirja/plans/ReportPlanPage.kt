@@ -10,7 +10,8 @@ data class ReportPlanPage(
     val title: String,
     val page: Int,
     val standalone: Boolean = false,
-    val annotatedSnapshotName: String = ""
+    val annotatedSnapshotName: String = "",
+    val comment: String = ""
 ) {
     fun valid(): Boolean = PlanPinStore.validName(snapshotName) && page in 0..999999 &&
         snapshotName.substringAfter('_').removeSuffix(".png").toIntOrNull() == page
