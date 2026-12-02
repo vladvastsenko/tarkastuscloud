@@ -105,23 +105,26 @@ fun ReportPlanAttachments(
         pages.forEach { attachment ->
             key(attachment.snapshotName) {
                 val image by key(attachment.annotatedSnapshotName) {
-                    produceState<Bitmap?>(null, reportId, root, attachment.snapshotName) {
+                    produceState<Result<Bitmap>?>(null, reportId, root, attachment.snapshotName) {
                         value = withContext(Dispatchers.IO) {
-                            runCatching { PlanPinStore.loadDisplay(context, reportId, attachment, root, maxSide = 1000) }.getOrNull()
+                            runCatching { checkNotNull(PlanPinStore.loadDisplay(context, reportId, attachment, root, maxSide = 1000)) }
                         }
                     }
                 }
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.fillMaxWidth().padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        val bitmap = image
+                        val bitmap = image?.getOrNull()
                         if (bitmap != null) {
                             Image(bitmap.asImageBitmap(), contentDescription = cardLabels.open,
                                 modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp)
                                     .aspectRatio(bitmap.width.toFloat() / bitmap.height)
                                     .clickable(enabled = !busy) { attachedPreview = attachment.snapshotName },
                                 contentScale = ContentScale.Fit)
+                        } else if (image == null) {
+                            LinearProgressIndicator(Modifier.fillMaxWidth())
                         } else {
+                            Text(labels.error, color = MaterialTheme.colorScheme.error)
                             TextButton(onClick = { attachedPreview = attachment.snapshotName },
                                 enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                                 Text(cardLabels.open)
@@ -236,14 +239,22 @@ fun ReportPlanAttachments(
                         failed = false
                         scope.launch {
                             try {
-                                val attachment = withContext(Dispatchers.IO) {
+                                val (attachment, totalPages) = withContext(Dispatchers.IO) {
+                                    val count = SitePlanStore.pages(plan)
                                     val bitmap = SitePlanStore.render(plan, page)
-                                    try { PlanPinStore.savePage(context, reportId, plan, page, bitmap, root).copy(standalone = standalone) }
-                                    finally { bitmap.recycle() }
+                                    try {
+                                        PlanPinStore.savePage(context, reportId, plan, page, bitmap, root)
+                                            .copy(standalone = standalone) to count
+                                    } finally { bitmap.recycle() }
                                 }
-                                latestChange((latestPages + attachment).distinctBy { it.snapshotName })
-                                // Keep a newly imported multi-page document open to attach more pages.
-                                if (!standalone) preview = null
+                                val next = (latestPages + attachment).distinctBy { it.snapshotName }
+                                latestChange(next)
+                                // Return to the card for a single page or when all pages were attached.
+                                // Keep the remaining pages available in a newly imported multi-page PDF.
+                                if (!standalone || next.count { it.snapshotName.substringBefore('_') == plan.id } >= totalPages) {
+                                    preview = null
+                                    if (standalone) temporary = null
+                                }
                             } catch (cancelled: CancellationException) { throw cancelled }
                             catch (_: Exception) { failed = true; preview = null; temporary = null }
                             finally { busy = false }
