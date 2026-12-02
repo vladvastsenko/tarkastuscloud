@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -113,7 +114,7 @@ private fun PinPicker(reportId: String, number: Int, original: PlanPin?, pages: 
                     val position = point ?: return@Button
                     val pin = selected.pin(position.x, position.y)
                     if (pin.valid()) onSave(pin)
-                }, modifier = Modifier.fillMaxWidth(), enabled = bitmap != null && point != null) { Text(labels.save) }
+                }, modifier = Modifier.fillMaxWidth().testTag("plan-pin-save"), enabled = bitmap != null && point != null) { Text(labels.save) }
                 if (bitmap != null) {
                     val otherPins = allPins.filter { it.number != number && it.pin.snapshotName == selected.snapshotName && it.pin.valid() }
                     val current = point?.let {
@@ -121,7 +122,7 @@ private fun PinPicker(reportId: String, number: Int, original: PlanPin?, pages: 
                     }
                     Text(words.second, style = MaterialTheme.typography.bodySmall)
                     key(selected.snapshotName) {
-                        PlanPinCanvas(bitmap, otherPins + listOfNotNull(current), Modifier.weight(1f)) { x, y -> point = Offset(x, y) }
+                        PlanPinCanvas(bitmap, otherPins + listOfNotNull(current), Modifier.weight(1f).testTag("plan-pin-canvas")) { x, y -> point = Offset(x, y) }
                     }
                 } else Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     if (result?.isFailure == true) Text(labels.error) else CircularProgressIndicator()

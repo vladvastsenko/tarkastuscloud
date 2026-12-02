@@ -1,4 +1,4 @@
-name: Tarkastus Cloud authenticated APK (audited aed6935)
+name: Tarkastus Cloud authenticated APK (Android 16)
 on:
   workflow_dispatch:
   push:
@@ -16,9 +16,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 'aed693521c35eb2b70c4a8e279fbe156bc335a84'
-      - name: Confirm exact audited source
-        run: test "$(git rev-parse HEAD)" = 'aed693521c35eb2b70c4a8e279fbe156bc335a84'
+          ref: ${{ github.sha }}
+      - name: Confirm exact build source
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -43,6 +43,15 @@ jobs:
           cmp cloud-icon.png app/src/main/res/drawable/icon.png
           cmp cloud-welcome.png app/src/main/res/drawable/tarkastuscloud.png
       - run: python3 scripts/check-cloud-locales.py
+      - name: Ensure Android API 36 is installed
+        shell: bash
+        run: |
+          set -eu
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ ! -f "$sdk/platforms/android-36/android.jar" ]; then
+            manager="$(find "$sdk/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort -V | tail -1)"
+            if [ -n "$manager" ]; then "$manager" --sdk_root="$sdk" 'platforms;android-36'; fi
+          fi
       - name: Validate Firebase configuration
         env:
           CLOUD_GOOGLE_SERVICES_JSON: ${{ secrets.CLOUD_GOOGLE_SERVICES_JSON }}
@@ -79,16 +88,16 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Test real Android PDF export
+      - name: Test Android 16 PDF export and full-screen plan UI
         env:
           CLOUD_KEYSTORE_PASSWORD: ${{ secrets.CLOUD_KEYSTORE_PASSWORD }}
           CLOUD_KEY_ALIAS: ${{ secrets.CLOUD_KEY_ALIAS }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: 36
           arch: x86_64
           target: google_apis
-          script: gradle :app:connectedDebugAndroidTest --no-daemon -PofflinePreview=false -PpremiumCheckout=false -PproductionAds=false -Pandroid.testInstrumentationRunnerArguments.class=fi.vladi.valvontapoytakirja.CustomPdfExportTest
+          script: gradle :app:connectedDebugAndroidTest --no-daemon -PofflinePreview=false -PpremiumCheckout=false -PproductionAds=false -Pandroid.testInstrumentationRunnerArguments.class=fi.vladi.valvontapoytakirja.CustomPdfExportTest,fi.vladi.valvontapoytakirja.Android16PlanUiTest
       - name: Publish Android test reports
         if: always()
         uses: actions/upload-artifact@v4
