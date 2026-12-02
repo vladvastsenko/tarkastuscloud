@@ -1,0 +1,38 @@
+name: Plan audit (compile and unit tests, no APK)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/plan-audit.yml'
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Validate Firebase configuration
+        env:
+          FIREBASE_CONFIG: ${{ secrets.CLOUD_GOOGLE_SERVICES_JSON }}
+        run: |
+          test -n "$FIREBASE_CONFIG"
+          umask 077
+          printf '%s' "$FIREBASE_CONFIG" > app/google-services.json
+          python3 scripts/check-firebase.py
+      - name: Compile Kotlin and run JVM and Robolectric tests
+        run: gradle :app:compileDebugKotlin :tarkastus:compileDebugKotlin :app:testDebugUnitTest --no-daemon -PofflinePreview=false -PpremiumCheckout=false -PproductionAds=false
+      - name: Publish unit test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: plan-audit-test-results
+          path: app/build/test-results/testDebugUnitTest/
+          if-no-files-found: warn
