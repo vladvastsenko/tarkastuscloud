@@ -1,4 +1,4 @@
-name: Tarkastus Cloud authenticated APK (audited c3d0120)
+name: Tarkastus Cloud authenticated APK (audited aed6935)
 on:
   workflow_dispatch:
   push:
@@ -16,9 +16,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 'c3d0120a2923762be2c195e4fb82b45ea57a0cb1'
+          ref: 'aed693521c35eb2b70c4a8e279fbe156bc335a84'
       - name: Confirm exact audited source
-        run: test "$(git rev-parse HEAD)" = 'c3d0120a2923762be2c195e4fb82b45ea57a0cb1'
+        run: test "$(git rev-parse HEAD)" = 'aed693521c35eb2b70c4a8e279fbe156bc335a84'
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
