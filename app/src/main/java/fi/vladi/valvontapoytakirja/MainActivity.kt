@@ -116,8 +116,16 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                             recreate()
                         }
                     } else {
-                        if (BuildConfig.OFFLINE_PREVIEW) UnifiedLauncher(onSignOut = {})
-                        else CloudAuthGate { signOut, checkout, finished, declined -> UnifiedLauncher(onSignOut = signOut, registrationCheckout = checkout, onCheckoutFinished = finished, onCheckoutDeclined = declined) }
+                        // Show after language selection and before auth or advertising UI.
+                        // Continue without opting out dismisses it for this activity session only.
+                        var guideContinued by rememberSaveable { mutableStateOf(false) }
+                        val guideSuppressed = remember { GuideReminderPreferences.isSuppressed(this@MainActivity) }
+                        if (!guideContinued && !guideSuppressed) {
+                            FirstLaunchGuideDialog(onContinue = { guideContinued = true })
+                        } else {
+                            if (BuildConfig.OFFLINE_PREVIEW) UnifiedLauncher(onSignOut = {})
+                            else CloudAuthGate { signOut, checkout, finished, declined -> UnifiedLauncher(onSignOut = signOut, registrationCheckout = checkout, onCheckoutFinished = finished, onCheckoutDeclined = declined) }
+                        }
                     }
                 }
             }

@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/plan-audit.yml'
+      - 'app/src/main/java/fi/vladi/valvontapoytakirja/MainActivity.kt'
+      - 'app/src/main/java/fi/vladi/valvontapoytakirja/FirstLaunchGuideDialog.kt'
+      - 'app/src/test/java/fi/vladi/valvontapoytakirja/GuideReminderTest.kt'
       - 'tarkastus/src/main/java/fi/vladi/tarkastuspoytakirja/plans/ReportPlanAttachments.kt'
       - 'tarkastus/src/main/java/fi/vladi/tarkastuspoytakirja/MainActivity.kt'
 permissions:
