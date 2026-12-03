@@ -13,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import fi.vladi.tarkastuspoytakirja.AppLanguage
 
@@ -87,6 +88,7 @@ internal fun CustomReportScreen(onBack: () -> Unit) {
         template = next
         enqueue({ store.saveTemplate(next); store.rememberEditor("t:" + next.id) }, key = "template:" + next.id)
     }
+    var lastExport by remember { mutableStateOf<Pair<String, android.net.Uri>?>(null) }
     var busy by remember { mutableStateOf(false) }
     var imports by remember { mutableStateOf(0) }
     var deletion by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
@@ -211,13 +213,28 @@ internal fun CustomReportScreen(onBack: () -> Unit) {
                 if (!valid()) message = l[22] else {
                     busy = true
                     scope.launch {
-                        try { withContext(Dispatchers.IO) { exportCustomPdf(context, store, d) }; message = l[23] }
+                        try {
+                            val uri = withContext(Dispatchers.IO) { exportCustomPdf(context, store, d) }
+                            lastExport = d.id to uri
+                            message = l[23]
+                        }
                         catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
                         catch (e: Exception) { android.util.Log.e("CustomReport", "PDF export failed", e); message = fi.vladi.tarkastuspoytakirja.pdfProgressText(language).error }
                         finally { busy = false }
                     }
                 }
             }) { Text(l[15]) }
+            lastExport?.takeIf { it.first == d.id }?.second?.let { uri ->
+                OutlinedButton(onClick = {
+                    val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "application/pdf"
+                        putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    val title = context.getString(fi.vladi.tarkastuspoytakirja.R.string.share_report)
+                    context.startActivity(android.content.Intent.createChooser(intent, title))
+                }) { Text(stringResource(fi.vladi.tarkastuspoytakirja.R.string.share_report)) }
+            }
         } else if (t != null) {
             OutlinedTextField(t.title, { updateTemplate(t.copy(title = it)) }, label = { Text(l[4]) }, modifier = Modifier.fillMaxWidth())
             for ((si, section) in t.sections.withIndex()) key(section.id) {

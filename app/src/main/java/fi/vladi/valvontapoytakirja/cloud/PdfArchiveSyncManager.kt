@@ -7,11 +7,8 @@ import android.os.Build
 import android.provider.MediaStore
 import androidx.documentfile.provider.DocumentFile
 import fi.vladi.tarkastuspoytakirja.storage.SharedDocumentsArchive
-import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 
 /**
@@ -19,8 +16,6 @@ import java.util.Locale
  * The Drive copy is stored in the selected Drive folder's top-level PDF directory.
  */
 internal object PdfArchiveSyncManager {
-    private const val PREFS = "tarkastus_cloud_universal_sync"
-    private const val BASELINE_KEY = "pdf_baseline_v1"
     private const val DOCUMENTS_ROOT = "Documents/TarkastusCloud/"
     private const val PDF_DIRECTORY = "Raportit/PDF"
     private const val REMOTE_FOLDER = "TarkastusCloud_PDF"
@@ -45,9 +40,6 @@ internal object PdfArchiveSyncManager {
 
     fun sync(context: Context, selectedRoot: DocumentFile, syncRoot: DocumentFile, conflictRoot: DocumentFile): Result {
         fi.vladi.valvontapoytakirja.PremiumAccess.requireCloud()
-        // MediaStore RELATIVE_PATH is available from Android 10 (API 29).
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return Result()
-
         val remoteRoot = selectedRoot.findFile(REMOTE_FOLDER)
             ?: selectedRoot.createDirectory(REMOTE_FOLDER)
             ?: error("PDF-synkronointikansiota ei voitu luoda Google Driveen.")
@@ -56,110 +48,37 @@ internal object PdfArchiveSyncManager {
         // Existing top-level PDFs remain authoritative if a same-path name already exists.
         migrateLegacyFolder(context, syncRoot.findFile(REMOTE_FOLDER), remoteRoot, conflictRoot)
 
-        val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val oldBaseline = runCatching {
-            JSONObject(preferences.getString(BASELINE_KEY, "{}") ?: "{}")
-        }.getOrDefault(JSONObject())
-        val nextBaseline = JSONObject()
-
         val localFiles = collectLocalPdfs(context)
         val remoteFiles = linkedMapOf<String, DocumentFile>()
-        collectRemoteFiles(remoteRoot, "$PDF_DIRECTORY", remoteFiles)
-
-        val baselinePaths: Set<String> = oldBaseline.keys().asSequence().toSet()
-        val allPaths: Set<String> = buildSet {
-            addAll(localFiles.keys)
-            addAll(remoteFiles.keys)
-            addAll(baselinePaths)
-        }.toSortedSet()
-
+        collectRemoteFiles(remoteRoot, PDF_DIRECTORY, remoteFiles)
         var uploaded = 0
         var downloaded = 0
-        var deleted = 0
         var conflicts = 0
 
-        for (path in allPaths) {
+        for (path in (localFiles.keys + remoteFiles.keys).sorted()) {
             validatePath(path)
-            var local = localFiles[path]
-            var remote = remoteFiles[path]?.takeIf { it.exists() }
-            var localHash = local?.let { sha256(context, it.uri) }
-            var remoteHash = remote?.let { sha256(context, it) }
-            val baseHash = oldBaseline.optString(path).takeIf { it.isNotBlank() }
-
-            if (localHash == null && remoteHash == null) {
-                // Both sides are already deleted; do not report a false conflict.
-                continue
-            }
-            if (localHash != null && localHash == remoteHash) {
-                nextBaseline.put(path, localHash)
-                continue
-            }
-
-            if (baseHash == null) {
-                when {
-                    local != null && remote == null -> {
-                        upload(context, remoteRoot, driveRelativePath(path), local.uri)
-                        uploaded++
-                    }
-                    local == null && remote != null -> {
-                        download(context, remote, path)
-                        downloaded++
-                    }
-                    local != null && remote != null -> {
-                        saveConflict(context, conflictRoot, path, local.uri)
-                        download(context, remote, path)
-                        conflicts++
-                        downloaded++
-                    }
+            val local = localFiles[path]
+            val remote = remoteFiles[path]
+            when {
+                local != null && remote == null -> {
+                    val remotePath = driveRelativePath(path)
+                    val parent = ensureRemoteParent(remoteRoot, remotePath)
+                    publishNewPdf(context, parent, remotePath.substringAfterLast('/'), local.uri)
+                    uploaded++
                 }
-            } else if (localHash == baseHash) {
-                // Local PDF has not changed: accept the remote update or deletion.
-                if (remote == null) {
-                    // Never erase a local PDF just because it disappeared from Drive.
-                    if (local != null) {
-                        upload(context, remoteRoot, driveRelativePath(path), local.uri)
-                        uploaded++
-                    }
-                } else {
+                local == null && remote != null -> {
                     download(context, remote, path)
                     downloaded++
                 }
-            } else if (remoteHash == baseHash) {
-                // Drive copy has not changed: publish the local update or deletion.
-                if (local == null) {
-                    // Restore a missing local PDF instead of deleting the shared copy.
-                    if (remote != null) {
-                        download(context, remote, path)
-                        downloaded++
-                    }
-                } else {
-                    upload(context, remoteRoot, driveRelativePath(path), local.uri)
-                    uploaded++
-                }
-            } else {
-                // Both sides changed. Preserve the local version before accepting the remote one.
-                conflicts++
-                if (local != null) saveConflict(context, conflictRoot, path, local.uri)
-                if (remote != null) {
-                    download(context, remote, path)
-                    downloaded++
-                } else if (local != null) {
-                    upload(context, remoteRoot, driveRelativePath(path), local.uri)
-                    uploaded++
+                local != null && remote != null && sha256(context, local.uri) != sha256(context, remote) -> {
+                    // A PDF is a snapshot. Preserve both originals even if one matched an older baseline.
+                    saveConflict(context, conflictRoot, path, local.uri)
+                    conflicts++
                 }
             }
-
-            local = collectLocalPdfs(context)[path]
-            remote = findRemoteFile(remoteRoot, driveRelativePath(path))
-            localHash = local?.let { sha256(context, it.uri) }
-            remoteHash = remote?.let { sha256(context, it) }
-            if (localHash != null && localHash == remoteHash) nextBaseline.put(path, localHash)
         }
-
-        check(preferences.edit().putString(BASELINE_KEY, nextBaseline.toString()).commit()) {
-            "PDF-synkronoinnin tilaa ei voitu tallentaa laitteelle."
-        }
-        return Result(uploaded, downloaded, deleted, conflicts, localFiles.size, remoteFiles.size)
+        return Result(uploaded = uploaded, downloaded = downloaded, conflicts = conflicts,
+            foundLocal = localFiles.size, foundDrive = remoteFiles.size)
     }
 
 
@@ -183,18 +102,7 @@ internal object PdfArchiveSyncManager {
                 } else if (source.isFile && name.lowercase(Locale.ROOT).endsWith(".pdf")) {
                     val existing = targetDir.findFile(name)?.takeIf { it.isFile && it.exists() }
                     if (existing == null) {
-                        val destination = targetDir.createFile("application/pdf", name)
-                            ?: error("PDF-tiedoston siirto epäonnistui: $relative")
-                        try {
-                            context.contentResolver.openInputStream(source.uri)?.use { input ->
-                                context.contentResolver.openOutputStream(destination.uri, "w")?.use { output ->
-                                    input.copyTo(output)
-                                } ?: error("PDF-tiedoston kirjoittaminen epäonnistui: $relative")
-                            } ?: error("Vanhan PDF-tiedoston lukeminen epäonnistui: $relative")
-                        } catch (error: Throwable) {
-                            destination.delete()
-                            throw error
-                        }
+                        publishNewPdf(context, targetDir, name, source.uri)
                     } else if (sha256(context, existing) != sha256(context, source)) {
                         saveConflict(context, conflictRoot, "vanha_sijainti_$relative", source.uri)
                     }
@@ -207,22 +115,20 @@ internal object PdfArchiveSyncManager {
         // Preserve the original folder: migration must never destroy source PDFs.
     }
 
-    private fun deleteTree(directory: DocumentFile) {
-        directory.listFiles().forEach { child ->
-            if (child.isDirectory) deleteTree(child)
-            if (child.exists() && !child.delete()) {
-                error("Vanhaa PDF-kansiota ei voitu siivota Google Drivesta.")
-            }
-        }
-        if (directory.exists() && !directory.delete()) {
-            error("Vanhaa PDF-kansiota ei voitu poistaa Google Drivesta.")
-        }
-    }
-
     private fun driveRelativePath(localRelativePath: String): String =
         localRelativePath.removePrefix("$PDF_DIRECTORY/")
 
     private fun collectLocalPdfs(context: Context): Map<String, LocalPdf> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            val root = SharedDocumentsArchive.legacyPdfRoot(context)
+            return File(root, PDF_DIRECTORY).walkTopDown()
+                .filter { it.isFile && it.extension.equals("pdf", ignoreCase = true) }
+                .associate { file ->
+                    file.relativeTo(root).invariantSeparatorsPath to LocalPdf(
+                        androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                    )
+                }
+        }
         val collection = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val projection = arrayOf(
             MediaStore.MediaColumns._ID,
@@ -252,7 +158,7 @@ internal object PdfArchiveSyncManager {
                 val relativePath = "$subDirectory/$name"
                 validatePath(relativePath)
                 val uri = ContentUris.withAppendedId(collection, cursor.getLong(idColumn))
-                result[relativePath] = LocalPdf(uri)
+                check(result.put(relativePath, LocalPdf(uri)) == null) { "Ambiguous PDF archive path: $relativePath" }
             }
         }
         return result
@@ -267,17 +173,10 @@ internal object PdfArchiveSyncManager {
             val name = child.name ?: return@forEach
             val path = if (prefix.isEmpty()) name else "$prefix/$name"
             if (child.isDirectory) collectRemoteFiles(child, path, result)
-            else if (child.isFile && name.lowercase(Locale.ROOT).endsWith(".pdf")) result[path] = child
+            else if (child.isFile && name.lowercase(Locale.ROOT).endsWith(".pdf")) {
+                check(result.put(path, child) == null) { "Ambiguous Drive PDF path: $path" }
+            }
         }
-    }
-
-    private fun findRemoteFile(root: DocumentFile, path: String): DocumentFile? {
-        val parts = path.split('/')
-        var current = root
-        for (part in parts.dropLast(1)) {
-            current = current.findFile(part)?.takeIf { it.isDirectory } ?: return null
-        }
-        return current.findFile(parts.last())?.takeIf { it.isFile && it.exists() }
     }
 
     private fun ensureRemoteParent(root: DocumentFile, path: String): DocumentFile {
@@ -291,30 +190,31 @@ internal object PdfArchiveSyncManager {
         return current
     }
 
-    private fun upload(context: Context, root: DocumentFile, path: String, source: Uri) {
+    /** Stage and verify the bytes before exposing a new PDF name to another device. */
+    internal fun publishNewPdf(context: Context, parent: DocumentFile, name: String, source: Uri) {
         fi.vladi.valvontapoytakirja.PremiumAccess.requireCloud()
-        val parent = ensureRemoteParent(root, path)
-        val name = path.substringAfterLast('/')
-        parent.findFile(name)?.let { existing ->
-            if (!existing.delete()) error("Vanhaa PDF-tiedostoa ei voitu korvata: $path")
-        }
-        val target = parent.createFile("application/pdf", name)
-            ?: error("PDF-tiedostoa ei voitu luoda Google Driveen: $path")
+        check(parent.findFile(name) == null) { "Drive PDF already exists: $name" }
+        val expected = sha256(context, source)
+        val target = parent.createFile("application/octet-stream", "pending-${java.util.UUID.randomUUID()}")
+            ?: error("Cannot prepare Drive PDF")
         try {
             context.contentResolver.openInputStream(source)?.use { input ->
                 context.contentResolver.openOutputStream(target.uri, "w")?.use { output ->
                     input.copyTo(output)
-                } ?: error("PDF-tiedostoa ei voitu kirjoittaa Google Driveen: $path")
-            } ?: error("PDF-tiedostoa ei voitu lukea puhelimesta: $path")
+                } ?: error("Cannot write Drive PDF")
+            } ?: error("Cannot read PDF")
+            check(sha256(context, target) == expected) { "Drive PDF verification failed" }
+            check(parent.findFile(name) == null) { "Drive PDF appeared during transfer: $name" }
+            check(target.renameTo(name)) { "Cannot publish Drive PDF: $name" }
         } catch (error: Throwable) {
-            target.delete()
+            runCatching { target.delete() }
             throw error
         }
     }
 
     private fun download(context: Context, source: DocumentFile, path: String) {
         fi.vladi.valvontapoytakirja.PremiumAccess.requireCloud()
-        val temporary = File(context.cacheDir, "pdf_sync_${System.currentTimeMillis()}_${path.hashCode()}.pdf")
+        val temporary = File.createTempFile("pdf-sync-", ".pdf", context.cacheDir)
         try {
             context.contentResolver.openInputStream(source.uri)?.use { input ->
                 temporary.outputStream().buffered().use { output -> input.copyTo(output) }
@@ -322,14 +222,7 @@ internal object PdfArchiveSyncManager {
 
             val relativeDirectory = path.substringBeforeLast('/')
             val displayName = path.substringAfterLast('/')
-            val saved = SharedDocumentsArchive.archiveFile(
-                context,
-                temporary,
-                relativeDirectory,
-                displayName,
-                "application/pdf",
-                overwrite = true
-            )
+            val saved = SharedDocumentsArchive.archivePdf(context, temporary, relativeDirectory, displayName)
             check(saved != null) { "PDF-tiedostoa ei voitu tallentaa kansioon Documents/TarkastusCloud: $path" }
         } finally {
             temporary.delete()
@@ -338,19 +231,13 @@ internal object PdfArchiveSyncManager {
 
     private fun saveConflict(context: Context, conflictRoot: DocumentFile, path: String, local: Uri) {
         fi.vladi.valvontapoytakirja.PremiumAccess.requireCloud()
-        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())
-        val safeName = path.replace('/', '_').replace('\\', '_')
-        val target = conflictRoot.createFile("application/pdf", "${safeName}_local_${stamp}.pdf")
-            ?: error("Paikallisen PDF-version tallentaminen ristiriitatiedostoksi epäonnistui.")
-        try {
-            context.contentResolver.openInputStream(local)?.use { input ->
-                context.contentResolver.openOutputStream(target.uri, "w")?.use { output -> input.copyTo(output) }
-                    ?: error("Ristiriitaisen PDF-version tallentaminen epäonnistui.")
-            } ?: error("Paikallista PDF-versiota ei voitu lukea.")
-        } catch (error: Throwable) {
-            target.delete()
-            throw error
-        }
+        val digest = sha256(context, local)
+        val pathHash = MessageDigest.getInstance("SHA-256").digest(path.toByteArray())
+            .joinToString("") { "%02x".format(it) }
+        val name = "conflict_${pathHash}_${digest}.pdf"
+        val existing = conflictRoot.findFile(name)
+        if (existing == null) publishNewPdf(context, conflictRoot, name, local)
+        else check(sha256(context, existing) == digest) { "Drive conflict copy differs" }
     }
 
     private fun sha256(context: Context, uri: Uri): String {
@@ -366,18 +253,7 @@ internal object PdfArchiveSyncManager {
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    private fun sha256(context: Context, file: DocumentFile): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        context.contentResolver.openInputStream(file.uri)?.buffered()?.use { input ->
-            val buffer = ByteArray(64 * 1024)
-            while (true) {
-                val count = input.read(buffer)
-                if (count < 0) break
-                digest.update(buffer, 0, count)
-            }
-        } ?: error("Google Drive -PDF:n tarkistussummaa ei voitu lukea.")
-        return digest.digest().joinToString("") { "%02x".format(it) }
-    }
+    private fun sha256(context: Context, file: DocumentFile): String = sha256(context, file.uri)
 
     private fun validatePath(path: String) {
         require(path.isNotBlank() && !path.startsWith("/") &&

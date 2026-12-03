@@ -6,6 +6,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import androidx.core.content.FileProvider
+import java.nio.file.Files
 import java.io.File
 
 /**
@@ -72,6 +74,71 @@ object SharedDocumentsArchive {
         }
     }
 
+    /** Publish a fresh PDF. Existing archive entries are never opened for writing or deleted. */
+    @Synchronized
+    fun archivePdf(context: Context, source: File, directory: String, name: String = source.name): Uri? {
+        require(directory.split('/').none { it.isBlank() || it == "." || it == ".." || '\\' in it })
+        require(name.endsWith(".pdf", ignoreCase = true) && File(name).name == name && '\\' !in name)
+        if (!source.isFile || source.length() == 0L) return null
+        return runCatching {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                val folder = File(legacyPdfRoot(context), directory)
+                check(folder.isDirectory || folder.mkdirs())
+                val target = File(folder, name)
+                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", target)
+                publishPdfFile(source, target)
+                uri
+            } else {
+                val resolver = context.contentResolver
+                val collection = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                val relativePath = "${Environment.DIRECTORY_DOCUMENTS}/$ROOT/$directory/"
+                val existing = resolver.query(
+                    collection,
+                    arrayOf(MediaStore.MediaColumns._ID),
+                    "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=?",
+                    arrayOf(name, relativePath), null
+                ) ?: error("Cannot check PDF archive")
+                existing.use { check(!it.moveToFirst()) { "PDF already exists" } }
+                val values = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                    put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf")
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
+                    put(MediaStore.MediaColumns.IS_PENDING, 1)
+                }
+                val uri = checkNotNull(resolver.insert(collection, values))
+                try {
+                    resolver.openOutputStream(uri, "w")?.use { output ->
+                        source.inputStream().use { input -> check(input.copyTo(output) == source.length()) }
+                    } ?: error("Cannot open PDF output")
+                    val ready = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+                    check(resolver.update(uri, ready, null, null) == 1)
+                } catch (error: Throwable) {
+                    runCatching { resolver.delete(uri, null, null) }
+                    throw error
+                }
+                uri
+            }
+        }.onFailure { android.util.Log.w("PdfArchive", "Could not publish PDF", it) }.getOrNull()
+    }
+
+    /** Publish within an app-owned directory using an atomic, fail-if-present link. */
+    @androidx.annotation.VisibleForTesting(otherwise = androidx.annotation.VisibleForTesting.PRIVATE)
+    fun publishPdfFile(source: File, target: File) {
+        check(source.isFile && source.length() > 0)
+        val temporary = File.createTempFile("pdf-", ".pending", target.parentFile)
+        try {
+            temporary.outputStream().use { output ->
+                source.inputStream().use { input -> check(input.copyTo(output) == source.length()) }
+                output.fd.sync()
+            }
+            Files.createLink(target.toPath(), temporary.toPath())
+        } finally {
+            temporary.delete()
+        }
+    }
+
+    fun legacyPdfRoot(context: Context): File = File(context.filesDir, "pdf_archive")
+
     fun archiveFile(
         context: Context,
         source: File,
@@ -80,6 +147,9 @@ object SharedDocumentsArchive {
         mimeType: String = mimeTypeFor(displayName),
         overwrite: Boolean = true
     ): Uri? {
+        if (mimeType.equals("application/pdf", ignoreCase = true) || displayName.endsWith(".pdf", ignoreCase = true)) {
+            return archivePdf(context, source, relativeDirectory, displayName)
+        }
         if (!source.isFile || !source.exists()) return null
         return runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

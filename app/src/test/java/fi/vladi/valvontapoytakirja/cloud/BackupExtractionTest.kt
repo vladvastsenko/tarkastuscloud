@@ -17,6 +17,14 @@ class BackupExtractionTest {
         extractBackup(archive(manifest,"files/report.json" to "saved").inputStream(),root)
         Assert.assertEquals("saved",File(root,"report.json").readText())
     }
+    @Test fun emptyDirectoryRoundTripsWithTheExistingBackupFormat() {
+        val zip = File(folder.root, "empty.zip")
+        val restored = folder.newFolder()
+        writeBackupArchive(folder.newFolder(), zip)
+        extractBackup(zip.inputStream(), restored)
+        Assert.assertEquals(emptyList<String>(), restored.list()!!.toList())
+    }
+
     @Test fun rejectsTraversal() {
         Assert.assertThrows(IllegalArgumentException::class.java) { extractBackup(archive(manifest,"files/../escape" to "bad").inputStream(),folder.newFolder()) }
     }

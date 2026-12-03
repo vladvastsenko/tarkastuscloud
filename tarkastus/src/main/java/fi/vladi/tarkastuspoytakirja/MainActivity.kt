@@ -264,7 +264,7 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
                 if (archived == null) android.widget.Toast.makeText(context,
                     fi.vladi.tarkastuspoytakirja.storage.pdfArchiveFailureMessage(context),
                     android.widget.Toast.LENGTH_LONG).show()
-                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", pdf)
+                val uri = archived ?: FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", pdf)
                 val sendIntent = Intent(Intent.ACTION_SEND).apply {
                     type = "application/pdf"
                     putExtra(Intent.EXTRA_STREAM, uri)
@@ -386,7 +386,7 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
                     if (archived == null) android.widget.Toast.makeText(context,
                         fi.vladi.tarkastuspoytakirja.storage.pdfArchiveFailureMessage(context),
                         android.widget.Toast.LENGTH_LONG).show()
-                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", pdf)
+                    val uri = archived ?: FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", pdf)
                     val sendIntent = Intent(Intent.ACTION_SEND).apply {
                         type = "application/pdf"
                         putExtra(Intent.EXTRA_STREAM, uri)

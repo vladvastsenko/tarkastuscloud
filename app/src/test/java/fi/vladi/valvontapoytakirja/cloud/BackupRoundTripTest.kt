@@ -75,6 +75,27 @@ class BackupRoundTripTest {
         }
     }
 
+    @Test fun failedRestoreKeepsExistingReportAndPdfBytes() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val root = context.filesDir
+        val report = File(root, "legacy-report.json").apply { writeText("""{"id":"legacy"}""") }
+        val pdf = File(root, "pdf_archive/Raportit/PDF/legacy.pdf").apply {
+            parentFile.mkdirs()
+            writeText("%PDF-original")
+        }
+        val complete = File(context.cacheDir, "complete.zip")
+        writeBackupArchive(root, complete)
+        val broken = File(context.cacheDir, "interrupted.zip").apply {
+            writeBytes(complete.readBytes().dropLast(15).toByteArray())
+        }
+        assertThrows(IllegalStateException::class.java) {
+            CloudBackupManager.restoreFromUri(context, android.net.Uri.fromFile(broken))
+        }
+        assertEquals("""{"id":"legacy"}""", report.readText())
+        assertEquals("%PDF-original", pdf.readText())
+        assertFalse(File(root.parentFile, "tarkastus_restore_previous").exists())
+    }
+
     @Test fun roundTripAllReportModelsAndImages() {
         val base = Files.createTempDirectory("backup-roundtrip").toFile()
         try {
