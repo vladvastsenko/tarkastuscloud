@@ -17,6 +17,7 @@ import java.util.Locale
  */
 internal object PdfArchiveSyncManager {
     private const val DOCUMENTS_ROOT = "Documents/TarkastusCloud/"
+    private const val PENDING_PREFIX = "tarkastus-pending-"
     private const val PDF_DIRECTORY = "Raportit/PDF"
     private const val REMOTE_FOLDER = "TarkastusCloud_PDF"
 
@@ -38,6 +39,7 @@ internal object PdfArchiveSyncManager {
 
     private data class LocalPdf(val uri: Uri)
 
+    @Synchronized
     fun sync(context: Context, selectedRoot: DocumentFile, syncRoot: DocumentFile, conflictRoot: DocumentFile): Result {
         fi.vladi.valvontapoytakirja.PremiumAccess.requireCloud()
         val remoteRoot = selectedRoot.findFile(REMOTE_FOLDER)
@@ -93,6 +95,7 @@ internal object PdfArchiveSyncManager {
         fun copyTree(sourceDir: DocumentFile, targetDir: DocumentFile, prefix: String) {
             sourceDir.listFiles().forEach { source ->
                 val name = source.name ?: return@forEach
+                if (name.startsWith(PENDING_PREFIX)) return@forEach
                 val relative = if (prefix.isEmpty()) name else "$prefix/$name"
                 if (source.isDirectory) {
                     val childTarget = targetDir.findFile(name)?.takeIf { it.isDirectory }
@@ -171,6 +174,7 @@ internal object PdfArchiveSyncManager {
     ) {
         directory.listFiles().forEach { child ->
             val name = child.name ?: return@forEach
+            if (name.startsWith(PENDING_PREFIX)) return@forEach
             val path = if (prefix.isEmpty()) name else "$prefix/$name"
             if (child.isDirectory) collectRemoteFiles(child, path, result)
             else if (child.isFile && name.lowercase(Locale.ROOT).endsWith(".pdf")) {
@@ -190,12 +194,40 @@ internal object PdfArchiveSyncManager {
         return current
     }
 
+    @Synchronized
+    internal fun publishBackupPdf(context: Context, parent: DocumentFile, name: String, source: Uri): Boolean {
+        fi.vladi.valvontapoytakirja.PremiumAccess.requireCloud()
+        val expected = sha256(context, source)
+        val existing = parent.findFile(name)
+        if (existing == null) {
+            publishNewPdf(context, parent, name, source, expected)
+            return true
+        }
+        if (existing.isFile && sha256(context, existing) == expected) return false
+
+        val nameHash = MessageDigest.getInstance("SHA-256").digest(name.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        val conflictName = "backup_${nameHash}_${expected}.pdf"
+        val conflict = parent.findFile(conflictName)
+        if (conflict != null) {
+            check(conflict.isFile && sha256(context, conflict) == expected) { "Drive backup PDF differs" }
+            return false
+        }
+        publishNewPdf(context, parent, conflictName, source, expected)
+        return true
+    }
+
     /** Stage and verify the bytes before exposing a new PDF name to another device. */
-    internal fun publishNewPdf(context: Context, parent: DocumentFile, name: String, source: Uri) {
+    private fun publishNewPdf(
+        context: Context,
+        parent: DocumentFile,
+        name: String,
+        source: Uri,
+        expected: String = sha256(context, source)
+    ) {
         fi.vladi.valvontapoytakirja.PremiumAccess.requireCloud()
         check(parent.findFile(name) == null) { "Drive PDF already exists: $name" }
-        val expected = sha256(context, source)
-        val target = parent.createFile("application/octet-stream", "pending-${java.util.UUID.randomUUID()}")
+        val target = parent.createFile("application/pdf", "$PENDING_PREFIX${java.util.UUID.randomUUID()}.pdf")
             ?: error("Cannot prepare Drive PDF")
         try {
             context.contentResolver.openInputStream(source)?.use { input ->
@@ -216,9 +248,12 @@ internal object PdfArchiveSyncManager {
         fi.vladi.valvontapoytakirja.PremiumAccess.requireCloud()
         val temporary = File.createTempFile("pdf-sync-", ".pdf", context.cacheDir)
         try {
+            val expected = sha256(context, source)
             context.contentResolver.openInputStream(source.uri)?.use { input ->
                 temporary.outputStream().buffered().use { output -> input.copyTo(output) }
             } ?: error("PDF-tiedostoa ei voitu lukea Google Drivesta: $path")
+
+            check(sha256(context, Uri.fromFile(temporary)) == expected) { "Drive PDF download verification failed" }
 
             val relativeDirectory = path.substringBeforeLast('/')
             val displayName = path.substringAfterLast('/')

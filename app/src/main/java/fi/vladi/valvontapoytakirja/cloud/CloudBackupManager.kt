@@ -6,17 +6,10 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.documentfile.provider.DocumentFile
-import java.io.BufferedInputStream
-import java.io.BufferedOutputStream
 import java.io.File
-import java.io.FileInputStream
-import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import java.util.zip.ZipEntry
-import java.util.zip.ZipInputStream
-import java.util.zip.ZipOutputStream
 
 /**
  * Local-first backup of the complete app-private files directory.
@@ -42,17 +35,13 @@ object CloudBackupManager {
             runCatching { SimpleDateFormat(pattern, Locale.US).parse(stamp)?.time }.getOrNull()
         }
     }
-    private const val MANIFEST = "TARKASTUSCLOUD_BACKUP_INFO.txt"
-    private const val MANIFEST_CONTENT = "TARKASTUSCLOUD_BACKUP_V1"
     private const val MAX_ENTRIES = 20_000
     private const val MAX_UNPACKED_BYTES = 2L * 1024L * 1024L * 1024L
 
     private fun writeArchive(context: Context, tempZip: File) {
-            fi.vladi.valvontapoytakirja.CustomStore.withStorageLock {
+        fi.vladi.valvontapoytakirja.CustomStore.withStorageLock {
             writeBackupArchive(context.filesDir, tempZip, MAX_ENTRIES, MAX_UNPACKED_BYTES)
-
-            }
-
+        }
     }
 
     fun retainedCopies(context: Context): List<File> =
@@ -101,7 +90,7 @@ object CloudBackupManager {
             "Valittuun kansioon ei voi tallentaa."
         }
 
-        val tempZip = File(context.cacheDir, "tarkastuscloud_backup_${System.currentTimeMillis()}.zip")
+        val tempZip = File.createTempFile("drive-backup-", ".zip", context.cacheDir)
         try {
             writeArchive(context, tempZip)
             fi.vladi.valvontapoytakirja.PremiumAccess.requireCloud()
@@ -154,13 +143,8 @@ object CloudBackupManager {
                 subPath.split('/').forEach { segment ->
                     folder = folder.findFile(segment) ?: folder.createDirectory(segment) ?: error("Drive-kansiota ei voitu luoda.")
                 }
-                val name = if (folder.findFile(displayName) == null) displayName else {
-                    val stem = displayName.substringBeforeLast('.').take(35)
-                    "${stem}_${java.util.UUID.randomUUID()}.pdf"
-                }
                 val sourceUri = android.content.ContentUris.withAppendedId(collection, cursor.getLong(idColumn))
-                PdfArchiveSyncManager.publishNewPdf(context, folder, name, sourceUri)
-                copied++
+                if (PdfArchiveSyncManager.publishBackupPdf(context, folder, displayName, sourceUri)) copied++
             }
         }
         return copied

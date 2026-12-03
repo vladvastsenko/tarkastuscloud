@@ -2,7 +2,7 @@ name: Plan audit (compile and unit tests, no APK)
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, release/cloud-play-readiness]
     paths:
       - '.github/workflows/plan-audit.yml'
       - '**/build.gradle.kts'
@@ -69,13 +69,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Test server policy and account deletion
+      - name: Test server and audit locked dependencies
+        working-directory: premium-server
         run: |
-          node --check premium-server/index.js
-          node --test premium-server/*.test.js
+          npm ci
+          node --check index.js
+          node -e 'require("./index.js")'
+          npm test
+          npm audit --omit=dev
       - run: python3 scripts/check-cloud-locales.py
       - name: Compile Kotlin and run JVM and Robolectric tests
-        run: gradle :app:compileDebugKotlin :tarkastus:compileDebugKotlin :app:testDebugUnitTest --no-daemon -PofflinePreview=false -PpremiumCheckout=false -PproductionAds=false
+        run: gradle :app:compileDebugKotlin :tarkastus:compileDebugKotlin :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin --no-daemon -PofflinePreview=false -PpremiumCheckout=false -PproductionAds=false
       - name: Publish unit test reports
         if: always()
         uses: actions/upload-artifact@v4
