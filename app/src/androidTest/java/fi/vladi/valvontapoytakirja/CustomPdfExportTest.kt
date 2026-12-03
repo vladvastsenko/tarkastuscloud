@@ -40,4 +40,36 @@ class CustomPdfExportTest {
         assertArrayEquals(bytes, read(first))
         assertEquals("%PDF-", read(second).copyOfRange(0,5).decodeToString())
     }
+
+    @Test fun sitePackagePreservesIndividualPdfAndAddsCoverAndContents() {
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val report = fi.vladi.tarkastuspoytakirja.model.InspectionReport(
+            customerId = "package-customer", siteId = "package-site",
+            customerName = "Test customer", siteAddress = "Test street 123",
+            pdfLanguage = "fi", documentTitle = "Package inspection test",
+            observations = listOf(fi.vladi.tarkastuspoytakirja.model.InspectionObservation(
+                description = "Inspection content"))
+        )
+        val second = report.copy(id = java.util.UUID.randomUUID().toString(),
+            documentTitle = "Package handover test", reportType = "handover", pdfLanguage = "en")
+        val settings = fi.vladi.tarkastuspoytakirja.model.AppSettings()
+        val generator = fi.vladi.tarkastuspoytakirja.pdf.ReportPdfGenerator
+        fun pages(file: java.io.File): Int {
+            val fd = android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_READ_ONLY)
+            return android.graphics.pdf.PdfRenderer(fd).use { it.pageCount }
+        }
+        val a = generator.generate(context, report, settings)
+        val b = generator.generate(context, second, settings)
+        val before = a.readBytes()
+        val beforeB = b.readBytes()
+        val combined = generator.generateCollection(context, listOf(report, second), settings, "ru")
+        assertNotEquals(a, combined)
+        assertNotEquals(b, combined)
+        assertEquals(2 + pages(a) + pages(b), pages(combined))
+        assertArrayEquals(before, a.readBytes())
+        assertArrayEquals(beforeB, b.readBytes())
+        val another = generator.generateCollection(context, listOf(report, second), settings, "ru")
+        assertNotEquals(combined, another)
+        assertEquals(pages(combined), pages(another))
+    }
 }

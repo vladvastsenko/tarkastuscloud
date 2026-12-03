@@ -23,7 +23,7 @@ internal fun ReportCollectionScreen(reports: List<InspectionReport>, busy: Boole
     var selectedSite by remember { mutableStateOf<ReportCollection.SiteKey?>(null) }
     var expanded by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf(emptyList<String>()) }
-    val candidates = groups[selectedSite].orEmpty()
+    val candidates = selectedSite?.let { groups[it] }.orEmpty()
     val chosen = selected.mapNotNull { id -> candidates.firstOrNull { it.id == id } }
     fun siteLabel(report: InspectionReport): String =
         listOf(report.customerName, report.siteName, report.siteAddress).filter { it.isNotBlank() }
