@@ -47,7 +47,8 @@ object ReportPdfGenerator {
         val logoPath = if (report.reportType == "freeform" && !report.useSharedSettings) "" else if (report.settingsSnapshotCreated) report.logoPath else report.logoPath.ifBlank { settings.logoPath }
         val headerText = if (report.reportType == "freeform" && !report.useSharedSettings) "" else if (report.settingsSnapshotCreated) report.headerText else report.headerText.ifBlank { settings.headerText }
         val footerText = if (report.reportType == "freeform" && !report.useSharedSettings) "" else if (report.settingsSnapshotCreated) report.footerText else report.footerText.ifBlank { settings.footerText }
-        val writer = PdfWriter(document, logoPath, headerText, footerText, totalPages, language)
+        val writer = PdfWriter(document, logoPath, headerText, footerText, totalPages, language,
+            fi.vladi.tarkastuspoytakirja.model.PdfPhotoLayout.forCount(report.photosPerPdfPage))
         writer.title(fi.vladi.tarkastuspoytakirja.model.ReportTypes.title(report, language))
         if (report.reportType != "freeform" || report.useSharedSettings) {
         if (report.customerName.isNotBlank()) writer.labeledField("Tilaaja", report.customerName)
@@ -151,7 +152,8 @@ object ReportPdfGenerator {
         private val headerText: String,
         private val footerText: String,
         private val totalPages: Int?,
-        private val language: String
+        private val language: String,
+        private val photoLayout: fi.vladi.tarkastuspoytakirja.model.PdfPhotoLayout
     ) {
         private val labels = PdfLabels(language)
         val pageCount: Int get() = pageNumber
@@ -174,6 +176,7 @@ object ReportPdfGenerator {
             color = Color.rgb(35, 75, 95)
         }
         private val imagePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { isFilterBitmap = true }
+        private var photosOnPage = 0
         private var pageNumber = 0
         private var page: PdfDocument.Page
         private var y = 0f
@@ -185,6 +188,7 @@ object ReportPdfGenerator {
 
         private fun startPage(): PdfDocument.Page {
             pageNumber++
+            photosOnPage = 0
             val info = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create()
             val newPage = document.startPage(info)
             y = 42f
@@ -328,30 +332,22 @@ object ReportPdfGenerator {
                     val photos = grouped[category].orEmpty()
                     if (photos.isEmpty()) continue
                     if (categorized && !freeform) {
-                        ensureSpace(370f)
+                        if (photosOnPage >= photoLayout.capacity) nextPage()
+                        ensureSpace(photoLayout.cellHeight + 70f)
                         section(PhotoCategories.text(category, language))
                     }
                 var photoIndex = 0
                 while (photoIndex < photos.size) {
                     val remaining = photos.size - photoIndex
-                    val columns = 2
-                    val maxRowsPerPage = 2
-                    val remainingRows = (remaining + columns - 1) / columns
                     val availableHeight = pageHeight - 45f - y - 25f - 10f
-                    // Keep photo dimensions identical on every page. Use only as many
-                    // complete rows as fit; never shrink photos to squeeze in four.
-                    val cellHeight = 300f
-                    val rowsThatFitAtFixedSize = kotlin.math.floor(
-                        (availableHeight + 8f) / (cellHeight + 8f)
-                    ).toInt().coerceAtLeast(0).coerceAtMost(maxRowsPerPage)
-                    if (rowsThatFitAtFixedSize == 0) {
+                    val photosOnThisPage = photoLayout.nextCount(remaining, photosOnPage, availableHeight)
+                    if (photosOnThisPage == 0) {
                         nextPage()
                         continue
                     }
-                    val rowsOnThisPage = minOf(remainingRows, rowsThatFitAtFixedSize, maxRowsPerPage)
-                    val photosOnThisPage = minOf(remaining, rowsOnThisPage * columns)
                     val pagePhotos = photos.subList(photoIndex, photoIndex + photosOnThisPage)
-                    drawPhotoGrid(pagePhotos, cellHeight, columns)
+                    drawPhotoGrid(pagePhotos, photoLayout.cellHeight, photoLayout.columns)
+                    photosOnPage += photosOnThisPage
                     photoIndex += photosOnThisPage
                     if (photoIndex < photos.size) nextPage()
                 }

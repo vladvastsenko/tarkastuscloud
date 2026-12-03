@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
@@ -60,13 +61,15 @@ fun SettingsScreen(
     onDeleteSite: (String) -> Unit,
     onPickLogo: () -> Unit,
     onRemoveLogo: () -> Unit,
-    onPickSignature: () -> Unit,
-    onRemoveSignature: () -> Unit,
+    onPickSignature: ((String) -> Unit) -> Unit,
     onBack: () -> Unit,
     privacySettings: @Composable () -> Unit = {}
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    var personalDraft by remember { mutableStateOf<AppSettings?>(null) }
+    var personalEditSession by remember { mutableStateOf(0) }
     var editingInspector by remember { mutableStateOf<InspectorProfile?>(null) }
+    var pendingInspectorDeletion by remember { mutableStateOf<InspectorProfile?>(null) }
     var editingCustomer by remember { mutableStateOf<CustomerProfile?>(null) }
     var editingSite by remember { mutableStateOf<CustomerSite?>(null) }
     var selectedCustomerId by remember { mutableStateOf("") }
@@ -84,18 +87,102 @@ fun SettingsScreen(
 
         privacySettings()
         SettingsSection(stringResource(R.string.settings_personal))
-        SettingField(stringResource(R.string.settings_inspector), settings.inspectorName) {
-            onSettingsChange(settings.copy(inspectorName = it))
+        val shownPersonal = personalDraft ?: settings
+        if (personalDraft == null) {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    InspectorReadOnlyField(stringResource(R.string.settings_inspector), settings.inspectorName)
+                    InspectorReadOnlyField(stringResource(R.string.settings_cert), settings.inspectorCertificateNumber)
+                    InspectorReadOnlyField(stringResource(R.string.settings_phone), settings.inspectorPhone)
+                    InspectorReadOnlyField(stringResource(R.string.settings_email), settings.inspectorEmail)
+                }
+            }
+        } else {
+            SettingField(stringResource(R.string.settings_inspector), shownPersonal.inspectorName) {
+                personalDraft = personalDraft?.copy(inspectorName = it)
+            }
+            SettingField(stringResource(R.string.settings_cert), shownPersonal.inspectorCertificateNumber) {
+                personalDraft = personalDraft?.copy(inspectorCertificateNumber = it)
+            }
+            SettingField(stringResource(R.string.settings_phone), shownPersonal.inspectorPhone) {
+                personalDraft = personalDraft?.copy(inspectorPhone = it)
+            }
+            SettingField(stringResource(R.string.settings_email), shownPersonal.inspectorEmail) {
+                personalDraft = personalDraft?.copy(inspectorEmail = it)
+            }
         }
-        SettingField(stringResource(R.string.settings_cert), settings.inspectorCertificateNumber) {
-            onSettingsChange(settings.copy(inspectorCertificateNumber = it))
+        Text(stringResource(R.string.settings_signature), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        val signatureBitmap by produceState<Bitmap?>(initialValue = null, key1 = shownPersonal.signatureImagePath) {
+            value = if (shownPersonal.signatureImagePath.isBlank()) null else withContext(Dispatchers.IO) {
+                runCatching { BitmapFactory.decodeFile(shownPersonal.signatureImagePath) }.getOrNull()
+            }
         }
-        SettingField(stringResource(R.string.settings_phone), settings.inspectorPhone) {
-            onSettingsChange(settings.copy(inspectorPhone = it))
+        if (shownPersonal.signatureImagePath.isNotBlank()) {
+            if (signatureBitmap != null) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant
+                ) {
+                    Image(
+                        bitmap = signatureBitmap!!.asImageBitmap(),
+                        contentDescription = stringResource(R.string.settings_signature),
+                        modifier = Modifier.fillMaxWidth().height(190.dp).padding(8.dp),
+                        contentScale = ContentScale.Fit
+                    )
+                }
+            } else {
+                Text(stringResource(R.string.settings_signature_missing))
+            }
+        } else if (shownPersonal.signatureStrokes.isNotEmpty()) {
+            if (personalDraft == null) {
+                SignaturePad(strokes = shownPersonal.signatureStrokes, editable = false, onChange = {})
+            }
         }
-        SettingField(stringResource(R.string.settings_email), settings.inspectorEmail) {
-            onSettingsChange(settings.copy(inspectorEmail = it))
+        if (personalDraft == null) {
+            OutlinedButton(onClick = {
+                personalEditSession++
+                personalDraft = settings
+            }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.inspector_edit))
+            }
+        } else {
+            SignaturePad(
+                strokes = shownPersonal.signatureStrokes,
+                onChange = { strokes ->
+                    personalDraft = personalDraft?.copy(signatureStrokes = strokes, signatureImagePath = "")
+                }
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = {
+                    val session = personalEditSession
+                    onPickSignature { path ->
+                        if (personalEditSession == session) {
+                            personalDraft = personalDraft?.copy(signatureImagePath = path, signatureStrokes = emptyList())
+                        }
+                    }
+                }, modifier = Modifier.weight(1f)) {
+                    Text(if (shownPersonal.signatureImagePath.isBlank()) stringResource(R.string.settings_upload_signature) else stringResource(R.string.settings_change_signature))
+                }
+                if (shownPersonal.signatureImagePath.isNotBlank()) {
+                    TextButton(onClick = { personalDraft = personalDraft?.copy(signatureImagePath = "") }) {
+                        Text(stringResource(R.string.settings_remove_image))
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = {
+                    personalDraft?.let { onSettingsChange(settings.withInspectorDetailsFrom(it)) }
+                    personalDraft = null
+                }, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.inspector_save))
+                }
+                TextButton(onClick = { personalDraft = null }) {
+                    Text(stringResource(R.string.settings_cancel_action))
+                }
+            }
         }
+
         Text(stringResource(R.string.settings_logo))
         val logoBitmap by produceState<Bitmap?>(initialValue = null, key1 = settings.logoPath) {
             value = if (settings.logoPath.isBlank()) null else withContext(Dispatchers.IO) {
@@ -126,43 +213,6 @@ fun SettingsScreen(
         SettingField(stringResource(R.string.settings_footer), settings.footerText, minLines = 2) {
             onSettingsChange(settings.copy(footerText = it))
         }
-        Text(stringResource(R.string.settings_signature), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        val signatureBitmap by produceState<Bitmap?>(initialValue = null, key1 = settings.signatureImagePath) {
-            value = if (settings.signatureImagePath.isBlank()) null else withContext(Dispatchers.IO) {
-                runCatching { BitmapFactory.decodeFile(settings.signatureImagePath) }.getOrNull()
-            }
-        }
-        if (settings.signatureImagePath.isNotBlank()) {
-            if (signatureBitmap != null) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant
-                ) {
-                    Image(
-                        bitmap = signatureBitmap!!.asImageBitmap(),
-                        contentDescription = stringResource(R.string.settings_signature),
-                        modifier = Modifier.fillMaxWidth().height(190.dp).padding(8.dp),
-                        contentScale = ContentScale.Fit
-                    )
-                }
-            } else {
-                Text(stringResource(R.string.settings_signature_missing))
-            }
-        } else {
-            Text(stringResource(R.string.settings_signature_hint))
-        }
-        SignaturePad(
-            strokes = settings.signatureStrokes,
-            onChange = { onSettingsChange(settings.copy(signatureStrokes = it, signatureImagePath = "")) }
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onPickSignature, modifier = Modifier.weight(1f)) {
-                Text(if (settings.signatureImagePath.isBlank()) stringResource(R.string.settings_upload_signature) else stringResource(R.string.settings_change_signature))
-            }
-            if (settings.signatureImagePath.isNotBlank()) TextButton(onClick = onRemoveSignature) { Text(stringResource(R.string.settings_remove_image)) }
-        }
-
         SettingsSection(stringResource(R.string.inspector_profiles))
         inspectors.forEach { inspector ->
             Card(modifier = Modifier.fillMaxWidth().clickable { editingInspector = inspector }) {
@@ -241,11 +291,35 @@ fun SettingsScreen(
                 Button(onClick = { onSaveInspector(draft); editingInspector = null }, enabled = draft.name.isNotBlank()) {
                     Text(stringResource(R.string.inspector_save))
                 }
-                TextButton(onClick = {
-                    if (inspectors.any { it.id == draft.id }) onDeleteInspector(draft.id)
-                    editingInspector = null
-                }) { Text(stringResource(R.string.settings_delete_action)) }
+                TextButton(onClick = { editingInspector = null }) {
+                    Text(stringResource(R.string.settings_cancel_action))
+                }
+                if (inspectors.any { it.id == draft.id }) {
+                    TextButton(onClick = { pendingInspectorDeletion = draft }) {
+                        Text(stringResource(R.string.settings_delete_action))
+                    }
+                }
             }
+        }
+
+        pendingInspectorDeletion?.let { inspector ->
+            AlertDialog(
+                onDismissRequest = { pendingInspectorDeletion = null },
+                title = { Text(stringResource(R.string.settings_delete_action)) },
+                text = { Text(inspectors.firstOrNull { it.id == inspector.id }?.name ?: inspector.name) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        onDeleteInspector(inspector.id)
+                        if (editingInspector?.id == inspector.id) editingInspector = null
+                        pendingInspectorDeletion = null
+                    }) { Text(stringResource(R.string.settings_delete_action)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingInspectorDeletion = null }) {
+                        Text(stringResource(R.string.settings_cancel_action))
+                    }
+                }
+            )
         }
 
         SettingsSection(stringResource(R.string.settings_customers))
@@ -399,4 +473,10 @@ private fun SettingField(
         minLines = minLines,
         singleLine = minLines == 1
     )
+}
+
+@Composable
+private fun InspectorReadOnlyField(label: String, value: String) {
+    Text(label, style = MaterialTheme.typography.labelMedium)
+    Text(value.ifBlank { "—" }, style = MaterialTheme.typography.bodyLarge)
 }

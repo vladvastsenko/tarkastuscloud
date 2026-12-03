@@ -246,6 +246,7 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
             onCreate = { type ->
                 saveReport(applySettingsSnapshot(InspectionReport(
                     reportType = type,
+                    photosPerPdfPage = if (type == "supervision") 9 else 4,
                     customFields = if (type == "freeform") listOf(CustomReportField()) else emptyList(),
                     customFieldsTitle = if (type == "freeform") "" else "OMAT LISÄKENTÄT",
                     inspectionDate = LocalDate.now().toString(),
@@ -537,6 +538,10 @@ private fun EditorScreen(
                     })
                 }
             }
+        }
+
+        PdfPhotoCountChoice(report.photosPerPdfPage) { count ->
+            onChange(report.copy(photosPerPdfPage = count))
         }
 
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1303,6 +1308,42 @@ private fun MeasurementEditor(items: List<MeasurementItem>, language: String, on
         }
         OutlinedButton(onClick = { onChange(items + MeasurementItem()) }, modifier = Modifier.fillMaxWidth()) {
             Text(MeasurementLabels.text("add", language))
+        }
+    }
+}
+
+@Composable
+private fun PdfPhotoCountChoice(count: Int, onChange: (Int) -> Unit) {
+    val label = when (AppLanguage.selected(LocalContext.current)) {
+        "fi" -> "Kuvia PDF-sivulla"
+        "sv" -> "Foton per PDF-sida"
+        "nb" -> "Bilder per PDF-side"
+        "da" -> "Fotos pr. PDF-side"
+        "et" -> "Fotosid PDF-lehel"
+        "lv" -> "Foto PDF lapā"
+        "lt" -> "Nuotraukų PDF puslapyje"
+        "ru" -> "Фотографий на странице PDF"
+        "fr" -> "Photos par page PDF"
+        "es" -> "Fotos por página PDF"
+        "it" -> "Foto per pagina PDF"
+        "de" -> "Fotos pro PDF-Seite"
+        "pl" -> "Zdjęcia na stronie PDF"
+        else -> "Photos per PDF page"
+    }
+    val options = fi.vladi.tarkastuspoytakirja.model.PdfPhotoLayout.choices
+    var open by remember { mutableStateOf(false) }
+    Text(label, fontWeight = FontWeight.SemiBold)
+    Box {
+        OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
+            Text((count.takeIf { it in options } ?: 4).toString() + " ▾")
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            options.forEach { option ->
+                DropdownMenuItem(text = { Text(option.toString()) }, onClick = {
+                    open = false
+                    onChange(option)
+                })
+            }
         }
     }
 }

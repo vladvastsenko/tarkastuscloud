@@ -38,6 +38,15 @@ fun SignaturePad(
     strokes: List<SignatureStroke>,
     onChange: (List<SignatureStroke>) -> Unit
 ) {
+    SignaturePad(strokes = strokes, editable = true, onChange = onChange)
+}
+
+@Composable
+fun SignaturePad(
+    strokes: List<SignatureStroke>,
+    editable: Boolean,
+    onChange: (List<SignatureStroke>) -> Unit
+) {
     var activePoints by remember { mutableStateOf(emptyList<SignaturePoint>()) }
     val latestStrokes by rememberUpdatedState(strokes)
     val latestOnChange by rememberUpdatedState(onChange)
@@ -51,7 +60,7 @@ fun SignaturePad(
                 .clip(RoundedCornerShape(8.dp))
                 .background(Color.White)
                 .border(1.dp, Color.LightGray, RoundedCornerShape(8.dp))
-                .pointerInput(Unit) {
+                .then(if (editable) Modifier.pointerInput(Unit) {
                     fun point(offset: Offset): SignaturePoint = SignaturePoint(
                         x = (offset.x / size.width.toFloat()).coerceIn(0f, 1f),
                         y = (offset.y / size.height.toFloat()).coerceIn(0f, 1f)
@@ -71,7 +80,7 @@ fun SignaturePad(
                             activePoints = activePoints + point(change.position)
                         }
                     )
-                }
+                } else Modifier)
         ) {
             fun drawStroke(points: List<SignaturePoint>) {
                 if (points.isEmpty()) return
@@ -103,12 +112,14 @@ fun SignaturePad(
             strokes.forEach { drawStroke(it.points) }
             drawStroke(activePoints)
         }
-        Text(stringResource(R.string.signature_draw_hint), style = MaterialTheme.typography.bodySmall)
-        OutlinedButton(
-            onClick = {
-                activePoints = emptyList()
-                latestOnChange(emptyList())
-            }
-        ) { Text(stringResource(R.string.signature_clear)) }
+        if (editable) {
+            Text(stringResource(R.string.signature_draw_hint), style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(
+                onClick = {
+                    activePoints = emptyList()
+                    latestOnChange(emptyList())
+                }
+            ) { Text(stringResource(R.string.signature_clear)) }
+        }
     }
 }

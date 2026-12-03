@@ -451,11 +451,14 @@ private fun SharedSettingsApp(onBack: () -> Unit, consent: AdConsentManager?) {
         }
     }
 
+    var pendingSettingsSignature by remember { mutableStateOf<((String) -> Unit)?>(null) }
     val settingsSignatureLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
-        if (uri != null) repository.importSettingsSignature(uri)?.let { signature ->
-            saveAppSettings(appSettings.copy(signatureImagePath = signature.absolutePath, signatureStrokes = emptyList()))
+        val onImported = pendingSettingsSignature
+        pendingSettingsSignature = null
+        if (uri != null && onImported != null) {
+            repository.importSettingsSignature(uri)?.let { signature -> onImported(signature.absolutePath) }
         }
     }
 
@@ -498,8 +501,10 @@ private fun SharedSettingsApp(onBack: () -> Unit, consent: AdConsentManager?) {
                 settingsLogoLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             },
             onRemoveLogo = { saveAppSettings(appSettings.copy(logoPath = "")) },
-            onPickSignature = { settingsSignatureLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-            onRemoveSignature = { saveAppSettings(appSettings.copy(signatureImagePath = "")) },
+            onPickSignature = { onImported ->
+                pendingSettingsSignature = onImported
+                settingsSignatureLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            },
             onBack = onBack,
             privacySettings = { AdPrivacySettingsButton(consent) }
         )
