@@ -1,0 +1,64 @@
+name: Firebase read-only connection check
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/firebase-readonly-audit.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository_id == '1471813633' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: tarkastus-cloud
+          workload_identity_provider: projects/425303240003/locations/global/workloadIdentityPools/github-tarkastus-cloud/providers/github-actions
+          service_account: tarkastus-cloud-audit@tarkastus-cloud.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_lifetime: 300s
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Verify Firebase project and Cloud Android registration (GET only)
+        env:
+          AUDIT_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.error
+          token = os.environ["AUDIT_ACCESS_TOKEN"]
+          assert token, "No temporary access token"
+          base = "https://firebase.googleapis.com/v1beta1/projects/tarkastus-cloud"
+          def get(url):
+              request = urllib.request.Request(url, headers={"Authorization": "Bearer " + token}, method="GET")
+              try:
+                  with urllib.request.urlopen(request, timeout=30) as response:
+                      return json.load(response)
+              except urllib.error.HTTPError as error:
+                  raise SystemExit(f"Firebase metadata request failed: HTTP {error.code}") from None
+          project = get(base)
+          assert project["projectId"] == "tarkastus-cloud"
+          assert str(project["projectNumber"]) == "425303240003"
+          print("Firebase project identity verified: tarkastus-cloud")
+          import urllib.parse
+          page = ""
+          found = False
+          while True:
+              data = get(base + "/androidApps?" + urllib.parse.urlencode({"pageToken": page} if page else {}))
+              found |= any(app.get("packageName") == "fi.vladi.tarkastuscloud" for app in data.get("apps", []))
+              page = data.get("nextPageToken", "")
+              if not page or found:
+                  break
+          assert found, "Cloud Android package not registered"
+          print("Cloud Android package verified: fi.vladi.tarkastuscloud")
+          print("Read-only federation check passed. No user data queried.")
+          PY
