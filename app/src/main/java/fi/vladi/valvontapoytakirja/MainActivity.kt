@@ -254,7 +254,7 @@ private fun UnifiedLauncher(onSignOut: () -> Unit, registrationCheckout: Boolean
             if ((pdfAdsEnabled)) CloudAdMobBanner()
         }
     } else if (showSharedSettings) {
-        SharedSettingsApp(onBack = { showSharedSettings = false }, consent = consent)
+        SharedSettingsApp(onBack = { showSharedSettings = false })
     } else if (showManagement) {
         Column(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.weight(1f)) {
@@ -383,7 +383,6 @@ private fun ManagementScreen(
         }
         OutlinedButton(onClick = onLocalBackup, modifier = Modifier.fillMaxWidth()) { Text(localBackupLabels(AppLanguage.selected(context))[0]) }
         OutlinedButton(onClick = onPremium, modifier = Modifier.fillMaxWidth()) { Text("Premium") }
-        AdPrivacySettingsButton(consent)
         if (!guestMode) BiometricSettingsControl()
         else {
             Text(stringResource(R.string.bio_title))
@@ -411,12 +410,13 @@ private fun ManagementScreen(
             enabled = !BuildConfig.OFFLINE_PREVIEW, modifier = Modifier.fillMaxWidth()) {
             Text(if (guestMode) stringResource(R.string.guest_sign_in) else stringResource(R.string.sign_out))
         }
+        AdPrivacySettingsButton(consent)
         if (!guestMode) DeleteAccountControl(onDeleted = onSignOut)
     }
 }
 
 @Composable
-private fun SharedSettingsApp(onBack: () -> Unit, consent: AdConsentManager?) {
+private fun SharedSettingsApp(onBack: () -> Unit) {
     val context = LocalContext.current
     val repository = remember { ReportRepository(context) }
     var appSettings by remember { mutableStateOf(repository.loadSettings()) }
@@ -505,8 +505,7 @@ private fun SharedSettingsApp(onBack: () -> Unit, consent: AdConsentManager?) {
                 pendingSettingsSignature = onImported
                 settingsSignatureLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             },
-            onBack = onBack,
-            privacySettings = { AdPrivacySettingsButton(consent) }
+            onBack = onBack
         )
 
 }
