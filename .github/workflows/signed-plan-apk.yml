@@ -1,4 +1,4 @@
-# Build request: inspector settings, per-report PDF photo layout and ad privacy placement (2026-12-03).
+# Build request: expanded PDF photos, localized progress, report search and final site package (2026-12-03).
 name: Tarkastus Cloud authenticated APK (Android 16)
 on:
   workflow_dispatch:
