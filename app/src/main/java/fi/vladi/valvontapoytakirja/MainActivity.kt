@@ -410,6 +410,9 @@ private fun ManagementScreen(
             enabled = !BuildConfig.OFFLINE_PREVIEW, modifier = Modifier.fillMaxWidth()) {
             Text(if (guestMode) stringResource(R.string.guest_sign_in) else stringResource(R.string.sign_out))
         }
+        val policyUri = androidx.compose.ui.platform.LocalUriHandler.current
+        OutlinedButton(onClick = { policyUri.openUri("https://vladi.fi/tarkastus-cloud/privacy/") },
+            modifier = Modifier.fillMaxWidth()) { Text(privacyPolicyLabel(fi.vladi.tarkastuspoytakirja.AppLanguage.selected(context))) }
         AdPrivacySettingsButton(consent)
         if (!guestMode) DeleteAccountControl(onDeleted = onSignOut)
     }

@@ -6,6 +6,10 @@ on:
     paths:
       - '.github/workflows/plan-audit.yml'
       - '**/build.gradle.kts'
+      - 'app/src/main/**'
+      - 'tarkastus/src/main/**'
+      - 'app/src/test/**'
+      - 'premium-server/**'
       - 'app/src/test/resources/robolectric.properties'
       - 'tarkastus/src/main/java/fi/vladi/tarkastuspoytakirja/plans/PlanPinPicker.kt'
       - 'tarkastus/src/main/java/fi/vladi/tarkastuspoytakirja/plans/SitePlanLibrary.kt'
@@ -62,6 +66,14 @@ jobs:
           umask 077
           printf '%s' "$FIREBASE_CONFIG" > app/google-services.json
           python3 scripts/check-firebase.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test server policy and account deletion
+        run: |
+          node --check premium-server/index.js
+          node --test premium-server/*.test.js
+      - run: python3 scripts/check-cloud-locales.py
       - name: Compile Kotlin and run JVM and Robolectric tests
         run: gradle :app:compileDebugKotlin :tarkastus:compileDebugKotlin :app:testDebugUnitTest --no-daemon -PofflinePreview=false -PpremiumCheckout=false -PproductionAds=false
       - name: Publish unit test reports

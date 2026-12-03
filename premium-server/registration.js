@@ -19,7 +19,7 @@ async function issuePermit(db, token, session, purchase, now = Date.now()) {
     const existing = await tx.get(claim);
     if (existing.exists) {
       const c = existing.data();
-      if (c.sessionHash !== hash(session)) throw new Error("purchase already claimed");
+      if (c.deletedAt || c.sessionHash !== hash(session)) throw new Error("purchase already claimed");
       if (c.permitHash === hash(permit)) return;
       if (c.uid) throw new Error("purchase already claimed");
       const old = await tx.get(db.collection("premiumRegistrationPermits").doc(c.permitHash));

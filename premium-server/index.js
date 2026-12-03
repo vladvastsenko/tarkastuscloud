@@ -3,7 +3,7 @@ const {GoogleAuth} = require("google-auth-library");
 const {assess,product} = require("./policy");
 const auth = new GoogleAuth({scopes:["https://www.googleapis.com/auth/androidpublisher"]});
 const base = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/fi.vladi.tarkastuscloud/purchases";
-exports.verifyPremium = onCall({region:"europe-west1",maxInstances:5}, async request => {
+exports.verifyPremium = onCall({region:"europe-west1",maxInstances:5,enforceAppCheck:true}, async request => {
   const uid = request.auth?.uid;
   if (!uid) throw new HttpsError("unauthenticated","Sign in required");
   const token = request.data?.purchaseToken;
@@ -12,7 +12,7 @@ exports.verifyPremium = onCall({region:"europe-west1",maxInstances:5}, async req
     const client = await auth.getClient();
     const {data} = await client.request({url:base+"/subscriptionsv2/tokens/"+encodeURIComponent(token),timeout:15000});
     const claim = (await getFirestore().collection("premiumRegistrationClaims").doc(hash(token)).get()).data();
-    if (claim && claim.uid !== uid) throw new Error("purchase binding mismatch");
+    if (claim && (claim.deletedAt || claim.uid !== uid)) throw new Error("purchase binding mismatch");
     const result = claim
       ? assess(data,uid,Date.now(),claim.sessionHash)
       : assess(data,uid);
@@ -161,3 +161,12 @@ exports.completePremiumGoogleRegistration = onCall({region:"europe-west1",maxIns
     throw new HttpsError("failed-precondition","Google registration could not be completed");
   }
 });
+
+// Firebase Authentication deletion events include client self-deletion and individual Admin SDK deletion.
+// Deploy this trigger before enabling production account deletion; do not use bulk deleteUsers().
+const functionsV1 = require("firebase-functions/v1");
+const {eraseAccountRegistration} = require("./account-deletion");
+exports.cleanupDeletedAccount = functionsV1.region("europe-west1")
+  .runWith({failurePolicy:true}).auth.user().onDelete(async user => {
+    await eraseAccountRegistration(getFirestore(), user.uid);
+  });

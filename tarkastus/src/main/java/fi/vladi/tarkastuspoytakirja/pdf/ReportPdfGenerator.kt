@@ -23,6 +23,24 @@ import fi.vladi.tarkastuspoytakirja.model.SignatureStroke
 import java.io.File
 import java.io.FileOutputStream
 
+/** Bound bitmap allocation for camera images; never modify the original attachment. */
+private fun decodePdfBitmap(path: String, maxSide: Int): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(path, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    val options = BitmapFactory.Options().apply {
+        inSampleSize = pdfImageSampleSize(bounds.outWidth, bounds.outHeight, maxSide)
+    }
+    return BitmapFactory.decodeFile(path, options)
+}
+
+fun pdfImageSampleSize(width: Int, height: Int, maxSide: Int): Int {
+    require(width > 0 && height > 0 && maxSide > 0)
+    var sample = 1
+    while ((maxOf(width, height).toLong() + sample - 1) / sample > maxSide) sample *= 2
+    return sample
+}
+
 object ReportPdfGenerator {
     fun generate(context: Context, report: InspectionReport, settings: AppSettings = AppSettings()): File {
         val selectedLanguage = report.pdfLanguage.ifBlank { fi.vladi.tarkastuspoytakirja.AppLanguage.selected(context) }
@@ -277,7 +295,7 @@ object ReportPdfGenerator {
 
         private fun drawFirstPageLogo() {
             if (logoPath.isBlank()) return
-            val bitmap = BitmapFactory.decodeFile(logoPath) ?: return
+            val bitmap = decodePdfBitmap(logoPath, 1200) ?: return
             val maxWidth = 170f
             val maxHeight = 58f
             val scale = minOf(maxWidth / bitmap.width, maxHeight / bitmap.height)
@@ -443,8 +461,9 @@ object ReportPdfGenerator {
             val captionHeight = if (photo.caption.isBlank()) 0f else 22f
             val imageRect = RectF(left, top, left + width, top + height - captionHeight)
             val displayPath = photo.annotatedPath.takeIf { it.isNotBlank() && File(it).exists() } ?: photo.filePath
-            val bitmap = BitmapFactory.decodeFile(displayPath)
+            val bitmap = decodePdfBitmap(displayPath, 2200)
             if (bitmap != null) {
+                try {
                 val scale = minOf(imageRect.width() / bitmap.width, imageRect.height() / bitmap.height)
                 val drawWidth = bitmap.width * scale
                 val drawHeight = bitmap.height * scale
@@ -455,7 +474,7 @@ object ReportPdfGenerator {
                     imageRect.centerY() + drawHeight / 2f
                 )
                 page.canvas.drawBitmap(bitmap, null, destination, imagePaint)
-                bitmap.recycle()
+                } finally { bitmap.recycle() }
             }
             if (photo.caption.isNotBlank()) {
                 val captionPaint = Paint(bodyPaint).apply { textSize = 8.5f }
