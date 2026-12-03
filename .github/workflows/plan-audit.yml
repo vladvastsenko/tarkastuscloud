@@ -10,6 +10,7 @@ on:
       - 'tarkastus/src/main/**'
       - 'app/src/test/**'
       - 'premium-server/**'
+      - 'docs/FIREBASE_CLOUD.md'
       - 'app/src/test/resources/robolectric.properties'
       - 'tarkastus/src/main/java/fi/vladi/tarkastuspoytakirja/plans/PlanPinPicker.kt'
       - 'tarkastus/src/main/java/fi/vladi/tarkastuspoytakirja/plans/SitePlanLibrary.kt'
