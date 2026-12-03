@@ -143,6 +143,25 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
     var pendingSaveJob by remember { mutableStateOf<Job?>(null) }
     var pendingGalleryJob by remember { mutableStateOf<Job?>(null) }
     var pendingSettingsSaveJob by remember { mutableStateOf<Job?>(null) }
+    var pdfBusy by remember { mutableStateOf(false) }
+
+    fun runPdf(action: suspend () -> Unit) {
+        if (pdfBusy) return
+        pdfBusy = true
+        coroutineScope.launch {
+            try {
+                action()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                android.util.Log.e("TarkastusPdf", "PDF operation failed", error)
+                android.widget.Toast.makeText(context, pdfProgressText(AppLanguage.selected(context)).error,
+                    android.widget.Toast.LENGTH_LONG).show()
+            } finally {
+                pdfBusy = false
+            }
+        }
+    }
 
     fun saveReport(report: InspectionReport) {
         val isNewReport = currentReport == null
@@ -269,6 +288,7 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
             customers = customers,
             sites = sites,
             onChange = ::saveReport,
+            pdfBusy = pdfBusy,
             onBack = {
                 coroutineScope.launch {
                     pendingGalleryJob?.join()
@@ -297,7 +317,7 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
                 }
             },
             onPreview = {
-                coroutineScope.launch {
+                runPdf {
                     pendingGalleryJob?.join()
                     val latest = currentReport ?: active
                     val pdf = withContext(Dispatchers.IO) {
@@ -316,9 +336,9 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
                 }
             },
             onExport = {
-                coroutineScope.launch {
+                runPdf {
                     pendingGalleryJob?.join()
-                    pendingSaveJob?.cancel()
+                    pendingSaveJob?.cancelAndJoin()
                     val latest = currentReport ?: active
                     withContext(Dispatchers.IO) { repository.save(latest) }
                     val pdf = withContext(Dispatchers.IO) {
@@ -367,6 +387,7 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
             }
         )
     }
+    if (pdfBusy) PdfProgressDialog()
 }
 
 @Composable
@@ -456,6 +477,7 @@ private fun EditorScreen(
     customers: List<CustomerProfile>,
     sites: List<CustomerSite>,
     onChange: (InspectionReport) -> Unit,
+    pdfBusy: Boolean,
     onBack: () -> Unit,
     onCamera: (String) -> Unit,
     onGallery: (String) -> Unit,
@@ -547,7 +569,7 @@ private fun EditorScreen(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onBack) { Text(stringResource(R.string.ui_back)) }
             Spacer(Modifier.weight(1f))
-            Button(onClick = onExport) { Text(stringResource(R.string.ui_create_pdf)) }
+            Button(onClick = onExport, enabled = !pdfBusy) { Text(stringResource(R.string.ui_create_pdf)) }
         }
         Text(ReportTypes.title(report, reportLanguage), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Field(stringResource(R.string.pro_document_title), report.documentTitle) {
@@ -805,8 +827,8 @@ private fun EditorScreen(
         OutlinedButton(onClick = { onSaveTemplate(report.siteAddress.ifBlank { defaultTemplateName }) }, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.ui_save_template))
         }
-        OutlinedButton(onClick = onPreview, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ui_preview_pdf)) }
-        Button(onClick = onExport, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ui_share_pdf)) }
+        OutlinedButton(onClick = onPreview, enabled = !pdfBusy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ui_preview_pdf)) }
+        Button(onClick = onExport, enabled = !pdfBusy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ui_share_pdf)) }
         OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ui_back)) }
         Spacer(Modifier.height(28.dp))
     }

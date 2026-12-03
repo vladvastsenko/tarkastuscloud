@@ -135,6 +135,7 @@ internal fun CustomReportScreen(onBack: () -> Unit) {
         } else onBack()
     }
     BackHandler { back() }
+    if (busy) fi.vladi.tarkastuspoytakirja.PdfProgressDialog()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(l[0], style = MaterialTheme.typography.headlineSmall)
         OutlinedButton(enabled = !busy && imports == 0 && pendingWrites == 0, onClick = { back() }) { Text(l[16]) }
@@ -206,16 +207,17 @@ internal fun CustomReportScreen(onBack: () -> Unit) {
             }
             Button(onClick = { enqueue({ store.saveDocument(d); store.rememberEditor("d:" + d.id) }, key = "document:" + d.id) { message = l[23] } }) { Text(l[14]) }
             Button(enabled = !busy && imports == 0 && pendingWrites == 0 && failedKeys.isEmpty(), onClick = {
+                if (busy || imports != 0 || pendingWrites != 0 || failedKeys.isNotEmpty()) return@Button
                 if (!valid()) message = l[22] else {
                     busy = true
                     scope.launch {
                         try { withContext(Dispatchers.IO) { exportCustomPdf(context, store, d) }; message = l[23] }
-                        catch (e: Exception) { android.util.Log.e("CustomReport", "PDF export failed", e); message = l[24] }
+                        catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                        catch (e: Exception) { android.util.Log.e("CustomReport", "PDF export failed", e); message = fi.vladi.tarkastuspoytakirja.pdfProgressText(language).error }
                         finally { busy = false }
                     }
                 }
             }) { Text(l[15]) }
-            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         } else if (t != null) {
             OutlinedTextField(t.title, { updateTemplate(t.copy(title = it)) }, label = { Text(l[4]) }, modifier = Modifier.fillMaxWidth())
             for ((si, section) in t.sections.withIndex()) key(section.id) {
