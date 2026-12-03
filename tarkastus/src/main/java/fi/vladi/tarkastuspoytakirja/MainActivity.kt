@@ -1,5 +1,7 @@
 package fi.vladi.tarkastuspoytakirja
 
+import fi.vladi.tarkastuspoytakirja.storage.LegacyPdfExportDialog
+import fi.vladi.tarkastuspoytakirja.storage.sharePdf
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -245,6 +247,14 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
         }
     }
 
+    var legacyPdfUri by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<android.net.Uri?>(null) }
+    LegacyPdfExportDialog(legacyPdfUri) { legacyPdfUri = null }
+
+    fun deliverPdf(uri: android.net.Uri) {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) legacyPdfUri = uri
+        else context.sharePdf(uri)
+    }
+
     val active = currentReport
 
     if (active == null && showCollection) {
@@ -265,12 +275,7 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
                     fi.vladi.tarkastuspoytakirja.storage.pdfArchiveFailureMessage(context),
                     android.widget.Toast.LENGTH_LONG).show()
                 val uri = archived ?: FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", pdf)
-                val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = "application/pdf"
-                    putExtra(Intent.EXTRA_STREAM, uri)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-                context.startActivity(Intent.createChooser(sendIntent, context.getString(R.string.share_report)))
+                deliverPdf(uri)
             }
         })
     } else if (active == null) {
@@ -387,12 +392,7 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
                         fi.vladi.tarkastuspoytakirja.storage.pdfArchiveFailureMessage(context),
                         android.widget.Toast.LENGTH_LONG).show()
                     val uri = archived ?: FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", pdf)
-                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                        type = "application/pdf"
-                        putExtra(Intent.EXTRA_STREAM, uri)
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    }
-                    context.startActivity(Intent.createChooser(sendIntent, context.getString(R.string.share_report)))
+                    deliverPdf(uri)
                 }
             },
             onDeletePhoto = { observationId, photo ->

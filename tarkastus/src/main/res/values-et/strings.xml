@@ -127,4 +127,6 @@
     <string name="new_site_heading">UUS OBJEKT</string>
     <string name="site_details_heading">OBJEKTI ANDMED</string>
     <string name="pro_document_title">Dokumendi oma pealkiri (valikuline)</string>
+    <string name="legacy_pdf_save">Salvesta PDF</string>
+    <string name="legacy_pdf_save_message">Salvesta PDF väljapoole rakendust, et fail säiliks ka pärast rakenduse eemaldamist.</string>
 </resources>

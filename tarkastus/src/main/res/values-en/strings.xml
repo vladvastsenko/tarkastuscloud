@@ -127,4 +127,6 @@
     <string name="new_site_heading">NEW SITE</string>
     <string name="site_details_heading">SITE DETAILS</string>
     <string name="pro_document_title">Custom document title (optional)</string>
+    <string name="legacy_pdf_save">Save PDF</string>
+    <string name="legacy_pdf_save_message">Save the PDF outside the app to keep it after uninstalling.</string>
 </resources>
