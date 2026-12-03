@@ -11,7 +11,7 @@ class InspectorSettingsDraftTest {
         inspectorName = "Original", inspectorCertificateNumber = "123",
         inspectorPhone = "555", inspectorEmail = "original@example.com",
         signatureImagePath = "/settings/signature_original.png",
-        headerText = "Original header", footerText = "Original footer"
+        headerText = "Original header", footerText = "Original footer", logoPath = "/settings/logo_original.png"
     )
 
     @Test fun editingDraftDoesNotMutateSavedSettings() {
@@ -23,15 +23,21 @@ class InspectorSettingsDraftTest {
         assertEquals("/settings/signature_original.png", saved.signatureImagePath)
     }
 
-    @Test fun explicitSaveAppliesInspectorFieldsAndHeadersButPreservesLogo() {
+    @Test fun explicitSaveAppliesInspectorFieldsHeadersAndLogo() {
         val strokes = listOf(SignatureStroke(listOf(SignaturePoint(0.5f, 0.5f))))
         val draft = saved.copy(inspectorName = "New", inspectorCertificateNumber = "456",
             inspectorPhone = "777", inspectorEmail = "new@example.com",
             signatureImagePath = "", signatureStrokes = strokes,
-            headerText = "new header", footerText = "new footer")
-        val current = saved.copy(logoPath = "new-logo")
-        assertEquals(draft.copy(logoPath = "new-logo"),
-            current.withInspectorDetailsFrom(draft))
+            headerText = "new header", footerText = "new footer", logoPath = "/settings/logo_new.png")
+        assertEquals(draft, saved.withInspectorDetailsFrom(draft))
+    }
+
+    @Test fun replacingOrRemovingLogoRequiresExplicitCommit() {
+        val replacement = saved.copy(logoPath = "/settings/logo_new.png")
+        val removal = saved.copy(logoPath = "")
+        assertEquals("/settings/logo_original.png", saved.logoPath)
+        assertEquals("/settings/logo_new.png", saved.withInspectorDetailsFrom(replacement).logoPath)
+        assertEquals("", saved.withInspectorDetailsFrom(removal).logoPath)
     }
 
     @Test fun replacingImageRequiresExplicitCommit() {

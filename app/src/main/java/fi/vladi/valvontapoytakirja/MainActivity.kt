@@ -431,13 +431,14 @@ private fun SharedSettingsApp(onBack: () -> Unit) {
         repository.saveSettings(settings)
     }
 
+    var pendingSettingsLogo by remember { mutableStateOf<((String) -> Unit)?>(null) }
     val settingsLogoLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
-        if (uri != null) {
-            repository.importSettingsLogo(uri)?.let { logo ->
-                saveAppSettings(appSettings.copy(logoPath = logo.absolutePath))
-            }
+        val onImported = pendingSettingsLogo
+        pendingSettingsLogo = null
+        if (uri != null && onImported != null) {
+            repository.importSettingsLogo(uri)?.let { logo -> onImported(logo.absolutePath) }
         }
     }
 
@@ -500,10 +501,10 @@ private fun SharedSettingsApp(onBack: () -> Unit) {
                 repository.deleteSite(id)
                 sites = repository.listSites()
             },
-            onPickLogo = {
+            onPickLogo = { onImported ->
+                pendingSettingsLogo = onImported
                 settingsLogoLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             },
-            onRemoveLogo = { saveAppSettings(appSettings.copy(logoPath = "")) },
             onPickSignature = { onImported ->
                 pendingSettingsSignature = onImported
                 settingsSignatureLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))

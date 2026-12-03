@@ -2,7 +2,7 @@ package fi.vladi.valvontapoytakirja
 
 import fi.vladi.valvontapoytakirja.model.AppSettings
 
-/** Commit inspector details and report headers/footers; preserve unrelated settings. */
+/** Commit inspector details, logo and report headers/footers; preserve unrelated settings. */
 internal fun AppSettings.withInspectorDetailsFrom(draft: AppSettings): AppSettings = copy(
     inspectorName = draft.inspectorName,
     inspectorCertificateNumber = draft.inspectorCertificateNumber,
@@ -11,5 +11,6 @@ internal fun AppSettings.withInspectorDetailsFrom(draft: AppSettings): AppSettin
     signatureStrokes = draft.signatureStrokes,
     signatureImagePath = draft.signatureImagePath,
     headerText = draft.headerText,
-    footerText = draft.footerText
+    footerText = draft.footerText,
+    logoPath = draft.logoPath
 )

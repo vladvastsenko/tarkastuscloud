@@ -59,8 +59,7 @@ fun SettingsScreen(
     onDeleteCustomer: (String) -> Unit,
     onSaveSite: (CustomerSite) -> Unit,
     onDeleteSite: (String) -> Unit,
-    onPickLogo: () -> Unit,
-    onRemoveLogo: () -> Unit,
+    onPickLogo: ((String) -> Unit) -> Unit,
     onPickSignature: ((String) -> Unit) -> Unit,
     onBack: () -> Unit,
     privacySettings: @Composable () -> Unit = {}
@@ -117,6 +116,42 @@ fun SettingsScreen(
                 personalDraft = personalDraft?.copy(footerText = it)
             }
         }
+        Text(stringResource(R.string.settings_logo))
+        val logoBitmap by produceState<Bitmap?>(initialValue = null, key1 = shownPersonal.logoPath) {
+            value = if (shownPersonal.logoPath.isBlank()) null else withContext(Dispatchers.IO) {
+                runCatching { BitmapFactory.decodeFile(shownPersonal.logoPath) }.getOrNull()
+            }
+        }
+        if (logoBitmap != null) {
+            Image(
+                bitmap = logoBitmap!!.asImageBitmap(),
+                contentDescription = stringResource(R.string.settings_logo),
+                modifier = Modifier.fillMaxWidth().height(120.dp),
+                contentScale = ContentScale.Fit
+            )
+        } else {
+            Text(if (shownPersonal.logoPath.isBlank()) stringResource(R.string.settings_no_logo) else stringResource(R.string.settings_logo_missing))
+        }
+        if (personalDraft != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = {
+                    val session = personalEditSession
+                    onPickLogo { path ->
+                        if (personalEditSession == session) {
+                            personalDraft = personalDraft?.copy(logoPath = path)
+                        }
+                    }
+                }, modifier = Modifier.weight(1f)) {
+                    Text(if (shownPersonal.logoPath.isBlank()) stringResource(R.string.settings_choose_logo) else stringResource(R.string.settings_change_logo))
+                }
+                if (shownPersonal.logoPath.isNotBlank()) {
+                    TextButton(onClick = { personalDraft = personalDraft?.copy(logoPath = "") }) {
+                        Text(stringResource(R.string.settings_delete))
+                    }
+                }
+            }
+        }
+
         Text(stringResource(R.string.settings_signature), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         val signatureBitmap by produceState<Bitmap?>(initialValue = null, key1 = shownPersonal.signatureImagePath) {
             value = if (shownPersonal.signatureImagePath.isBlank()) null else withContext(Dispatchers.IO) {
@@ -189,30 +224,6 @@ fun SettingsScreen(
             }
         }
 
-        Text(stringResource(R.string.settings_logo))
-        val logoBitmap by produceState<Bitmap?>(initialValue = null, key1 = settings.logoPath) {
-            value = if (settings.logoPath.isBlank()) null else withContext(Dispatchers.IO) {
-                runCatching { BitmapFactory.decodeFile(settings.logoPath) }.getOrNull()
-            }
-        }
-        if (logoBitmap != null) {
-            Image(
-                bitmap = logoBitmap!!.asImageBitmap(),
-                contentDescription = stringResource(R.string.settings_logo),
-                modifier = Modifier.fillMaxWidth().height(120.dp),
-                contentScale = ContentScale.Fit
-            )
-        } else {
-            Text(if (settings.logoPath.isBlank()) stringResource(R.string.settings_no_logo) else stringResource(R.string.settings_logo_missing))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onPickLogo, modifier = Modifier.weight(1f)) {
-                Text(if (settings.logoPath.isBlank()) stringResource(R.string.settings_choose_logo) else stringResource(R.string.settings_change_logo))
-            }
-            if (settings.logoPath.isNotBlank()) {
-                TextButton(onClick = onRemoveLogo) { Text(stringResource(R.string.settings_delete)) }
-            }
-        }
         SettingsSection(stringResource(R.string.inspector_profiles))
         inspectors.forEach { inspector ->
             Card(modifier = Modifier.fillMaxWidth().clickable { editingInspector = inspector }) {
