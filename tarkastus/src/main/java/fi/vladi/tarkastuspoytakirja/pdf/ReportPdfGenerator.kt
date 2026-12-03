@@ -160,6 +160,11 @@ object ReportPdfGenerator {
         private val pageWidth = 595
         private val pageHeight = 842
         private val margin = 42f
+        private val photoMargin = fi.vladi.tarkastuspoytakirja.model.PdfPhotoLayout.PHOTO_MARGIN
+        private val photoGap = fi.vladi.tarkastuspoytakirja.model.PdfPhotoLayout.GAP
+        // Reserve the existing footer and the ten-point grid / eight-point observation spacing.
+        private val photoBottom = pageHeight - 45f - 18f
+        private val fullPhotoHeight = photoBottom - if (headerText.isBlank()) 42f else 48f
         private val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.rgb(40, 45, 50)
             textSize = 10.5f
@@ -333,22 +338,21 @@ object ReportPdfGenerator {
                     if (photos.isEmpty()) continue
                     if (categorized && !freeform) {
                         if (photosOnPage >= photoLayout.capacity) nextPage()
-                        ensureSpace(photoLayout.cellHeight + 70f)
+                        ensureSpace(photoLayout.minimumCellHeight(fullPhotoHeight) + 40f + 18f)
                         section(PhotoCategories.text(category, language))
                     }
                 var photoIndex = 0
                 while (photoIndex < photos.size) {
                     val remaining = photos.size - photoIndex
-                    val availableHeight = pageHeight - 45f - y - 25f - 10f
-                    val photosOnThisPage = photoLayout.nextCount(remaining, photosOnPage, availableHeight)
-                    if (photosOnThisPage == 0) {
+                    val batch = photoLayout.nextBatch(remaining, photosOnPage, photoBottom - y, fullPhotoHeight)
+                    if (batch == null) {
                         nextPage()
                         continue
                     }
-                    val pagePhotos = photos.subList(photoIndex, photoIndex + photosOnThisPage)
-                    drawPhotoGrid(pagePhotos, photoLayout.cellHeight, photoLayout.columns)
-                    photosOnPage += photosOnThisPage
-                    photoIndex += photosOnThisPage
+                    val pagePhotos = photos.subList(photoIndex, photoIndex + batch.count)
+                    drawPhotoGrid(pagePhotos, batch.cellHeight, photoLayout.columns)
+                    photosOnPage += batch.count
+                    photoIndex += batch.count
                     if (photoIndex < photos.size) nextPage()
                 }
                 }
@@ -358,13 +362,13 @@ object ReportPdfGenerator {
 
         private fun drawPhotoGrid(photos: List<ReportPhoto>, cellHeight: Float, columns: Int) {
             val rows = (photos.size + columns - 1) / columns
-            val horizontalGap = 8f
-            val verticalGap = 8f
-            val cellWidth = (pageWidth - margin * 2 - horizontalGap * (columns - 1)) / columns.toFloat()
+            val horizontalGap = photoGap
+            val verticalGap = photoGap
+            val cellWidth = (pageWidth - photoMargin * 2 - horizontalGap * (columns - 1)) / columns.toFloat()
             photos.forEachIndexed { index, photo ->
                 val row = index / columns
                 val column = index % columns
-                val left = margin + column * (cellWidth + horizontalGap)
+                val left = photoMargin + column * (cellWidth + horizontalGap)
                 val top = y + row * (cellHeight + verticalGap)
                 drawObservationPhoto(photo, left, top, cellWidth, cellHeight)
             }
@@ -372,7 +376,7 @@ object ReportPdfGenerator {
         }
 
         private fun drawObservationPhoto(photo: ReportPhoto, left: Float, top: Float, width: Float, height: Float) {
-            val captionHeight = if (photo.caption.isBlank()) 0f else 27f
+            val captionHeight = if (photo.caption.isBlank()) 0f else 22f
             val imageRect = RectF(left, top, left + width, top + height - captionHeight)
             val displayPath = photo.annotatedPath.takeIf { it.isNotBlank() && File(it).exists() } ?: photo.filePath
             val bitmap = BitmapFactory.decodeFile(displayPath)

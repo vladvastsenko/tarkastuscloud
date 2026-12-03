@@ -110,6 +110,12 @@ fun SettingsScreen(
             SettingField(stringResource(R.string.settings_email), shownPersonal.inspectorEmail) {
                 personalDraft = personalDraft?.copy(inspectorEmail = it)
             }
+            SettingField(stringResource(R.string.settings_header), shownPersonal.headerText, minLines = 2) {
+                personalDraft = personalDraft?.copy(headerText = it)
+            }
+            SettingField(stringResource(R.string.settings_footer), shownPersonal.footerText, minLines = 2) {
+                personalDraft = personalDraft?.copy(footerText = it)
+            }
         }
         Text(stringResource(R.string.settings_signature), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         val signatureBitmap by produceState<Bitmap?>(initialValue = null, key1 = shownPersonal.signatureImagePath) {
@@ -206,12 +212,6 @@ fun SettingsScreen(
             if (settings.logoPath.isNotBlank()) {
                 TextButton(onClick = onRemoveLogo) { Text(stringResource(R.string.settings_delete)) }
             }
-        }
-        SettingField(stringResource(R.string.settings_header), settings.headerText, minLines = 2) {
-            onSettingsChange(settings.copy(headerText = it))
-        }
-        SettingField(stringResource(R.string.settings_footer), settings.footerText, minLines = 2) {
-            onSettingsChange(settings.copy(footerText = it))
         }
         SettingsSection(stringResource(R.string.inspector_profiles))
         inspectors.forEach { inspector ->
