@@ -41,14 +41,77 @@ object ReportPdfGenerator {
         return output
     }
 
+    /** Regenerate selected reports as vector PDF pages without altering saved reports or prior exports. */
+    fun generateCollection(context: Context, reports: List<InspectionReport>, settings: AppSettings, language: String): File {
+        val collection = fi.vladi.tarkastuspoytakirja.model.ReportCollection
+        require(reports.isNotEmpty() && reports.map { it.id }.distinct().size == reports.size)
+        require(reports.map(collection::key).distinct().size == 1) { "Select reports from a single site" }
+        val labels = fi.vladi.tarkastuspoytakirja.reportCollectionLabels(language)
+        val reportLanguages = reports.map { it.pdfLanguage.ifBlank { language } }
+        val counts = reports.mapIndexed { i, report ->
+            val pass = render(context, report, settings, null, reportLanguages[i])
+            pass.first.close()
+            pass.second
+        }
+        val starts = collection.startPages(counts)
+        val front = collection.frontPages(reports.size)
+        val total = front + counts.sum()
+        val document = PdfDocument()
+        val first = reports.first()
+        val site = listOf(first.siteName, first.siteAddress).filter { it.isNotBlank() }.distinct().joinToString(" · ")
+        val exportDirectory = File(context.cacheDir, "exports").apply { mkdirs() }
+        val filename = PdfFileNames.name(language, labels.bundle, site).removeSuffix(".pdf") +
+            "_" + java.util.UUID.randomUUID().toString().take(12) + ".pdf"
+        val output = File(exportDirectory, filename)
+        try {
+            val writer = PdfWriter(document, "", "", "", total, language,
+                fi.vladi.tarkastuspoytakirja.model.PdfPhotoLayout.forCount(4))
+            writer.title(labels.bundle)
+            writer.collectionLine(labels.customer + ": " + first.customerName)
+            writer.collectionLine(labels.site + ": " + site)
+            writer.collectionLine(labels.date + ": " + java.time.LocalDate.now())
+            writer.collectionLine(labels.selectReports + ": " + reports.size)
+            reports.indices.chunked(collection.CONTENTS_ROWS).forEach { indices ->
+                writer.collectionNewPage()
+                writer.title(labels.contents)
+                indices.forEach { i ->
+                    writer.collectionEntry(i + 1,
+                        fi.vladi.tarkastuspoytakirja.model.ReportTypes.title(reports[i], reportLanguages[i]),
+                        reports[i].inspectionDate, starts[i])
+                }
+            }
+            writer.finish()
+            check(writer.pageCount == front)
+            var offset = front
+            reports.forEachIndexed { i, report ->
+                offset = appendReport(document, context, report, settings, total, reportLanguages[i], offset)
+                check(offset == starts[i] + counts[i] - 1)
+            }
+            check(offset == total)
+            FileOutputStream(output).use { document.writeTo(it) }
+            check(output.length() > 0)
+            return output
+        } catch (error: Throwable) {
+            output.delete()
+            throw error
+        } finally {
+            document.close()
+        }
+    }
+
     private fun render(context: Context, report: InspectionReport, settings: AppSettings, totalPages: Int?, language: String): Pair<PdfDocument, Int> {
         val document = PdfDocument()
+        return document to appendReport(document, context, report, settings, totalPages, language, 0)
+    }
+
+    private fun appendReport(document: PdfDocument, context: Context, report: InspectionReport,
+        settings: AppSettings, totalPages: Int?, language: String, pageOffset: Int): Int {
         val freeform = report.reportType == "freeform"
         val logoPath = if (report.reportType == "freeform" && !report.useSharedSettings) "" else if (report.settingsSnapshotCreated) report.logoPath else report.logoPath.ifBlank { settings.logoPath }
         val headerText = if (report.reportType == "freeform" && !report.useSharedSettings) "" else if (report.settingsSnapshotCreated) report.headerText else report.headerText.ifBlank { settings.headerText }
         val footerText = if (report.reportType == "freeform" && !report.useSharedSettings) "" else if (report.settingsSnapshotCreated) report.footerText else report.footerText.ifBlank { settings.footerText }
         val writer = PdfWriter(document, logoPath, headerText, footerText, totalPages, language,
-            fi.vladi.tarkastuspoytakirja.model.PdfPhotoLayout.forCount(report.photosPerPdfPage))
+            fi.vladi.tarkastuspoytakirja.model.PdfPhotoLayout.forCount(report.photosPerPdfPage), pageOffset)
         writer.title(fi.vladi.tarkastuspoytakirja.model.ReportTypes.title(report, language))
         if (report.reportType != "freeform" || report.useSharedSettings) {
         if (report.customerName.isNotBlank()) writer.labeledField("Tilaaja", report.customerName)
@@ -144,7 +207,7 @@ object ReportPdfGenerator {
             finally { bitmap?.recycle() }
         }
         writer.finish()
-        return document to writer.pageCount
+        return writer.pageCount
     }
     private class PdfWriter(
         private val document: PdfDocument,
@@ -153,7 +216,8 @@ object ReportPdfGenerator {
         private val footerText: String,
         private val totalPages: Int?,
         private val language: String,
-        private val photoLayout: fi.vladi.tarkastuspoytakirja.model.PdfPhotoLayout
+        private val photoLayout: fi.vladi.tarkastuspoytakirja.model.PdfPhotoLayout,
+        private val pageOffset: Int = 0
     ) {
         private val labels = PdfLabels(language)
         val pageCount: Int get() = pageNumber
@@ -182,7 +246,7 @@ object ReportPdfGenerator {
         }
         private val imagePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { isFilterBitmap = true }
         private var photosOnPage = 0
-        private var pageNumber = 0
+        private var pageNumber = pageOffset
         private var page: PdfDocument.Page
         private var y = 0f
 
@@ -199,10 +263,10 @@ object ReportPdfGenerator {
             y = 42f
             if (headerText.isNotBlank()) {
                 val headerPaint = Paint(bodyPaint).apply { textSize = 8.5f; color = Color.DKGRAY }
-                val headerWidth = if (logoPath.isNotBlank() && pageNumber == 1) pageWidth / 2f - margin else pageWidth - margin * 2
+                val headerWidth = if (logoPath.isNotBlank() && pageNumber == pageOffset + 1) pageWidth / 2f - margin else pageWidth - margin * 2
                 val lines = wrapCaption(headerText, headerPaint, headerWidth).take(1)
                 lines.forEach { line ->
-                    val x = if (logoPath.isNotBlank() && pageNumber == 1) pageWidth - margin - headerPaint.measureText(line)
+                    val x = if (logoPath.isNotBlank() && pageNumber == pageOffset + 1) pageWidth - margin - headerPaint.measureText(line)
                         else margin
                     newPage.canvas.drawText(line, x, 27f, headerPaint)
                 }
@@ -538,6 +602,30 @@ object ReportPdfGenerator {
                 val status = FollowUpLabels.value(marker.status, language)
                 drawWrapped(listOf("#${marker.number}", status, marker.description).filter { it.isNotBlank() }.joinToString(" · "), bodyPaint, 14f)
             }
+        }
+
+        fun collectionNewPage() = nextPage()
+
+        private fun fitLine(value: String, paint: Paint, width: Float): String {
+            val clean = value.replace(Regex("\\s+"), " ").trim()
+            if (paint.measureText(clean) <= width) return clean
+            val count = paint.breakText(clean, true, width - paint.measureText("…"), null)
+            return clean.take(count) + "…"
+        }
+
+        fun collectionLine(value: String) {
+            drawWrapped(fitLine(value, bodyPaint, pageWidth - 2 * margin), bodyPaint, 18f)
+        }
+
+        fun collectionEntry(index: Int, title: String, date: String, start: Int) {
+            ensureSpace(32f)
+            val pageText = start.toString()
+            val right = pageWidth - margin
+            val titleWidth = right - margin - boldPaint.measureText(pageText) - 18f
+            page.canvas.drawText(fitLine("$index. $title", boldPaint, titleWidth), margin, y + 12f, boldPaint)
+            page.canvas.drawText(pageText, right - boldPaint.measureText(pageText), y + 12f, boldPaint)
+            page.canvas.drawText(fitLine(date, bodyPaint, titleWidth), margin + 15f, y + 25f, bodyPaint)
+            y += 32f
         }
 
         fun finish() {

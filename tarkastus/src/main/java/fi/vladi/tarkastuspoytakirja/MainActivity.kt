@@ -144,6 +144,7 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
     var pendingGalleryJob by remember { mutableStateOf<Job?>(null) }
     var pendingSettingsSaveJob by remember { mutableStateOf<Job?>(null) }
     var pdfBusy by remember { mutableStateOf(false) }
+    var showCollection by remember { mutableStateOf(false) }
 
     fun runPdf(action: suspend () -> Unit) {
         if (pdfBusy) return
@@ -246,7 +247,33 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
 
     val active = currentReport
 
-    if (active == null) {
+    if (active == null && showCollection) {
+        ReportCollectionScreen(reports, pdfBusy, onBack = { showCollection = false }, onCreate = { chosen ->
+            runPdf {
+                val language = AppLanguage.selected(context)
+                val pdf = withContext(Dispatchers.IO) {
+                    ReportPdfGenerator.generateCollection(context, chosen, appSettings, language)
+                }
+                val archived = withContext(Dispatchers.IO) {
+                    SharedDocumentsArchive.archiveFile(context, pdf, "Raportit/PDF/Kokonaisraportit",
+                        pdf.name, "application/pdf", overwrite = false).also {
+                        if (it != null && pdf.isFile && pdf.length() > 0L)
+                            fi.vladi.tarkastuspoytakirja.pdf.PdfCreationCounter.recordSuccess(context)
+                    }
+                }
+                if (archived == null) android.widget.Toast.makeText(context,
+                    fi.vladi.tarkastuspoytakirja.storage.pdfArchiveFailureMessage(context),
+                    android.widget.Toast.LENGTH_LONG).show()
+                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", pdf)
+                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "application/pdf"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(Intent.createChooser(sendIntent, context.getString(R.string.share_report)))
+            }
+        })
+    } else if (active == null) {
         HomeScreen(
             reports = reports,
             templates = templates,
@@ -273,6 +300,7 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
                 )))
             },
             onOpen = { currentReport = it },
+            onCollection = { showCollection = true },
             onDelete = { report ->
                 repository.deleteReport(report.id)
                 reports = repository.listReports()
@@ -397,6 +425,7 @@ private fun HomeScreen(
     onCreateFromTemplate: (InspectionReport) -> Unit,
     onCreate: (String) -> Unit,
     onOpen: (InspectionReport) -> Unit,
+    onCollection: () -> Unit,
     onDelete: (InspectionReport) -> Unit,
     onBackToDocumentSelection: () -> Unit,
     onManagement: (() -> Unit)? = null,
@@ -440,17 +469,31 @@ private fun HomeScreen(
             }
         }
         Text(stringResource(R.string.loc_saved), style = MaterialTheme.typography.titleLarge)
+        val collectionLabels = reportCollectionLabels(language)
+        var search by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+        OutlinedTextField(search, { search = it }, label = { Text(collectionLabels.search) },
+            singleLine = true, modifier = Modifier.fillMaxWidth(),
+            trailingIcon = { if (search.isNotBlank()) TextButton(onClick = { search = "" }) { Text("×") } })
+        OutlinedButton(onClick = onCollection, enabled = reports.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
+            Text(collectionLabels.bundle)
+        }
+        val visibleReports = remember(reports, search, language) {
+            reports.filter { fi.vladi.tarkastuspoytakirja.model.ReportCollection.matches(it, search, language) }
+        }
         if (reports.isEmpty()) {
             Text(stringResource(R.string.ui_no_reports))
+        } else if (visibleReports.isEmpty()) {
+            Text(collectionLabels.noResults)
         } else {
-            reports.forEach { report ->
+            visibleReports.forEach { report ->
                 Card(
                     modifier = Modifier.fillMaxWidth().clickable { onOpen(report) },
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(ReportTypes.title(report, language), fontWeight = FontWeight.Bold)
-                        Text(report.siteAddress.ifBlank { stringResource(R.string.new_report_fallback) }, fontWeight = FontWeight.SemiBold)
+                        Text(listOf(report.siteName, report.siteAddress).filter { it.isNotBlank() }.distinct().joinToString(" · ").ifBlank { stringResource(R.string.new_report_fallback) }, fontWeight = FontWeight.SemiBold)
+                        if (report.customerName.isNotBlank()) Text(report.customerName, style = MaterialTheme.typography.bodySmall)
                         if (report.folderPath.isNotBlank()) Text(stringResource(R.string.loc3_folder) + report.folderPath, style = MaterialTheme.typography.bodySmall)
                         Text(stringResource(R.string.loc4_inspection_date_prefix, report.inspectionDate.ifBlank { "—" }))
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
