@@ -38,6 +38,7 @@ object CloudBackupManager {
     private const val MAX_ENTRIES = 20_000
     private const val MAX_UNPACKED_BYTES = 2L * 1024L * 1024L * 1024L
 
+    @Synchronized
     private fun writeArchive(context: Context, tempZip: File) {
         fi.vladi.valvontapoytakirja.CustomStore.withStorageLock {
             writeBackupArchive(context.filesDir, tempZip, MAX_ENTRIES, MAX_UNPACKED_BYTES)
@@ -55,9 +56,7 @@ object CloudBackupManager {
         val temp = File.createTempFile("retained-", ".zip", context.cacheDir)
         try {
             writeBackupArchive(root, temp, MAX_ENTRIES, MAX_UNPACKED_BYTES)
-            context.contentResolver.openOutputStream(uri, "wt")?.use { out ->
-                temp.inputStream().use { it.copyTo(out) }
-            } ?: error("Cannot open destination")
+            writeVerifiedBackup(context, temp, uri)
         } finally { temp.delete() }
     }
 
@@ -65,10 +64,18 @@ object CloudBackupManager {
         val temp = File.createTempFile("local-backup-", ".zip", context.cacheDir)
         try {
             writeArchive(context, temp)
-            context.contentResolver.openOutputStream(uri, "wt")?.use { output ->
-                temp.inputStream().buffered().use { it.copyTo(output) }
-            } ?: error("Cannot write backup")
+            writeVerifiedBackup(context, temp, uri)
         } finally { temp.delete() }
+    }
+
+    private fun writeVerifiedBackup(context: Context, archive: File, target: Uri) {
+        val expected = archive.inputStream().use(::digestStream)
+        val resolver = context.contentResolver
+        checkNotNull(resolver.openOutputStream(target, "wt")).use { output ->
+            archive.inputStream().buffered().use { input -> input.copyTo(output) }
+        }
+        val actual = checkNotNull(resolver.openInputStream(target)).use(::digestStream)
+        check(expected.contentEquals(actual)) { "ZIP checksum mismatch" }
     }
 
     private fun digestStream(input: java.io.InputStream): ByteArray {
@@ -96,17 +103,15 @@ object CloudBackupManager {
             fi.vladi.valvontapoytakirja.PremiumAccess.requireCloud()
             val displayName = "TarkastusCloud_backup_${SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())}.zip"
             check(folder.findFile(displayName) == null) { "Backup already exists" }
-            val target = folder.createFile("application/zip", displayName)
+            val target = folder.createFile("application/zip", "tarkastus-pending-${java.util.UUID.randomUUID()}.zip")
                 ?: error("Varmuuskopiotiedostoa ei voitu luoda Google Driveen.")
             try {
-                context.contentResolver.openOutputStream(target.uri, "w")?.use { output ->
-                    tempZip.inputStream().buffered().use { input -> input.copyTo(output) }
-                } ?: error("Google Drive -tiedostoa ei voitu kirjoittaa.")
-                val expected = tempZip.inputStream().use { digestStream(it) }
-                val actual = context.contentResolver.openInputStream(target.uri)?.use { digestStream(it) }
-                check(actual != null && expected.contentEquals(actual)) { "ZIP checksum mismatch" }
+                writeVerifiedBackup(context, tempZip, target.uri)
+                fi.vladi.valvontapoytakirja.PremiumAccess.requireCloud()
+                check(folder.findFile(displayName) == null) { "Backup appeared during transfer" }
+                check(target.renameTo(displayName)) { "Cannot publish verified ZIP backup" }
             } catch (error: Throwable) {
-                target.delete()
+                runCatching { target.delete() }
                 throw error
             }
             val pdfCount = copyPdfExportsToDrive(context, folder)

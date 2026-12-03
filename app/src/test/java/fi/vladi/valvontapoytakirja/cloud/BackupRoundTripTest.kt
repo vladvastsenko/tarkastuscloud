@@ -75,6 +75,30 @@ class BackupRoundTripTest {
         }
     }
 
+    @Test fun emptyRestoreRetainsPreviousReportAndPdf() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val root = context.filesDir
+        File(root, "original.json").writeText("{}")
+        val relativePdf = "pdf_archive/Raportit/PDF/legacy.pdf"
+        File(root, relativePdf).apply {
+            check(parentFile!!.mkdirs())
+            writeText("%PDF-original")
+        }
+        val existing = CloudBackupManager.retainedCopies(context).map { it.name }.toSet()
+        val empty = Files.createTempDirectory("empty-backup").toFile()
+        try {
+            val archive = File(context.cacheDir, "empty-backup.zip")
+            writeBackupArchive(empty, archive)
+            CloudBackupManager.restoreFromUri(context, android.net.Uri.fromFile(archive))
+            assertTrue(root.listFiles()!!.isEmpty())
+            val retained = CloudBackupManager.retainedCopies(context).single { it.name !in existing }
+            assertEquals("{}", File(retained, "original.json").readText())
+            assertEquals("%PDF-original", File(retained, relativePdf).readText())
+        } finally {
+            empty.deleteRecursively()
+        }
+    }
+
     @Test fun failedRestoreKeepsExistingReportAndPdfBytes() {
         val context = org.robolectric.RuntimeEnvironment.getApplication()
         val root = context.filesDir
