@@ -20,6 +20,11 @@ on:
       - 'app/src/test/java/fi/vladi/valvontapoytakirja/GuideReminderTest.kt'
       - 'tarkastus/src/main/java/fi/vladi/tarkastuspoytakirja/plans/ReportPlanAttachments.kt'
       - 'tarkastus/src/main/java/fi/vladi/tarkastuspoytakirja/MainActivity.kt'
+      - 'tarkastus/src/main/java/fi/vladi/tarkastuspoytakirja/ReportCollection*.kt'
+      - 'tarkastus/src/main/java/fi/vladi/tarkastuspoytakirja/model/ReportCollection.kt'
+      - 'tarkastus/src/main/java/fi/vladi/tarkastuspoytakirja/pdf/ReportPdfGenerator.kt'
+      - 'app/src/test/java/fi/vladi/valvontapoytakirja/ReportCollectionTest.kt'
+      - 'app/src/androidTest/java/fi/vladi/valvontapoytakirja/CustomPdfExportTest.kt'
 permissions:
   contents: read
 jobs:
