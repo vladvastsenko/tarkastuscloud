@@ -48,4 +48,20 @@ class PdfArchiveRegressionTest {
         assertEquals(listOf("report.pdf"), folder.list()!!.toList())
         assertEquals("%PDF-original", original.readText())
     }
+
+    @Test fun incompleteCopyLeavesOnlyThePreviouslyPublishedPdf() {
+        val context = RuntimeEnvironment.getApplication()
+        val source = File(context.cacheDir, "copy-source.pdf").apply { writeText("%PDF-original") }
+        val folder = File(SharedDocumentsArchive.legacyPdfRoot(context), "Raportit/PDF").apply { mkdirs() }
+        val original = File(folder, "previous.pdf")
+        SharedDocumentsArchive.publishPdfFile(source, original)
+        val incomplete = object : File(source.path) {
+            override fun length(): Long = super.length() + 1
+        }
+        assertThrows(IllegalStateException::class.java) {
+            SharedDocumentsArchive.publishPdfFile(incomplete, File(folder, "incomplete.pdf"))
+        }
+        assertEquals(listOf("previous.pdf"), folder.list()!!.toList())
+        assertEquals("%PDF-original", original.readText())
+    }
 }

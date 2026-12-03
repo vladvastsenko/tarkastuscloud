@@ -80,7 +80,7 @@ class BackupRoundTripTest {
         val root = context.filesDir
         val report = File(root, "legacy-report.json").apply { writeText("""{"id":"legacy"}""") }
         val pdf = File(root, "pdf_archive/Raportit/PDF/legacy.pdf").apply {
-            parentFile.mkdirs()
+            requireNotNull(parentFile).mkdirs()
             writeText("%PDF-original")
         }
         val complete = File(context.cacheDir, "complete.zip")
