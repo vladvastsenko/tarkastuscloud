@@ -5,13 +5,14 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/firebase-readonly-audit.yml'
+      - 'scripts/firebase-readonly-audit.py'
 permissions:
   contents: read
 jobs:
   verify:
     if: github.repository_id == '1471813633' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     permissions:
       contents: read
       id-token: write
@@ -62,3 +63,7 @@ jobs:
           print("Cloud Android package verified: fi.vladi.tarkastuscloud")
           print("Read-only federation check passed. No user data queried.")
           PY
+      - name: Audit live Firebase configuration (metadata only)
+        env:
+          AUDIT_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: python3 scripts/firebase-readonly-audit.py
