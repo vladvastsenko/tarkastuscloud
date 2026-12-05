@@ -20,6 +20,20 @@ class CustomReportLocalizationTest {
         assertEquals(english, customLabels("zz"))
     }
 
+    @Test fun PDFLanguageTransferAndPhotoLayoutLocalesAreComplete() {
+        val planned = setOf("nl", "pt", "cs", "sk", "hu", "ro", "bg", "hr", "sl", "el", "uk")
+        for (locale in planned) {
+            val photos = customPhotoLabels(locale)
+            val transfer = transferLabels(locale)
+            assertEquals(locale, 4, photos.size)
+            assertEquals(locale, 3, transfer.size)
+            assertTrue(locale, (photos + transfer).none { it.isBlank() })
+            assertNotEquals(locale, customPhotoLabels("en"), photos)
+            assertNotEquals(locale, transferLabels("en"), transfer)
+            assertTrue(locale, "PDF" in transfer[0])
+        }
+    }
+
     @Test fun indexedEditorAndPdfCaptionsStayInOrder() {
         assertEquals("Sjabloon opslaan", customLabels("nl")[12])
         assertEquals("Υπογραφή", customLabels("el")[33])

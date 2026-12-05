@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/cloud-freeform-locales.yml'
       - 'app/src/main/java/fi/vladi/valvontapoytakirja/CustomReportLabels.kt'
+      - 'app/src/main/java/fi/vladi/valvontapoytakirja/CustomPhotoLayout.kt'
+      - 'app/src/main/java/fi/vladi/valvontapoytakirja/CustomTemplateTransfer.kt'
       - 'app/src/test/java/fi/vladi/valvontapoytakirja/CustomReportLocalizationTest.kt'
 permissions:
   contents: read
