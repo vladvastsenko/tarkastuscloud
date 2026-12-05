@@ -1,0 +1,9 @@
+Vormista ülevaatuse tähelepanekud raportiks juba kohapeal. Tarkastus Cloud sobib sõltumatutele spetsialistidele, tööjuhtidele ja väikestele meeskondadele, kes dokumenteerivad ehitustöid, hooneid, seadmeid või hoolduskäike.
+
+Pane kirja tähelepanekud ja puudused, lisa fotod kaamerast või galeriist ning märgi fotole, millisele detailile tähelepanu pöörata. Lisa korruseplaan, et näidata leiu täpset asukohta. Kasuta korduvate ülevaatuste jaoks oma malle ja vali varem salvestatud klient või objekt.
+
+Otsi varasemaid raporteid, koonda ühe objekti raportid ühte PDF-faili ja jaga valmis dokumenti. Rakenduse ja PDF-raporti keele saab valida eraldi.
+
+Raportite koostamine, PDF-eksport ja kohalik ZIP-varundus on tasuta. Külalisrežiimis saad kohalikult töötada kontot loomata.
+
+Premium võimaldab üksnes koostööd Google Drive’i jagatud kaustas, sünkroonimist Google Drive’iga ja reklaamivaba kasutust. Kõik muud funktsioonid, sealhulgas aruanded, PDF-eksport ja kohalikud ZIP-varukoopiad, on tasuta.

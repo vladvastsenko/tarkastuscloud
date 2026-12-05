@@ -15,7 +15,6 @@ import kotlinx.serialization.json.Json
 @Serializable
 private data class TemplateExchange(val version: Int = 1, val templates: List<CustomTemplate>)
 
-private val languages = linkedMapOf("en" to "English","fi" to "Suomi","sv" to "Svenska","nb" to "Norsk","da" to "Dansk","et" to "Eesti","lv" to "Latviešu","lt" to "Lietuvių","ru" to "Русский","fr" to "Français","es" to "Español","it" to "Italiano","de" to "Deutsch","pl" to "Polski")
 private fun transferLabels(language: String) = (mapOf(
 "en" to "PDF language|Import templates|Export / backup templates",
 "fi" to "PDF:n kieli|Tuo mallipohjat|Vie / varmuuskopioi mallipohjat",
@@ -38,9 +37,9 @@ internal fun CustomPdfLanguage(value: String, onChange: (String)->Unit) {
     var open by remember { mutableStateOf(false) }
     Text(transferLabels(AppLanguage.selected(LocalContext.current))[0])
     Box {
-        OutlinedButton(onClick = { open = true }) { Text(languages[value] ?: value) }
+        OutlinedButton(onClick = { open = true }) { Text(if (value in AppLanguage.supported) AppLanguage.label(value) else value) }
         DropdownMenu(open,{ open = false }) {
-            languages.forEach { (code,name) -> DropdownMenuItem(text = { Text(name) },onClick = { onChange(code); open = false }) }
+            AppLanguage.options.forEach { (code,name) -> DropdownMenuItem(text = { Text(name) },onClick = { onChange(code); open = false }) }
         }
     }
 }
