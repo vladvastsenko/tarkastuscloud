@@ -12,6 +12,11 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -34,12 +39,25 @@ fun Context.sharePdf(uri: Uri) {
 @Composable
 fun LegacyPdfExportDialog(uri: Uri?, onDismiss: () -> Unit) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q || uri == null) return
+    PdfExportDialog(uri, uri.lastPathSegment?.substringAfterLast('/') ?: "report.pdf", onDismiss)
+}
+
+/** The system picker creates a new document; sharing and the app archive stay independent. */
+@Composable
+internal fun PdfExportDialog(uri: Uri?, suggestedName: String, onDismiss: () -> Unit) {
+    if (uri == null) return
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var pickerOpen by rememberSaveable(uri) { mutableStateOf(false) }
+    var copying by remember(uri) { mutableStateOf(false) }
+    val pending = pickerOpen || copying
     val destination = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { target ->
+        pickerOpen = false
         if (target != null) scope.launch {
+            copying = true
             try {
+                check(target != uri)
                 withContext(Dispatchers.IO) {
                     val resolver = context.contentResolver
                     val source = checkNotNull(resolver.openInputStream(uri))
@@ -55,21 +73,31 @@ fun LegacyPdfExportDialog(uri: Uri?, onDismiss: () -> Unit) {
             } catch (error: Exception) {
                 android.util.Log.w("PdfArchive", "Could not save an external PDF copy", error)
                 Toast.makeText(context, pdfArchiveFailureMessage(context), Toast.LENGTH_LONG).show()
+            } finally {
+                copying = false
             }
         }
     }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!pending) onDismiss() },
         title = { Text(stringResource(R.string.share_report)) },
         text = { Text(stringResource(R.string.legacy_pdf_save_message)) },
         confirmButton = {
-            TextButton(onClick = { destination.launch(uri.lastPathSegment?.substringAfterLast('/') ?: "report.pdf") }) {
+            TextButton(enabled = !pending, onClick = {
+                pickerOpen = true
+                try {
+                    destination.launch(suggestedName)
+                } catch (_: android.content.ActivityNotFoundException) {
+                    pickerOpen = false
+                    Toast.makeText(context, pdfArchiveFailureMessage(context), Toast.LENGTH_LONG).show()
+                }
+            }) {
                 Text(stringResource(R.string.legacy_pdf_save))
             }
         },
         dismissButton = {
-            TextButton(onClick = {
+            TextButton(enabled = !pending, onClick = {
                 context.sharePdf(uri)
                 onDismiss()
             }) {
