@@ -29,8 +29,22 @@ internal val adPrivacyUnavailable = mapOf(
     "es" to "Las opciones de privacidad de Google no están disponibles en este momento. Inténtelo más tarde si es necesario.",
     "it" to "Le opzioni di privacy di Google non sono disponibili al momento. Riprova più tardi se necessario.",
     "de" to "Die Datenschutzoptionen von Google sind derzeit nicht verfügbar. Versuchen Sie es bei Bedarf später erneut.",
-    "pl" to "Opcje prywatności Google są obecnie niedostępne. W razie potrzeby spróbuj ponownie później."
+    "pl" to "Opcje prywatności Google są obecnie niedostępne. W razie potrzeby spróbuj ponownie później.",
+    "nl" to "De privacyopties van Google zijn momenteel niet beschikbaar. Probeer het zo nodig later opnieuw.",
+    "pt" to "As opções de privacidade da Google não estão disponíveis de momento. Se necessário, tente novamente mais tarde.",
+    "cs" to "Možnosti ochrany soukromí od Googlu momentálně nejsou dostupné. V případě potřeby to zkuste později.",
+    "sk" to "Možnosti ochrany súkromia od Googlu momentálne nie sú dostupné. V prípade potreby to skúste neskôr.",
+    "hu" to "A Google adatvédelmi beállításai jelenleg nem érhetők el. Ha szükséges, próbáld újra később.",
+    "ro" to "Opțiunile de confidențialitate Google nu sunt disponibile momentan. Dacă este necesar, încercați din nou mai târziu.",
+    "bg" to "Опциите за поверителност на Google в момента не са достъпни. Ако е необходимо, опитайте отново по-късно.",
+    "hr" to "Googleove opcije privatnosti trenutačno nisu dostupne. Ako je potrebno, pokušajte ponovno kasnije.",
+    "sl" to "Googlove možnosti zasebnosti trenutno niso na voljo. Po potrebi poskusite znova pozneje.",
+    "el" to "Οι επιλογές απορρήτου της Google δεν είναι διαθέσιμες αυτήν τη στιγμή. Αν χρειάζεται, δοκιμάστε ξανά αργότερα.",
+    "uk" to "Параметри конфіденційності Google наразі недоступні. За потреби спробуйте пізніше."
 )
+
+internal fun adPrivacyUnavailableLabel(language: String) =
+    adPrivacyUnavailable[language] ?: adPrivacyUnavailable.getValue("en")
 
 /** UMP controls the actual choice; never reset or fabricate a consent decision. */
 @Composable
@@ -49,7 +63,7 @@ internal fun AdPrivacySettingsButton(consent: AdConsentManager?) {
         AlertDialog(
             onDismissRequest = { unavailable = false },
             title = { Text(stringResource(R.string.ad_privacy_options)) },
-            text = { Text(adPrivacyUnavailable.getValue(language)) },
+            text = { Text(adPrivacyUnavailableLabel(language)) },
             confirmButton = {
                 TextButton(onClick = { unavailable = false }) { Text(stringResource(R.string.back)) }
             }
