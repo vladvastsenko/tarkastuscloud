@@ -4,6 +4,7 @@ import fi.vladi.tarkastuspoytakirja.AppLanguage
 import fi.vladi.tarkastuspoytakirja.reportCollectionLabels
 import fi.vladi.tarkastuspoytakirja.model.InspectionReport
 import fi.vladi.tarkastuspoytakirja.model.ReportCollection
+import fi.vladi.tarkastuspoytakirja.model.ReportTypes
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -34,5 +35,19 @@ class ReportCollectionTest {
         val values = AppLanguage.supported.map { reportCollectionLabels(it) }
         assertEquals(14, values.toSet().size)
         assertTrue(values.all { it.search.isNotBlank() && it.create.isNotBlank() && it.currentData.isNotBlank() })
+    }
+
+    @Test fun preparedPresetTitlesCoverEachNewLocaleWithoutChangingUserText() {
+        val newLocales = listOf("nl", "pt", "cs", "sk", "hu", "ro", "bg", "hr", "sl", "el", "uk")
+        for (locale in newLocales) {
+            for (id in ReportTypes.ids) {
+                val title = ReportTypes.title(id, locale)
+                assertTrue("$locale/$id", title.isNotBlank())
+                assertNotEquals("$locale/$id", ReportTypes.title(id, "fi"), title)
+                assertNotEquals("$locale/$id", ReportTypes.title(id, "en"), title)
+            }
+            assertEquals(ReportTypes.title("inspection", locale), ReportTypes.title("unknown-legacy-id", locale))
+            assertEquals("Oma otsikko Δ", ReportTypes.title(InspectionReport(documentTitle = "Oma otsikko Δ"), locale))
+        }
     }
 }
