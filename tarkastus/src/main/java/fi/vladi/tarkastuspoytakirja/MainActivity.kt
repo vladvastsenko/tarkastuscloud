@@ -1,7 +1,7 @@
 package fi.vladi.tarkastuspoytakirja
 
-import fi.vladi.tarkastuspoytakirja.storage.LegacyPdfExportDialog
-import fi.vladi.tarkastuspoytakirja.storage.sharePdf
+import fi.vladi.tarkastuspoytakirja.pdf.PdfFileNames
+import fi.vladi.tarkastuspoytakirja.storage.PdfExportDialog
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -247,12 +247,13 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
         }
     }
 
-    var legacyPdfUri by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<android.net.Uri?>(null) }
-    LegacyPdfExportDialog(legacyPdfUri) { legacyPdfUri = null }
+    var exportPdfUri by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<android.net.Uri?>(null) }
+    var exportPdfName by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    PdfExportDialog(exportPdfUri, exportPdfName) { exportPdfUri = null }
 
-    fun deliverPdf(uri: android.net.Uri) {
-        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) legacyPdfUri = uri
-        else context.sharePdf(uri)
+    fun deliverPdf(uri: android.net.Uri, report: InspectionReport) {
+        exportPdfName = PdfFileNames.suggestedCopyName(report.siteName, report.siteAddress)
+        exportPdfUri = uri
     }
 
     val active = currentReport
@@ -275,7 +276,7 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
                     fi.vladi.tarkastuspoytakirja.storage.pdfArchiveFailureMessage(context),
                     android.widget.Toast.LENGTH_LONG).show()
                 val uri = archived ?: FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", pdf)
-                deliverPdf(uri)
+                deliverPdf(uri, chosen.first())
             }
         })
     } else if (active == null) {
@@ -392,7 +393,7 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
                         fi.vladi.tarkastuspoytakirja.storage.pdfArchiveFailureMessage(context),
                         android.widget.Toast.LENGTH_LONG).show()
                     val uri = archived ?: FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", pdf)
-                    deliverPdf(uri)
+                    deliverPdf(uri, latest)
                 }
             },
             onDeletePhoto = { observationId, photo ->

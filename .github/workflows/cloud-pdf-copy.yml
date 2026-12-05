@@ -1,0 +1,40 @@
+name: Cloud PDF export copy checks (no APK)
+on:
+  pull_request:
+    branches: [release/cloud-play-readiness]
+    paths:
+      - '.github/workflows/cloud-pdf-copy.yml'
+      - 'app/src/test/java/fi/vladi/valvontapoytakirja/PdfCopyNameTest.kt'
+      - 'tarkastus/src/main/java/fi/vladi/tarkastuspoytakirja/MainActivity.kt'
+      - 'tarkastus/src/main/java/fi/vladi/tarkastuspoytakirja/pdf/PdfFileNames.kt'
+      - 'tarkastus/src/main/java/fi/vladi/tarkastuspoytakirja/storage/LegacyPdfExportDialog.kt'
+      - 'tarkastus/src/main/java/fi/vladi/tarkastuspoytakirja/storage/PdfArchiveMessages.kt'
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Install Android SDK Platform 36 if needed
+        run: |
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ ! -f "$sdk/platforms/android-36/android.jar" ]; then
+            manager="$(find "$sdk/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)"
+            "$manager" --sdk_root="$sdk" 'platforms;android-36'
+          fi
+      - name: Compile and run PDF copy and archive regressions
+        run: gradle :app:compileDebugKotlin :app:testDebugUnitTest --tests '*.PdfCopyNameTest' --tests '*.PdfArchiveRegressionTest' --tests '*.PdfCreationCounterTest' --no-daemon -PofflinePreview=true -PpremiumCheckout=false -PproductionAds=false
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cloud-pdf-copy-tests
+          path: app/build/test-results/testDebugUnitTest/
+          if-no-files-found: warn
