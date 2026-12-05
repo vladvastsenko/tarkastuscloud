@@ -263,7 +263,7 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
             runPdf {
                 val language = AppLanguage.selected(context)
                 val pdf = withContext(Dispatchers.IO) {
-                    ReportPdfGenerator.generateCollection(context, chosen, appSettings, language)
+                    ReportPdfGenerator.generateCollection(context, chosen, appSettings, language, available = reports)
                 }
                 val archived = withContext(Dispatchers.IO) {
                     SharedDocumentsArchive.archiveFile(context, pdf, "Raportit/PDF/Kokonaisraportit",

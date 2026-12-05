@@ -26,6 +26,41 @@ class ReportCollectionTest {
         assertEquals(ReportCollection.key(manual), ReportCollection.key(manual.copy(id = "new", customerName = "customer", siteAddress = "street 1")))
         assertNotEquals(ReportCollection.key(InspectionReport()), ReportCollection.key(InspectionReport()))
     }
+    @Test fun linksManuallyEnteredReportsOnlyToALinkedSiteWithCorroboratingDetails() {
+        val linked = InspectionReport(id = "linked", customerId = "customer", siteId = "site",
+            customerName = "Customer", siteName = "North", siteAddress = "Katu 1", reportType = "inspection")
+        val entered = linked.copy(id = "manual", customerId = "", siteId = "",
+            customerName = " customer ", siteName = " north ", siteAddress = "KATU  1", reportType = "handover")
+        val addressOnly = linked.copy(id = "address-only", siteId = "", siteName = "", reportType = "freeform")
+        val sameSiteWithEditedSnapshot = linked.copy(id = "edited", siteAddress = "Changed site address")
+        val distinctSite = linked.copy(id = "different", siteId = "other", siteAddress = "Katu 2")
+        val source = listOf(entered, linked, addressOnly, sameSiteWithEditedSnapshot, distinctSite)
+        val candidates = ReportCollection.groups(source).getValue(ReportCollection.key(linked))
+        assertEquals(listOf(entered, linked, addressOnly, sameSiteWithEditedSnapshot), candidates)
+
+        val selected = ReportCollection.orderedSelection(candidates, listOf("manual", "linked", "manual", "different"))
+        assertEquals(listOf(entered, linked), selected)
+        assertTrue(ReportCollection.canCombine(selected, source))
+        assertFalse(ReportCollection.canCombine(listOf(entered, distinctSite), source))
+        assertFalse(ReportCollection.canCombine(listOf(linked, linked), source))
+    }
+
+    @Test fun keepsAmbiguousOrContradictorySitesSeparateEvenWhenOnlyASubsetIsSelected() {
+        val linked = InspectionReport(id = "linked", customerId = "customer", siteId = "site",
+            customerName = "Customer", siteName = "North", siteAddress = "Katu 1")
+        val duplicateLabel = linked.copy(id = "another", siteId = "another-site")
+        val manual = linked.copy(id = "manual", customerId = "", siteId = "")
+        val otherCustomer = linked.copy(id = "owner-conflict", customerId = "other", siteId = "")
+        val otherBuilding = linked.copy(id = "site-conflict", siteId = "", siteName = "South")
+        val unassigned = InspectionReport(id = "unassigned")
+        val ambiguousList = listOf(linked, duplicateLabel, manual, otherCustomer, otherBuilding, unassigned)
+        assertEquals(6, ReportCollection.groups(ambiguousList).size)
+        assertFalse(ReportCollection.canCombine(listOf(linked, manual), ambiguousList))
+        assertFalse(ReportCollection.canCombine(listOf(linked, otherCustomer), listOf(linked, otherCustomer)))
+        assertFalse(ReportCollection.canCombine(listOf(linked, otherBuilding), listOf(linked, otherBuilding)))
+        assertFalse(ReportCollection.canCombine(listOf(linked, duplicateLabel), ambiguousList))
+    }
+
     @Test fun computesContinuousPageNumbersIncludingMultiPageContents() {
         assertEquals(listOf(3, 5, 6), ReportCollection.startPages(listOf(2, 1, 4)))
         assertEquals(4, ReportCollection.startPages(List(21) { 1 }).first())

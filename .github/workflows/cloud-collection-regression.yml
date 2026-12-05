@@ -1,0 +1,42 @@
+name: Cloud combined document regression
+on:
+  pull_request:
+    branches: [integration/cloud-candidate-entry-language]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Validate staged locales
+        run: python3 scripts/check-cloud-locales.py
+      - name: Run collection unit tests without production services
+        run: gradle :app:testDebugUnitTest --tests '*ReportCollectionTest' --no-daemon -PofflinePreview=true -PpremiumCheckout=false -PproductionAds=false
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Check Android 16 multi-selection and final PDF order
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          arch: x86_64
+          target: google_apis
+          script: gradle :app:connectedDebugAndroidTest --no-daemon -PofflinePreview=true -PpremiumCheckout=false -PproductionAds=false -Pandroid.testInstrumentationRunnerArguments.class=fi.vladi.valvontapoytakirja.ReportCollectionFlowTest
+      - name: Upload test results only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloud-combined-document-tests
+          path: |
+            app/build/test-results/testDebugUnitTest/
+            app/build/outputs/androidTest-results/
