@@ -61,6 +61,23 @@ class ReportCollectionTest {
         assertFalse(ReportCollection.canCombine(listOf(linked, duplicateLabel), ambiguousList))
     }
 
+    @Test fun aStableSiteIdToleratesIncompleteCustomerSnapshotsButNotConflictingBindings() {
+        val linked = InspectionReport(id = "linked", customerId = "customer", siteId = "stable-site",
+            customerName = "Previous Customer Name", siteName = "North", siteAddress = "Katu 1")
+        val missingCustomer = linked.copy(id = "missing", customerId = "", customerName = "Updated Customer Name")
+        val renamed = linked.copy(id = "renamed", customerName = "Updated Customer Name", siteAddress = "New address")
+        val conflicts = linked.copy(id = "conflicting", customerId = "other-customer")
+        val sameSite = listOf(linked, missingCustomer, renamed)
+        assertEquals(1, ReportCollection.groups(sameSite).size)
+        assertTrue(ReportCollection.canCombine(sameSite, sameSite))
+        assertTrue(ReportCollection.canCombine(listOf(renamed, linked), sameSite))
+        assertFalse(ReportCollection.canCombine(listOf(linked, missingCustomer))) // No full source.
+        val contested = sameSite + conflicts
+        assertEquals(3, ReportCollection.groups(contested).size)
+        assertFalse(ReportCollection.canCombine(listOf(linked, missingCustomer), contested))
+        assertFalse(ReportCollection.canCombine(listOf(linked, conflicts), contested))
+    }
+
     @Test fun computesContinuousPageNumbersIncludingMultiPageContents() {
         assertEquals(listOf(3, 5, 6), ReportCollection.startPages(listOf(2, 1, 4)))
         assertEquals(4, ReportCollection.startPages(List(21) { 1 }).first())

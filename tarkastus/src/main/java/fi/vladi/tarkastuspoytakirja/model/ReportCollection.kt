@@ -47,13 +47,29 @@ object ReportCollection {
      * Check the full report list; selecting a subset must not resolve ambiguity.
      */
     fun groups(reports: List<InspectionReport>): Map<SiteKey, List<InspectionReport>> {
-        val linkedByAddress = reports.filter { it.siteId.isNotBlank() && it.siteAddress.isNotBlank() }
-            .groupBy { normalize(it.siteAddress) }
+        val linked = reports.filter { it.siteId.isNotBlank() }
+        val customerBindings = linked.groupBy { it.siteId }.mapValues { (_, rows) ->
+            rows.map { it.customerId }.filter { it.isNotBlank() }.distinct()
+        }
+        fun linkedKey(report: InspectionReport): SiteKey {
+            val customers = customerBindings.getValue(report.siteId)
+            // A stable site ID survives older snapshots with no customer selection/name changes.
+            // If it is attached to multiple actual customers, don't use an incomplete row to bridge them.
+            return when (customers.size) {
+                0 -> SiteKey("unbound-site", "id:" + report.siteId)
+                1 -> SiteKey("id:" + customers.single(), "id:" + report.siteId)
+                else -> key(report)
+            }
+        }
+        val linkedByAddress = linked.filter { it.siteAddress.isNotBlank() }.groupBy { normalize(it.siteAddress) }
         return reports.groupBy { report ->
-            if (report.siteId.isNotBlank() || report.siteAddress.isBlank()) key(report)
-            else linkedByAddress[normalize(report.siteAddress)].orEmpty()
-                .filter { sameManualSite(report, it) }
-                .map(::key).distinct().singleOrNull() ?: key(report)
+            when {
+                report.siteId.isNotBlank() -> linkedKey(report)
+                report.siteAddress.isBlank() -> key(report)
+                else -> linkedByAddress[normalize(report.siteAddress)].orEmpty()
+                    .filter { sameManualSite(report, it) }
+                    .map(::linkedKey).distinct().singleOrNull() ?: key(report)
+            }
         }
     }
 
@@ -72,9 +88,12 @@ object ReportCollection {
         return ids.distinct().mapNotNull(reportsById::get)
     }
 
-    fun canCombine(selected: List<InspectionReport>, available: List<InspectionReport> = selected): Boolean =
-        selected.isNotEmpty() && selected.map { it.id }.distinct().size == selected.size &&
-            groups(available).values.any { group -> selected.all { it in group } }
+    fun canCombine(selected: List<InspectionReport>, available: List<InspectionReport>? = null): Boolean {
+        if (selected.isEmpty() || selected.map { it.id }.distinct().size != selected.size) return false
+        // Without the complete source, do not reconcile labels or incomplete customer bindings.
+        return if (available == null) selected.map(::key).distinct().size == 1
+        else groups(available).values.any { group -> selected.all { it in group } }
+    }
 
     const val CONTENTS_ROWS = 20
     fun frontPages(reportCount: Int): Int {

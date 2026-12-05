@@ -10,7 +10,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import fi.vladi.tarkastuspoytakirja.AppLanguage
 import fi.vladi.tarkastuspoytakirja.TarkastusApp
-import fi.vladi.tarkastuspoytakirja.data.ReportRepository
 import fi.vladi.tarkastuspoytakirja.model.AppSettings
 import fi.vladi.tarkastuspoytakirja.model.InspectionReport
 import fi.vladi.tarkastuspoytakirja.pdf.ReportPdfGenerator
@@ -26,7 +25,7 @@ class ReportCollectionFlowTest {
 
     @Test fun opensCombinedReportFromHomeAndTogglesTwoReportRows() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val repository = ReportRepository(context)
+        val reportsDir = java.io.File(context.filesDir, "tarkastus_reports").apply { mkdirs() }
         val prefs = context.getSharedPreferences("tarkastus_cloud_language", Context.MODE_PRIVATE)
         val previous = prefs.getString("ui_language", null)
         val linked = InspectionReport(customerId = "collection-customer", siteId = "collection-north",
@@ -40,7 +39,10 @@ class ReportCollectionFlowTest {
         val l = reportCollectionLabels("en")
         try {
             AppLanguage.save(context, "en")
-            listOf(linked, manual, outside).forEach { repository.save(it) }
+            listOf(linked, manual, outside).forEach {
+                java.io.File(reportsDir, "${it.id}.json").writeText(
+                    kotlinx.serialization.json.Json.encodeToString(InspectionReport.serializer(), it))
+            }
             compose.setContent { MaterialTheme { TarkastusApp() } }
             compose.onNodeWithText(l.bundle).performScrollTo().performClick()
             compose.onNodeWithText(l.site + " ▾").performScrollTo().performClick()
@@ -54,7 +56,7 @@ class ReportCollectionFlowTest {
             row(manual).assertIsOn()
             compose.onNodeWithText(l.create + " (2)").performScrollTo().assertIsEnabled()
         } finally {
-            listOf(linked, manual, outside).forEach { repository.deleteReport(it.id) }
+            listOf(linked, manual, outside).forEach { java.io.File(reportsDir, "${it.id}.json").delete() }
             if (previous == null) prefs.edit().remove("ui_language").commit()
             else prefs.edit().putString("ui_language", previous).commit()
         }
