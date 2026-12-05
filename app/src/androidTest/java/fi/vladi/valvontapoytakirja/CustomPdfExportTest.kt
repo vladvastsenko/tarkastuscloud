@@ -2,6 +2,18 @@ package fi.vladi.valvontapoytakirja
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.pdf.PdfRenderer
+import android.os.ParcelFileDescriptor
+import androidx.test.filters.SdkSuppress
+import androidx.test.platform.app.InstrumentationRegistry
+import fi.vladi.tarkastuspoytakirja.AppLanguage
+import fi.vladi.tarkastuspoytakirja.model.InspectionReport
+import fi.vladi.tarkastuspoytakirja.model.ReportTypes
+import fi.vladi.tarkastuspoytakirja.pdf.ReportPdfGenerator
+import fi.vladi.tarkastuspoytakirja.reportCollectionLabels
+import java.text.Normalizer
 import fi.vladi.valvontapoytakirja.data.ReportRepository
 import fi.vladi.valvontapoytakirja.model.AppSettings
 import org.junit.Assert.*
@@ -99,4 +111,89 @@ class CustomPdfExportTest {
         assertNotEquals(combined, another)
         assertEquals(pages(combined), pages(another))
     }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 35)
+    fun nativePdfPreservesUnicodeAndUsesExplicitLocaleInAllActiveLanguages() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val probe = "Český Őr Șantier Žilina България Ґанок Єдність Їжак Δοκιμή"
+        val tokens = probe.split(" ")
+        listOf(Typeface.DEFAULT, Typeface.DEFAULT_BOLD, Typeface.create("sans-serif", Typeface.BOLD)).forEach { font ->
+            val paint = Paint().apply { typeface = font }
+            for (letter in probe.filterNot(Char::isWhitespace).toSet()) {
+                assertTrue("No glyph for $letter in $font", paint.hasGlyph(letter.toString()))
+            }
+        }
+        val store = CustomStore(context)
+        val settings = fi.vladi.tarkastuspoytakirja.model.AppSettings()
+        val primary = "fi"
+        val finnishTitle = ReportTypes.title("inspection", "fi")
+        AppLanguage.supported.filter { it != "fi" }.forEach { language ->
+            assertNotEquals("$language inspection title fell back to Finnish", finnishTitle, ReportTypes.title("inspection", language))
+        }
+        for ((language, _) in AppLanguage.options) {
+            val report = InspectionReport(
+                siteId = "locale-proof",
+                customerName = "PDF locale test",
+                siteAddress = "Testikatu 25",
+                summary = probe,
+                pdfLanguage = language,
+                useSharedSettings = false,
+            )
+            val ordinary = ReportPdfGenerator.generate(context, report, settings)
+            try {
+                val ordinaryText = readText(ParcelFileDescriptor.open(ordinary, ParcelFileDescriptor.MODE_READ_ONLY))
+                assertTrue("$language standard heading", ordinaryText.first().contains(normalized(ReportTypes.title(report, language))))
+                assertTokens("$language standard", tokens, ordinaryText)
+
+                val cover = if (language == primary) "en" else primary
+                val combined = ReportPdfGenerator.generateCollection(context, listOf(report), settings, cover)
+                try {
+                    val pages = readText(ParcelFileDescriptor.open(combined, ParcelFileDescriptor.MODE_READ_ONLY))
+                    assertEquals(2 + ordinaryText.size, pages.size)
+                    assertTrue("$language combined cover", pages.first().contains(normalized(reportCollectionLabels(cover).bundle)))
+                    assertTrue("$language combined body", pages.drop(2).first().contains(normalized(ReportTypes.title(report, language))))
+                    assertTokens("$language combined", tokens, pages.drop(2))
+                } finally {
+                    combined.delete()
+                }
+            } finally {
+                ordinary.delete()
+            }
+
+            val field = CustomField(label = "", kind = CustomKind.TEXT)
+            val custom = CustomDocument(
+                template = CustomTemplate(title = "Cloud Unicode test", sections = listOf(CustomSection(fields = listOf(field)))),
+                values = mapOf(field.id to probe),
+                pdfLanguage = language,
+                useSharedSettings = false,
+            )
+            val uri = exportCustomPdf(context, store, custom)
+            try {
+                val pages = readText(requireNotNull(context.contentResolver.openFileDescriptor(uri, "r")))
+                assertTrue("$language custom field caption", pages.first().contains(normalized(customLabels(language)[25])))
+                assertTokens("$language custom", tokens, pages)
+            } finally {
+                runCatching { context.contentResolver.delete(uri, null, null) }
+            }
+        }
+    }
+
+    private fun assertTokens(scope: String, tokens: List<String>, pages: List<String>) {
+        val text = pages.joinToString(" ")
+        tokens.forEach { assertTrue("$scope: PDF text missing '$it'", text.contains(normalized(it))) }
+    }
+
+    @android.annotation.TargetApi(35)
+    private fun readText(descriptor: ParcelFileDescriptor): List<String> =
+        PdfRenderer(descriptor).use { renderer ->
+            List(renderer.pageCount) { index ->
+                renderer.openPage(index).use { page ->
+                    normalized(page.textContents.joinToString(" ") { it.text })
+                }
+            }
+        }
+
+    private fun normalized(s: String): String =
+        Normalizer.normalize(s, Normalizer.Form.NFC).replace(Regex("\\s+"), " ").trim()
 }
