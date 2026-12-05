@@ -104,13 +104,17 @@ internal fun PdfExportDialog(uri: Uri?, suggestedName: String, onDismiss: () -> 
 private fun copyToNewPdfDocument(context: Context, source: Uri, target: Uri) {
     check(source != target)
     val resolver = context.contentResolver
+    var wroteAndClosed = false
     try {
         checkNotNull(resolver.openInputStream(source)).use { input ->
             checkNotNull(resolver.openOutputStream(target, "wt")).use { output ->
                 check(input.copyTo(output) > 0)
             }
+            wroteAndClosed = true
         }
     } catch (failure: Exception) {
+        // If only closing the source failed, the new destination is already complete.
+        if (wroteAndClosed) return
         // Only the new picker destination may be removed, and only if its provider permits it.
         // Perform cleanup in the same worker operation as the write, never after a successful close.
         runCatching {
