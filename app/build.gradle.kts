@@ -25,8 +25,8 @@ android {
         minSdk = 26
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         targetSdk = 36
-        versionCode = 1
-        versionName = if (preview) "0.1.0-preview" else "0.1.0"
+        versionCode = 2
+        versionName = if (preview) "0.1.0-preview" else "0.1.1-sync-test"
         buildConfigField("boolean", "OFFLINE_PREVIEW", preview.toString())
         buildConfigField("boolean", "PREMIUM_CHECKOUT_ENABLED", (!preview && providers.gradleProperty("premiumCheckout").orNull == "true").toString())
         manifestPlaceholders["cloudAdMobAppId"] = if (!preview) "ca-app-pub-5274592019802045~8397178305" else "ca-app-pub-3940256099942544~3347511713"

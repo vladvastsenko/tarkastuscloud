@@ -1,9 +1,9 @@
-# Build request: pre-release audit and protected inspector logo (2026-12-04).
+# Build request: isolated authenticated sync/restore test (2026-12-05).
 name: Tarkastus Cloud authenticated APK (Android 16)
 on:
   workflow_dispatch:
   push:
-    branches: [main, release/cloud-play-readiness]
+    branches: [test/cloud-sync-restore-20261205]
     paths:
       - '.github/workflows/signed-plan-apk.yml'
 concurrency:
@@ -80,7 +80,7 @@ jobs:
             echo "::error::Missing permanent Cloud signing key"; exit 1
           fi
           abi_flag=""
-          if [ "$GITHUB_REF" = refs/heads/release/cloud-play-readiness ]; then abi_flag="-Parm64Only=true"; fi
+          if [ "$GITHUB_REF" = refs/heads/test/cloud-sync-restore-20261205 ]; then abi_flag="-Parm64Only=true"; fi
           for attempt in 1 2 3; do
             if gradle :app:testDebugUnitTest :app:assembleDebug $abi_flag --no-daemon -PofflinePreview=false -PpremiumCheckout=false -PproductionAds=false; then break; fi
             if [ "$attempt" = 3 ]; then exit 1; fi
@@ -96,7 +96,7 @@ jobs:
             "$signer" verify --verbose --print-certs "$apk" | tee "$apk.cert.txt"
             grep -Ei "^[[:space:]]*(Signer #1|V[0-9]+ Signer:) ?certificate SHA-256 digest: 5ae050fda66bdd28efbd178c811fceb3aeb3669c0f8a0b6ae8e279c6a87612d7[[:space:]]*$" "$apk.cert.txt" || { echo "::error::Unexpected Cloud signing certificate"; exit 1; }
             grep -Ei "^[[:space:]]*(Signer #1|V[0-9]+ Signer:) ?certificate SHA-1 digest: ecd6ce941543e92ea89938ef13f2185a9395eaaf[[:space:]]*$" "$apk.cert.txt" || { echo "::error::Unexpected Cloud SHA-1"; exit 1; }
-            if [ "$GITHUB_REF" = refs/heads/release/cloud-play-readiness ]; then
+            if [ "$GITHUB_REF" = refs/heads/test/cloud-sync-restore-20261205 ]; then
               abis="$(unzip -Z1 "$apk" | awk -F/ '$1 == "lib" && $NF ~ /[.]so$/ { print $2 }' | sort -u)"
               test "$abis" = arm64-v8a || { echo "::error::Unexpected native APK ABIs: $abis"; exit 1; }
               echo "Verified native ABI: $abis"
