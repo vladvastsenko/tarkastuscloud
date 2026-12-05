@@ -1,0 +1,37 @@
+name: Cloud inspection field locale checks (no APK)
+on:
+  pull_request:
+    branches: [release/cloud-play-readiness]
+    paths:
+      - '.github/workflows/cloud-inspection-locales.yml'
+      - 'tarkastus/src/main/java/fi/vladi/tarkastuspoytakirja/model/ChecklistLabels.kt'
+      - 'tarkastus/src/main/java/fi/vladi/tarkastuspoytakirja/model/MeasurementLabels.kt'
+      - 'tarkastus/src/main/java/fi/vladi/tarkastuspoytakirja/model/FollowUpLabels.kt'
+      - 'app/src/test/java/fi/vladi/valvontapoytakirja/InspectionFieldLocalizationTest.kt'
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Install Android API 36 if needed
+        shell: bash
+        run: |
+          set -eu
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ ! -f "$sdk/platforms/android-36/android.jar" ]; then
+            manager="$(find "$sdk/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)"
+            "$manager" --sdk_root="$sdk" 'platforms;android-36'
+          fi
+      - name: Validate staged locale coverage
+        run: python3 scripts/check-cloud-locales.py
+      - name: Compile and run inspection field localization tests
+        run: gradle :app:testDebugUnitTest --tests '*InspectionFieldLocalizationTest' --no-daemon -PofflinePreview=true -PpremiumCheckout=false -PproductionAds=false
