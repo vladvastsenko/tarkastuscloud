@@ -60,14 +60,28 @@ internal val guideReminderTranslations = mapOf(
     "es" to GuideReminderLabels("Consulte el manual de usuario", "Lea atentamente las instrucciones. Se necesita algo de tiempo para conocer las funciones de la aplicación y adaptar la configuración a sus necesidades.", "Abrir el manual de usuario", "Continuar", "No se pudo abrir el enlace. Ábralo en el navegador."),
     "it" to GuideReminderLabels("Consulta il manuale utente", "Leggi attentamente le istruzioni. È necessario un po’ di tempo per conoscere le funzioni dell’applicazione e adattare le impostazioni alle tue esigenze.", "Apri il manuale utente", "Continua", "Impossibile aprire il link. Aprilo nel browser."),
     "de" to GuideReminderLabels("Bitte lesen Sie die Bedienungsanleitung", "Bitte lesen Sie die Anleitung sorgfältig. Es braucht etwas Zeit, um die Funktionen der App kennenzulernen und die Einstellungen an Ihre Bedürfnisse anzupassen.", "Bedienungsanleitung öffnen", "Weiter", "Der Link konnte nicht geöffnet werden. Öffnen Sie ihn im Browser."),
-    "pl" to GuideReminderLabels("Zapoznaj się z instrukcją obsługi", "Przeczytaj uważnie instrukcję. Poznanie funkcji aplikacji i dostosowanie ustawień do swoich potrzeb wymaga nieco czasu.", "Otwórz instrukcję obsługi", "Kontynuuj", "Nie udało się otworzyć linku. Otwórz go w przeglądarce.")
+    "pl" to GuideReminderLabels("Zapoznaj się z instrukcją obsługi", "Przeczytaj uważnie instrukcję. Poznanie funkcji aplikacji i dostosowanie ustawień do swoich potrzeb wymaga nieco czasu.", "Otwórz instrukcję obsługi", "Kontynuuj", "Nie udało się otworzyć linku. Otwórz go w przeglądarce."),
+    "nl" to GuideReminderLabels("Lees de handleiding", "Lees de handleiding om de functies te leren kennen en de app naar wens in te stellen.", "Handleiding openen", "Doorgaan", "De link kon niet worden geopend. Open deze in je browser."),
+    "pt" to GuideReminderLabels("Consulte o manual do utilizador", "Leia o manual para conhecer as funcionalidades e configurar a aplicação conforme as suas necessidades.", "Abrir manual do utilizador", "Continuar", "Não foi possível abrir a ligação. Abra-a no navegador."),
+    "cs" to GuideReminderLabels("Přečtěte si uživatelskou příručku", "V příručce najdete funkce aplikace a postup nastavení podle svých potřeb.", "Otevřít uživatelskou příručku", "Pokračovat", "Odkaz se nepodařilo otevřít. Otevřete jej v prohlížeči."),
+    "sk" to GuideReminderLabels("Prečítajte si používateľskú príručku", "V príručke nájdete funkcie aplikácie a postup nastavenia podľa svojich potrieb.", "Otvoriť používateľskú príručku", "Pokračovať", "Odkaz sa nepodarilo otvoriť. Otvorte ho v prehliadači."),
+    "hu" to GuideReminderLabels("Olvasd el a használati útmutatót", "Az útmutatóból megismerheted az alkalmazás funkcióit, és beállíthatod a saját igényeid szerint.", "Használati útmutató megnyitása", "Folytatás", "Nem sikerült megnyitni a linket. Nyisd meg a böngészőben."),
+    "ro" to GuideReminderLabels("Consultați ghidul de utilizare", "Citiți ghidul pentru a afla cum funcționează aplicația și cum o puteți configura după nevoi.", "Deschideți ghidul de utilizare", "Continuați", "Linkul nu a putut fi deschis. Deschideți-l în browser."),
+    "bg" to GuideReminderLabels("Прочетете ръководството за потребителя", "В ръководството ще намерите какво предлага приложението и как да го настроите според нуждите си.", "Отваряне на ръководството", "Продължаване", "Връзката не може да се отвори. Отворете я в браузъра."),
+    "hr" to GuideReminderLabels("Pročitajte korisnički priručnik", "U priručniku saznajte što aplikacija nudi i kako je prilagoditi svojim potrebama.", "Otvori korisnički priručnik", "Nastavi", "Poveznicu nije moguće otvoriti. Otvorite je u pregledniku."),
+    "sl" to GuideReminderLabels("Preberite uporabniški priročnik", "V priročniku izveste, kaj aplikacija omogoča in kako jo prilagodite svojim potrebam.", "Odpri uporabniški priročnik", "Nadaljuj", "Povezave ni bilo mogoče odpreti. Odprite jo v brskalniku."),
+    "el" to GuideReminderLabels("Διαβάστε τον οδηγό χρήσης", "Στον οδηγό θα βρείτε τις λειτουργίες της εφαρμογής και πώς να την προσαρμόσετε στις ανάγκες σας.", "Άνοιγμα οδηγού χρήσης", "Συνέχεια", "Δεν ήταν δυνατό το άνοιγμα του συνδέσμου. Ανοίξτε τον στο πρόγραμμα περιήγησης."),
+    "uk" to GuideReminderLabels("Ознайомтеся з посібником користувача", "Посібник допоможе ознайомитися з можливостями застосунку й налаштувати його відповідно до ваших потреб.", "Відкрити посібник", "Продовжити", "Не вдалося відкрити посилання. Відкрийте його в браузері.")
 )
+
+internal fun guideReminderLabel(language: String) =
+    guideReminderTranslations[language] ?: guideReminderTranslations.getValue("en")
 
 @Composable
 internal fun FirstLaunchGuideDialog(onContinue: () -> Unit) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
-    val labels = guideReminderTranslations.getValue(AppLanguage.selected(context))
+    val labels = guideReminderLabel(AppLanguage.selected(context))
     var linkFailed by rememberSaveable { mutableStateOf(false) }
 
     AlertDialog(
