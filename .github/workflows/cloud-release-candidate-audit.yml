@@ -1,7 +1,7 @@
 name: Cloud release candidate checks (no APK)
 on:
   pull_request:
-    branches: [release/cloud-play-readiness]
+    branches: [release/cloud-play-readiness, integration/cloud-release-candidate]
     paths:
       - '.github/workflows/cloud-release-candidate-audit.yml'
       - 'app/src/**'
