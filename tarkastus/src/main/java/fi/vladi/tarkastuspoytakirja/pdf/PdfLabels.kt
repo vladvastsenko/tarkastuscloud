@@ -79,6 +79,7 @@ internal class PdfLabels(private val language: String) {
         "Kuivakalvo" to listOf("Сухая плёнка", "Dry film", "Torrfilm", "Kuiv kiht", "Sausa plėvelė", "Sausā plēve", "Tørrfilm", "Tørfilm", "Film sec", "Película seca", "Film secco", "Trockenfilm", "Sucha powłoka")
     )
     fun text(value: String): String {
+        AdditionalCloudPdfCaptions.caption(language, value)?.let { return it }
         if (language == "fi") return value
         val index = when (language) { "ru" -> 0; "en" -> 1; "sv" -> 2; "et" -> 3; "lt" -> 4; "lv" -> 5; "nb" -> 6; "da" -> 7; "fr" -> 8; "es" -> 9; "it" -> 10; "de" -> 11; "pl" -> 12; else -> return value }
         return translations[value]?.getOrNull(index) ?: value

@@ -133,6 +133,37 @@ def main(require_all):
         check(len(rows) == len(entries) and active <= entries.keys() <= TARGET,
               f"{filename}: active locale coverage mismatch")
         check(all(len(v.split("|")) == count for v in entries.values()), f"{filename}: wrong field count")
+    pdf_dir = ROOT / "tarkastus/src/main/java/fi/vladi/tarkastuspoytakirja/pdf"
+    legacy = (pdf_dir / "PdfLabels.kt").read_text(encoding="utf-8")
+    keys = set(re.findall(r'^        "([^"]+)" to listOf\(', legacy, re.M))
+    extra = (pdf_dir / "AdditionalCloudPdfCaptions.kt").read_text(encoding="utf-8")
+    rows = re.findall(r'^        "([a-z]{2})" to mapOf\(\n([\s\S]*?)^        \),$', extra, re.M)
+    check(frozenset(l for l, _ in rows) == ADDITIONAL and len(rows) == len(ADDITIONAL),
+          "PDF caption languages incomplete")
+    for language, data in rows:
+        names = re.findall(r'^            "([^"]+)" to "[^"]+",$', data, re.M)
+        check(set(names) == keys and len(names) == len(keys), f"PDF captions for {language} incomplete")
+    print(f"Standard PDF: {len(keys)} captions staged for {len(rows)} additional locales")
+    shared = pdf_dir.parent
+    bundle = (shared / "ReportCollectionLabels.kt").read_text(encoding="utf-8")
+    bundle_rows = re.findall(r'^    "([a-z]{2})" to "([^"]+)",?$', bundle, re.M)
+    check(len(bundle_rows) == len(TARGET) and {code for code, _ in bundle_rows} == TARGET,
+          "combined PDF locale coverage incomplete")
+    check(all(len(x.split("|")) == 14 and all(x.split("|")) for _, x in bundle_rows),
+          "combined PDF label count")
+    for filename, mapper, size in [
+        ("PlanLabels.kt", "PlanLabels", 9),
+        ("PlanEditLabels.kt", "PlanEditLabels", 4),
+        ("PlanEditLabels.kt", "PlanCardLabels", 4),
+    ]:
+        source = (shared / "plans" / filename).read_text(encoding="utf-8")
+        rows = re.findall(r'^    "([a-z]{2})"(?:, "no")? -> ' + mapper + r'\((.+)\)$', source, re.M)
+        # English is the default branch; it must never count as a pending translation.
+        check(len(rows) == len(TARGET - {"en"}) and {code for code, _ in rows} == TARGET - {"en"},
+              f"{mapper}: incomplete locale coverage")
+        check(all(len(re.findall(r'"[^"]+"', fields)) == size for _, fields in rows),
+              f"{mapper}: wrong field count")
+    print("Combined PDF and plan labels staged for all 25 locales")
     check_play_drafts()
     print("Static locale checks passed; semantic review and native PDF/device rendering are separate.")
 
