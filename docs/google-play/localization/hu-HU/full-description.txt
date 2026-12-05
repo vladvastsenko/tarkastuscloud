@@ -1,0 +1,9 @@
+A helyszíni bejárástól az átadásig a Tarkastus Cloud segít rögzíteni a megállapításokat, és áttekinthető PDF-jegyzőkönyvet készíteni belőlük. Szakembereknek, műszaki ellenőröknek, munkavezetőknek és kis csapatoknak, nem csak az építőiparban.
+
+• Töltsön ki egy meglévő űrlapot, vagy készítsen saját sablont.
+• Tegyen a jegyzőkönyvbe fényképeket és alaprajzokat. Jelölje be az érintett pontokat, és írjon megjegyzéseket.
+• Rendezze a jegyzőkönyveket ügyfél és helyszín szerint, keressen a korábbi bejegyzések között, vagy vonja össze azonos helyszín jegyzőkönyveit.
+• Mentés és megosztás előtt nézze meg a PDF előnézetét. A kezelőfelület és a jegyzőkönyv nyelve külön választható.
+
+Ingyenesen, hirdetésekkel: jegyzőkönyvkészítés, PDF-export, helyi ZIP-biztonsági mentés és visszaállítás.
+Premium: közös munka, szinkronizálás a Google Drive-on keresztül és hirdetésmentes használat.

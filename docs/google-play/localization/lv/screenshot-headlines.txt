@@ -1,0 +1,8 @@
+Izveidojiet apsekošanas aktu
+Atzīmējiet detaļas attēlos
+Norādiet atradumu vietu plānā
+Izmantojiet savas veidnes atkārtoti
+Eksportējiet ziņojumu PDF formātā
+Apvienojiet objekta ziņojumus
+Meklējiet ziņojumu arhīvā
+Izmantojiet klientu un objektu datus

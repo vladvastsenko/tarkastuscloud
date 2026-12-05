@@ -1,0 +1,9 @@
+Machen Sie aus Ihren Beobachtungen noch vor Ort einen Bericht. Tarkastus Cloud eignet sich für selbstständige Fachkräfte, Prüfpersonal, Bauleitende und kleine Teams, die Bauarbeiten, Gebäude, Geräte oder Serviceeinsätze dokumentieren.
+
+Erfassen Sie Beobachtungen und Mängel, ergänzen Sie Fotos aus Kamera oder Galerie und markieren Sie die relevanten Details. Fügen Sie einen Grundriss hinzu, um die genaue Position zu zeigen. Speichern Sie eigene Vorlagen für wiederkehrende Prüfungen und übernehmen Sie vorhandene Kunden- und Objektdaten.
+
+Durchsuchen Sie gespeicherte Berichte, fassen Sie Berichte zu einem Objekt in einer PDF-Datei zusammen und teilen Sie das fertige Dokument. Wählen Sie die Sprache der App und die des PDF-Berichts unabhängig voneinander.
+
+Das Erstellen von Berichten, der PDF-Export und lokale ZIP-Sicherungen sind kostenlos. Im Gastmodus können Sie Berichte ohne Konto auf dem Gerät erstellen und speichern.
+
+Premium ermöglicht ausschließlich die Zusammenarbeit über einen freigegebenen Google-Drive-Ordner, die Synchronisierung mit Google Drive und die werbefreie Nutzung. Alle anderen Funktionen, einschließlich Berichten, PDF-Export und lokalen ZIP-Sicherungen, sind kostenlos.

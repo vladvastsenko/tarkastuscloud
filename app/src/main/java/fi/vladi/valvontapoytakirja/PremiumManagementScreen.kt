@@ -1,10 +1,12 @@
 package fi.vladi.valvontapoytakirja
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -32,6 +34,7 @@ internal fun PremiumManagementScreen(controller: PremiumController, onBack: () -
     val context = LocalContext.current
     val lang = AppLanguage.selected(context)
     val l = labels(lang)
+    var manageFailed by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Tarkastus Cloud Premium", style = MaterialTheme.typography.headlineMedium)
         Text(if (controller.active) "Premium" else subscriptionLabel(lang, SubscriptionState.FREE))
@@ -55,6 +58,17 @@ internal fun PremiumManagementScreen(controller: PremiumController, onBack: () -
             Button(onClick = { (context as? android.app.Activity)?.let(controller::buy) },
                 enabled = BuildConfig.PREMIUM_CHECKOUT_ENABLED && controller.ready && controller.offer != null && !controller.active && !controller.busy) { Text(l[0]) }
             OutlinedButton(onClick = controller::refresh, enabled = controller.ready && !controller.busy) { Text(l[1]) }
+        }
+        if (!BuildConfig.OFFLINE_PREVIEW && !registrationCheckout) {
+            OutlinedButton(onClick = {
+                val url = Uri.Builder().scheme("https").authority("play.google.com")
+                    .appendPath("store").appendPath("account").appendPath("subscriptions")
+                    .appendQueryParameter("sku", PREMIUM_PRODUCT)
+                    .appendQueryParameter("package", context.packageName)
+                    .build()
+                manageFailed = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url)) }.isFailure
+            }) { Text(stringResource(R.string.subscription_manage)) }
+            if (manageFailed) Text(l[2], color = MaterialTheme.colorScheme.error)
         }
         if (controller.busy) Text(l[3])
         if (controller.error) Text(l[2], color = MaterialTheme.colorScheme.error)

@@ -127,4 +127,6 @@
     <string name="new_site_heading">NOWY OBIEKT</string>
     <string name="site_details_heading">SZCZEGÓŁY OBIEKTU</string>
     <string name="pro_document_title">Własny tytuł dokumentu (opcjonalnie)</string>
+    <string name="legacy_pdf_save">Zapisz PDF</string>
+    <string name="legacy_pdf_save_message">Zapisz plik PDF poza aplikacją, aby zachować go po odinstalowaniu aplikacji.</string>
 </resources>

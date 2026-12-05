@@ -127,4 +127,6 @@
     <string name="new_site_heading">NOUVEAU CHANTIER</string>
     <string name="site_details_heading">DÉTAILS DU CHANTIER</string>
     <string name="pro_document_title">Titre personnalisé du document (facultatif)</string>
+    <string name="legacy_pdf_save">Enregistrer le PDF</string>
+    <string name="legacy_pdf_save_message">Enregistrez le PDF en dehors de l’application pour le conserver après la désinstallation.</string>
 </resources>

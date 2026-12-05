@@ -127,4 +127,6 @@
     <string name="new_site_heading">NUEVA OBRA</string>
     <string name="site_details_heading">DETALLES DE LA OBRA</string>
     <string name="pro_document_title">Título personalizado del documento (opcional)</string>
+    <string name="legacy_pdf_save">Guardar PDF</string>
+    <string name="legacy_pdf_save_message">Guarde el PDF fuera de la aplicación para conservarlo tras desinstalarla.</string>
 </resources>

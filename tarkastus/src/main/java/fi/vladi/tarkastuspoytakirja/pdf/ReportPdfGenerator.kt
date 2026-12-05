@@ -52,7 +52,14 @@ object ReportPdfGenerator {
         val exportDirectory = File(context.cacheDir, "exports").apply { mkdirs() }
         val output = File(exportDirectory, PdfFileNames.name(selectedLanguage, fi.vladi.tarkastuspoytakirja.model.ReportTypes.title(report, selectedLanguage), report.siteAddress))
         try {
-            FileOutputStream(output).use { finalPass.first.writeTo(it) }
+            check(output.createNewFile())
+            try {
+                FileOutputStream(output).use { finalPass.first.writeTo(it) }
+                check(output.length() > 0)
+            } catch (error: Throwable) {
+                output.delete()
+                throw error
+            }
         } finally {
             finalPass.first.close()
         }
@@ -78,9 +85,8 @@ object ReportPdfGenerator {
         val first = reports.first()
         val site = listOf(first.siteName, first.siteAddress).filter { it.isNotBlank() }.distinct().joinToString(" · ")
         val exportDirectory = File(context.cacheDir, "exports").apply { mkdirs() }
-        val filename = PdfFileNames.name(language, labels.bundle, site).removeSuffix(".pdf") +
-            "_" + java.util.UUID.randomUUID().toString().take(12) + ".pdf"
-        val output = File(exportDirectory, filename)
+        val output = File(exportDirectory, PdfFileNames.name(language, labels.bundle, site))
+        var ownsOutput = false
         try {
             val writer = PdfWriter(document, "", "", "", total, language,
                 fi.vladi.tarkastuspoytakirja.model.PdfPhotoLayout.forCount(4))
@@ -106,11 +112,13 @@ object ReportPdfGenerator {
                 check(offset == starts[i] + counts[i] - 1)
             }
             check(offset == total)
+            check(output.createNewFile())
+            ownsOutput = true
             FileOutputStream(output).use { document.writeTo(it) }
             check(output.length() > 0)
             return output
         } catch (error: Throwable) {
-            output.delete()
+            if (ownsOutput) output.delete()
             throw error
         } finally {
             document.close()
