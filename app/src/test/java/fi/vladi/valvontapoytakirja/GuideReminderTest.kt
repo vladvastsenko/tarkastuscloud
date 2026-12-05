@@ -15,24 +15,23 @@ class GuideReminderTest {
         assertEquals(AppLanguage.supported, guideReminderTranslations.keys)
         assertEquals(14, guideReminderTranslations.size)
         guideReminderTranslations.values.forEach {
-            assertTrue(listOf(it.title, it.message, it.open, it.dontShowAgain, it.proceed, it.linkError).all(String::isNotBlank))
+            assertTrue(listOf(it.title, it.message, it.open, it.proceed, it.linkError).all(String::isNotBlank))
         }
         assertEquals("https://vladi.fi/tarkastus/manual/", USER_GUIDE_URL)
     }
 
     @Test
-    fun onlyExplicitOptOutSuppressesReminderOnNextLaunch() {
+    fun continueAcknowledgesGuideAcrossLaunchesAndRespectsLegacyOptOut() {
         val context = RuntimeEnvironment.getApplication()
         val prefs = context.getSharedPreferences("tarkastus_guide_reminder", Context.MODE_PRIVATE)
         prefs.edit().clear().commit()
         try {
-            assertFalse(GuideReminderPreferences.isSuppressed(context))
-            GuideReminderPreferences.continueAfterReminder(context, false)
-            assertFalse(GuideReminderPreferences.isSuppressed(context))
-            GuideReminderPreferences.continueAfterReminder(context, true)
-            assertTrue(GuideReminderPreferences.isSuppressed(context))
-            GuideReminderPreferences.continueAfterReminder(context, false)
-            assertTrue(GuideReminderPreferences.isSuppressed(context))
+            assertFalse(GuideReminderPreferences.isAcknowledged(context))
+            GuideReminderPreferences.acknowledge(context)
+            assertTrue(GuideReminderPreferences.isAcknowledged(context))
+
+            prefs.edit().clear().putBoolean("dont_show_again", true).commit()
+            assertTrue(GuideReminderPreferences.isAcknowledged(context))
         } finally {
             prefs.edit().clear().commit()
         }

@@ -15,7 +15,7 @@ import kotlinx.serialization.json.Json
 @Serializable
 private data class TemplateExchange(val version: Int = 1, val templates: List<CustomTemplate>)
 
-private fun transferLabels(language: String) = (mapOf(
+internal fun transferLabels(language: String) = (mapOf(
 "en" to "PDF language|Import templates|Export / backup templates",
 "fi" to "PDF:n kieli|Tuo mallipohjat|Vie / varmuuskopioi mallipohjat",
 "sv" to "PDF-språk|Importera mallar|Exportera / säkerhetskopiera mallar",
@@ -29,7 +29,18 @@ private fun transferLabels(language: String) = (mapOf(
 "es" to "Idioma del PDF|Importar plantillas|Exportar / respaldar plantillas",
 "it" to "Lingua PDF|Importa modelli|Esporta / salva modelli",
 "de" to "PDF-Sprache|Vorlagen importieren|Vorlagen exportieren / sichern",
-"pl" to "Język PDF|Importuj szablony|Eksportuj / archiwizuj szablony"
+"pl" to "Język PDF|Importuj szablony|Eksportuj / archiwizuj szablony",
+"nl" to "PDF-taal|Sjablonen importeren|Sjablonen exporteren of back-uppen",
+"pt" to "Idioma do PDF|Importar modelos|Exportar ou criar cópia de segurança dos modelos",
+"cs" to "Jazyk PDF|Importovat šablony|Exportovat nebo zálohovat šablony",
+"sk" to "Jazyk PDF|Importovať šablóny|Exportovať alebo zálohovať šablóny",
+"hu" to "A PDF nyelve|Sablonok importálása|Sablonok exportálása vagy biztonsági mentése",
+"ro" to "Limba PDF-ului|Importă șabloane|Exportă sau fă o copie de rezervă a șabloanelor",
+"bg" to "Език на PDF|Импортиране на шаблони|Експортиране или архивиране на шаблони",
+"hr" to "Jezik PDF-a|Uvezi predloške|Izvezi predloške ili napravi sigurnosnu kopiju",
+"sl" to "Jezik PDF-ja|Uvozi predloge|Izvozi ali varnostno kopiraj predloge",
+"el" to "Γλώσσα PDF|Εισαγωγή προτύπων|Εξαγωγή ή δημιουργία αντιγράφου ασφαλείας προτύπων",
+"uk" to "Мова PDF|Імпортувати шаблони|Експортувати шаблони або створити резервну копію",
 )[language] ?: "PDF language|Import templates|Export / backup templates").split("|")
 
 @Composable
