@@ -127,4 +127,6 @@
     <string name="new_site_heading">NYT OBJEKT</string>
     <string name="site_details_heading">OBJEKTOPLYSNINGER</string>
     <string name="pro_document_title">Egen dokumenttitel (valgfrit)</string>
+    <string name="legacy_pdf_save">Gem PDF</string>
+    <string name="legacy_pdf_save_message">Gem PDF-filen uden for appen for at beholde den efter afinstallation.</string>
 </resources>

@@ -75,6 +75,51 @@ class BackupRoundTripTest {
         }
     }
 
+    @Test fun emptyRestoreRetainsPreviousReportAndPdf() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val root = context.filesDir
+        File(root, "original.json").writeText("{}")
+        val relativePdf = "pdf_archive/Raportit/PDF/legacy.pdf"
+        File(root, relativePdf).apply {
+            check(parentFile!!.mkdirs())
+            writeText("%PDF-original")
+        }
+        val existing = CloudBackupManager.retainedCopies(context).map { it.name }.toSet()
+        val empty = Files.createTempDirectory("empty-backup").toFile()
+        try {
+            val archive = File(context.cacheDir, "empty-backup.zip")
+            writeBackupArchive(empty, archive)
+            CloudBackupManager.restoreFromUri(context, android.net.Uri.fromFile(archive))
+            assertTrue(root.listFiles()!!.isEmpty())
+            val retained = CloudBackupManager.retainedCopies(context).single { it.name !in existing }
+            assertEquals("{}", File(retained, "original.json").readText())
+            assertEquals("%PDF-original", File(retained, relativePdf).readText())
+        } finally {
+            empty.deleteRecursively()
+        }
+    }
+
+    @Test fun failedRestoreKeepsExistingReportAndPdfBytes() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val root = context.filesDir
+        val report = File(root, "legacy-report.json").apply { writeText("""{"id":"legacy"}""") }
+        val pdf = File(root, "pdf_archive/Raportit/PDF/legacy.pdf").apply {
+            requireNotNull(parentFile).mkdirs()
+            writeText("%PDF-original")
+        }
+        val complete = File(context.cacheDir, "complete.zip")
+        writeBackupArchive(root, complete)
+        val broken = File(context.cacheDir, "interrupted.zip").apply {
+            writeBytes(complete.readBytes().dropLast(15).toByteArray())
+        }
+        assertThrows(IllegalStateException::class.java) {
+            CloudBackupManager.restoreFromUri(context, android.net.Uri.fromFile(broken))
+        }
+        assertEquals("""{"id":"legacy"}""", report.readText())
+        assertEquals("%PDF-original", pdf.readText())
+        assertFalse(File(root.parentFile, "tarkastus_restore_previous").exists())
+    }
+
     @Test fun roundTripAllReportModelsAndImages() {
         val base = Files.createTempDirectory("backup-roundtrip").toFile()
         try {

@@ -1,0 +1,8 @@
+Crea un informe de inspección
+Haz anotaciones en las fotos
+Señala el lugar en el plano
+Reutiliza tus propias plantillas
+Exporta tu informe a PDF
+Reúne los informes del proyecto
+Busca informes en el archivo
+Reutiliza los datos del cliente y del lugar

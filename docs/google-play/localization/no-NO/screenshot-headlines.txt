@@ -1,0 +1,8 @@
+Lag en befaringsrapport
+Marker detaljer på bildene
+Vis funn på plantegningen
+Bruk dine egne rapportmaler
+Eksporter rapporten som PDF
+Samle rapporter for prosjektet
+Søk i rapportarkivet
+Gjenbruk kunde- og prosjektdata

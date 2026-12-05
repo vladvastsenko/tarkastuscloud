@@ -127,4 +127,6 @@
     <string name="new_site_heading">NUOVO CANTIERE</string>
     <string name="site_details_heading">DETTAGLI DEL CANTIERE</string>
     <string name="pro_document_title">Titolo personalizzato del documento (facoltativo)</string>
+    <string name="legacy_pdf_save">Salva PDF</string>
+    <string name="legacy_pdf_save_message">Salva il PDF fuori dall’app per conservarlo dopo la disinstallazione.</string>
 </resources>

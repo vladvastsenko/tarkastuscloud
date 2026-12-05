@@ -1,0 +1,9 @@
+Przygotuj protokół z oględzin jeszcze na miejscu. Tarkastus Cloud pomaga samodzielnym specjalistom, inspektorom, kierownikom robót i małym zespołom dokumentować prace budowlane, stan obiektów, urządzenia oraz wizyty serwisowe.
+
+Zapisuj uwagi i usterki, dodawaj zdjęcia z aparatu lub galerii i zaznaczaj istotne szczegóły. Dołącz rzut pomieszczenia, żeby wskazać dokładne miejsce usterki. Zapisuj własne szablony do powtarzalnych kontroli i korzystaj z wcześniej zapisanych danych klientów i obiektów.
+
+Przeszukuj zapisane protokoły, łącz raporty z jednego obiektu w plik PDF i udostępniaj gotowy dokument. Język aplikacji i raportu PDF możesz wybrać oddzielnie.
+
+Tworzenie raportów, eksport do PDF i lokalne kopie zapasowe ZIP są bezpłatne. Tryb gościa pozwala tworzyć i zapisywać raporty na urządzeniu bez konta.
+
+Premium obejmuje wyłącznie współpracę za pośrednictwem udostępnionego folderu na Dysku Google, synchronizację z Dyskiem Google i korzystanie bez reklam. Pozostałe funkcje, w tym raporty, eksport PDF i lokalne kopie ZIP, są bezpłatne.

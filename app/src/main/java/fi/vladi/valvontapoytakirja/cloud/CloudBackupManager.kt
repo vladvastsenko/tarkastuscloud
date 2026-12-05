@@ -6,17 +6,10 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.documentfile.provider.DocumentFile
-import java.io.BufferedInputStream
-import java.io.BufferedOutputStream
 import java.io.File
-import java.io.FileInputStream
-import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import java.util.zip.ZipEntry
-import java.util.zip.ZipInputStream
-import java.util.zip.ZipOutputStream
 
 /**
  * Local-first backup of the complete app-private files directory.
@@ -42,17 +35,14 @@ object CloudBackupManager {
             runCatching { SimpleDateFormat(pattern, Locale.US).parse(stamp)?.time }.getOrNull()
         }
     }
-    private const val MANIFEST = "TARKASTUSCLOUD_BACKUP_INFO.txt"
-    private const val MANIFEST_CONTENT = "TARKASTUSCLOUD_BACKUP_V1"
     private const val MAX_ENTRIES = 20_000
     private const val MAX_UNPACKED_BYTES = 2L * 1024L * 1024L * 1024L
 
+    @Synchronized
     private fun writeArchive(context: Context, tempZip: File) {
-            fi.vladi.valvontapoytakirja.CustomStore.withStorageLock {
+        fi.vladi.valvontapoytakirja.CustomStore.withStorageLock {
             writeBackupArchive(context.filesDir, tempZip, MAX_ENTRIES, MAX_UNPACKED_BYTES)
-
-            }
-
+        }
     }
 
     fun retainedCopies(context: Context): List<File> =
@@ -66,9 +56,7 @@ object CloudBackupManager {
         val temp = File.createTempFile("retained-", ".zip", context.cacheDir)
         try {
             writeBackupArchive(root, temp, MAX_ENTRIES, MAX_UNPACKED_BYTES)
-            context.contentResolver.openOutputStream(uri, "wt")?.use { out ->
-                temp.inputStream().use { it.copyTo(out) }
-            } ?: error("Cannot open destination")
+            writeVerifiedBackup(context, temp, uri)
         } finally { temp.delete() }
     }
 
@@ -76,10 +64,18 @@ object CloudBackupManager {
         val temp = File.createTempFile("local-backup-", ".zip", context.cacheDir)
         try {
             writeArchive(context, temp)
-            context.contentResolver.openOutputStream(uri, "wt")?.use { output ->
-                temp.inputStream().buffered().use { it.copyTo(output) }
-            } ?: error("Cannot write backup")
+            writeVerifiedBackup(context, temp, uri)
         } finally { temp.delete() }
+    }
+
+    private fun writeVerifiedBackup(context: Context, archive: File, target: Uri) {
+        val expected = archive.inputStream().use(::digestStream)
+        val resolver = context.contentResolver
+        checkNotNull(resolver.openOutputStream(target, "wt")).use { output ->
+            archive.inputStream().buffered().use { input -> input.copyTo(output) }
+        }
+        val actual = checkNotNull(resolver.openInputStream(target)).use(::digestStream)
+        check(expected.contentEquals(actual)) { "ZIP checksum mismatch" }
     }
 
     private fun digestStream(input: java.io.InputStream): ByteArray {
@@ -101,23 +97,21 @@ object CloudBackupManager {
             "Valittuun kansioon ei voi tallentaa."
         }
 
-        val tempZip = File(context.cacheDir, "tarkastuscloud_backup_${System.currentTimeMillis()}.zip")
+        val tempZip = File.createTempFile("drive-backup-", ".zip", context.cacheDir)
         try {
             writeArchive(context, tempZip)
             fi.vladi.valvontapoytakirja.PremiumAccess.requireCloud()
             val displayName = "TarkastusCloud_backup_${SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())}.zip"
             check(folder.findFile(displayName) == null) { "Backup already exists" }
-            val target = folder.createFile("application/zip", displayName)
+            val target = folder.createFile("application/zip", "tarkastus-pending-${java.util.UUID.randomUUID()}.zip")
                 ?: error("Varmuuskopiotiedostoa ei voitu luoda Google Driveen.")
             try {
-                context.contentResolver.openOutputStream(target.uri, "w")?.use { output ->
-                    tempZip.inputStream().buffered().use { input -> input.copyTo(output) }
-                } ?: error("Google Drive -tiedostoa ei voitu kirjoittaa.")
-                val expected = tempZip.inputStream().use { digestStream(it) }
-                val actual = context.contentResolver.openInputStream(target.uri)?.use { digestStream(it) }
-                check(actual != null && expected.contentEquals(actual)) { "ZIP checksum mismatch" }
+                writeVerifiedBackup(context, tempZip, target.uri)
+                fi.vladi.valvontapoytakirja.PremiumAccess.requireCloud()
+                check(folder.findFile(displayName) == null) { "Backup appeared during transfer" }
+                check(target.renameTo(displayName)) { "Cannot publish verified ZIP backup" }
             } catch (error: Throwable) {
-                target.delete()
+                runCatching { target.delete() }
                 throw error
             }
             val pdfCount = copyPdfExportsToDrive(context, folder)
@@ -154,31 +148,8 @@ object CloudBackupManager {
                 subPath.split('/').forEach { segment ->
                     folder = folder.findFile(segment) ?: folder.createDirectory(segment) ?: error("Drive-kansiota ei voitu luoda.")
                 }
-                val existing = folder.findFile(displayName)
-                val temporaryName = if (existing == null) displayName else "pending-${java.util.UUID.randomUUID()}.pdf"
-                val target = folder.createFile("application/pdf", temporaryName)
-                    ?: error("PDF-tiedostoa ei voitu luoda Google Driveen.")
                 val sourceUri = android.content.ContentUris.withAppendedId(collection, cursor.getLong(idColumn))
-                try {
-                    context.contentResolver.openInputStream(sourceUri)?.use { input ->
-                        context.contentResolver.openOutputStream(target.uri, "w")?.use { output ->
-                            input.copyTo(output)
-                        } ?: error("PDF-tiedostoa ei voitu kirjoittaa Driveen.")
-                    } ?: error("PDF-tiedostoa ei voitu lukea.")
-                    if (existing != null) {
-                        val oldName = "previous-${java.util.UUID.randomUUID()}.pdf"
-                        check(existing.renameTo(oldName)) { "Cannot preserve previous PDF" }
-                        if (!target.renameTo(displayName)) {
-                            existing.renameTo(displayName)
-                            error("Cannot publish PDF; previous copy retained")
-                        }
-                        existing.delete()
-                    }
-                    copied++
-                } catch (error: Throwable) {
-                    target.delete()
-                    throw error
-                }
+                if (PdfArchiveSyncManager.publishBackupPdf(context, folder, displayName, sourceUri)) copied++
             }
         }
         return copied
@@ -189,6 +160,7 @@ object CloudBackupManager {
         return restoreFromUri(context, archiveUri)
     }
 
+    @Synchronized
     fun restoreFromUri(context: Context, archiveUri: Uri): String {
         val original = File(context.applicationInfo.dataDir, "files")
         recoverInterruptedRestore(original)

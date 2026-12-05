@@ -41,6 +41,33 @@ class CustomPdfExportTest {
         assertEquals("%PDF-", read(second).copyOfRange(0,5).decodeToString())
     }
 
+    @Test fun exports150PhotosWithoutReplacingThePreviousArchive() {
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val store = CustomStore(context)
+        val photo = CustomField(label = "Photo", kind = CustomKind.PHOTOS)
+        val bitmap = Bitmap.createBitmap(640, 480, Bitmap.Config.ARGB_8888)
+        val attachments = try {
+            (1..150).map { index ->
+                bitmap.eraseColor(Color.rgb(index, 20, 200))
+                store.saveBitmap(bitmap)
+            }
+        } finally {
+            bitmap.recycle()
+        }
+        val report = CustomDocument(
+            template = CustomTemplate(title = "150 photo test", sections = listOf(CustomSection(fields = listOf(photo)))),
+            attachments = mapOf(photo.id to attachments), pdfLanguage = "en"
+        )
+        store.saveDocument(report)
+        val first = exportCustomPdf(context, store, report)
+        val firstBytes = requireNotNull(context.contentResolver.openInputStream(first)).use { it.readBytes() }
+        val second = exportCustomPdf(context, store, report)
+        assertNotEquals(first, second)
+        assertArrayEquals(firstBytes, requireNotNull(context.contentResolver.openInputStream(first)).use { it.readBytes() })
+        val descriptor = requireNotNull(context.contentResolver.openFileDescriptor(second, "r"))
+        android.graphics.pdf.PdfRenderer(descriptor).use { assertTrue(it.pageCount >= 17) }
+    }
+
     @Test fun sitePackagePreservesIndividualPdfAndAddsCoverAndContents() {
         val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
         val report = fi.vladi.tarkastuspoytakirja.model.InspectionReport(

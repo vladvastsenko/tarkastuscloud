@@ -46,7 +46,10 @@ internal fun LocalBackupScreen(onBack: () -> Unit) {
         scope.launch {
             try { withContext(Dispatchers.IO) { action() }; status = l[4]; if (reload) (context as? android.app.Activity)?.recreate() }
             catch (e: CancellationException) { throw e }
-            catch (e: Exception) { status = l[5] + ": " + (e.message ?: "") }
+            catch (e: Exception) {
+                android.util.Log.w("LocalBackup", "Backup operation failed", e)
+                status = l[5]
+            }
             finally { busy = false }
         }
     }

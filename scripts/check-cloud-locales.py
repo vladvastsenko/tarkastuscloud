@@ -1,20 +1,145 @@
+"""Static Cloud locale checks; do not infer translation or PDF render quality."""
+from collections import Counter
+import argparse
 from pathlib import Path
 import re
+import sys
 import xml.etree.ElementTree as ET
-langs = set("en fi sv nb da et lv lt ru fr es it de pl".split())
-for module in ("app","tarkastus"):
-    root = Path(module)/"src/main/res"
-    for lang in sorted(langs):
-        path = root/("values" if lang=="fi" else "values-"+lang)/"strings.xml"
-        tree = ET.parse(path)
-        names = [x.attrib["name"] for x in tree.getroot() if "name" in x.attrib]
-        assert len(names)==len(set(names)), str(path)
-    print(module, "14 locale files parsed")
-base = Path("app/src/main/java/fi/vladi/valvontapoytakirja")
-for filename, count in [("CustomReportLabels.kt",36),("CustomPhotoLayout.kt",4),("CustomTemplateTransfer.kt",3)]:
-    source = (base/filename).read_text()
-    entries = dict(re.findall(r'"([a-z]{2})"\s+to\s+"([^"\n]*\|[^"\n]*)"',source))
-    assert set(entries)==langs, (filename,set(entries))
-    assert all(len(v.split("|"))==count for v in entries.values()), filename
-    print(filename, "14 language entries verified")
-print("Static locale checks passed; device UI and PDF rendering require separate tests.")
+
+ROOT = Path(__file__).resolve().parents[1]
+MODULES = ("app", "tarkastus")
+CURRENT = frozenset("en fi sv nb da et lv lt ru fr es it de pl".split())
+ADDITIONAL = frozenset("nl pt cs sk hu ro bg hr sl el uk".split())
+TARGET = CURRENT | ADDITIONAL
+QUANTITIES = {"zero", "one", "two", "few", "many", "other"}
+FORMAT = re.compile(r"%%|%n|%(?:(\d+)\$)?([-#+ 0,(<]*)\d*(?:\.\d+)?([tT][a-zA-Z]|[bBhHsScCdoxXeEfgGaA])\b")
+
+def check(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+def fields(text):
+    """Match Java/Android formatter arguments, preserving multiplicity."""
+    result = Counter()
+    implicit, last = 0, None
+    for match in FORMAT.finditer(text):
+        if match[0] in ("%%", "%n"):
+            continue
+        index, flags, kind = match.groups()
+        if "<" in flags:
+            check(last is not None, f"invalid relative formatter in {text!r}")
+            index = last
+        elif index is not None:
+            index = int(index)
+        else:
+            implicit += 1
+            index = implicit
+        last = index
+        result[index, kind] += 1
+    return result
+
+def read_xml(path):
+    root = ET.parse(path).getroot()
+    check(root.tag == "resources", f"{path}: expected resources")
+    result = {}
+    for element in root:
+        kind = element.tag
+        if kind == "item":
+            kind = element.get("type")
+        if kind not in {"string", "string-array", "plurals"}:
+            continue
+        name = element.get("name")
+        key = (kind, name)
+        check(name and key not in result, f"{path}: missing or duplicate key {key}")
+        if element.get("translatable") == "false":
+            result[key] = None
+        elif kind == "string":
+            result[key] = {"value": "".join(element.itertext())}
+        else:
+            entries = {}
+            for i, item in enumerate(element):
+                quantity = item.get("quantity") if kind == "plurals" else i
+                check(item.tag == "item" and quantity not in entries, f"{path}: bad item in {name}")
+                entries[quantity] = "".join(item.itertext())
+            if kind == "plurals":
+                check("other" in entries and entries.keys() <= QUANTITIES, f"{path}: invalid plurals {name}")
+            result[key] = entries
+    return result
+
+def compare(base, candidate, path):
+    expected = {key for key, value in base.items() if value is not None}
+    check(candidate.keys() == expected,
+          f"{path}: missing {sorted(expected - candidate.keys())}; extra {sorted(candidate.keys() - expected)}")
+    for key, variants in candidate.items():
+        check(variants is not None, f"{path}: marked non-translatable: {key}")
+        original = base[key]
+        if key[0] != "plurals":
+            check(variants.keys() == original.keys(), f"{path}: changed array length: {key}")
+        for variant, value in variants.items():
+            reference = original[variant] if variant in original else original["other"]
+            check(not reference.strip() or bool(value.strip()), f"{path}: blank {key}/{variant}")
+            check(fields(reference) == fields(value), f"{path}: formatter mismatch {key}/{variant}")
+    return len(expected)
+
+PLAY = {
+    "en": "en-GB", "fi": "fi-FI", "ru": "ru-RU", "et": "et", "sv": "sv-SE",
+    "nb": "no-NO", "da": "da-DK", "it": "it-IT", "fr": "fr-FR", "es": "es-ES",
+    "de": "de-DE", "pl": "pl-PL", "lt": "lt", "lv": "lv",
+    "nl": "nl-NL", "pt": "pt-PT", "cs": "cs-CZ", "sk": "sk", "hu": "hu-HU",
+    "ro": "ro", "bg": "bg", "hr": "hr", "sl": "sl", "el": "el-GR", "uk": "uk",
+}
+
+def check_play_drafts():
+    check(PLAY.keys() == TARGET, "Play drafts do not match expansion locales")
+    base = ROOT / "docs/google-play/localization"
+    limits = {"title.txt": 30, "short-description.txt": 80, "full-description.txt": 4000}
+    for code, locale in PLAY.items():
+        for filename, limit in limits.items():
+            value = (base / locale / filename).read_text(encoding="utf-8").rstrip("\n")
+            check(bool(value.strip()) and len(value) <= limit, f"Play {locale}/{filename}: {len(value)} chars")
+        lines = (base / locale / "screenshot-headlines.txt").read_text(encoding="utf-8").splitlines()
+        check(len(lines) == (5 if code in ADDITIONAL else 8) and all(line.strip() for line in lines),
+              f"Play {locale}: missing screenshot headlines")
+    print(f"Google Play: {len(PLAY)} draft locales, field limits and headline count verified")
+
+def main(require_all):
+    source = ROOT / "tarkastus/src/main/java/fi/vladi/tarkastuspoytakirja/AppLanguage.kt"
+    registry = source.read_text(encoding="utf-8").split("val options", 1)[1].split("val supported", 1)[0]
+    codes = re.findall(r'"([a-z]{2})"\s+to\s+"', registry)
+    active = set(codes)
+    check(len(codes) == len(active) and CURRENT <= active <= TARGET, f"invalid active locale registry: {codes}")
+    check(not require_all or active == TARGET, f"activation incomplete: {sorted(TARGET - active)}")
+    for module in MODULES:
+        root = ROOT / module / "src/main/res"
+        base = read_xml(root / "values/strings.xml")
+        staged = 0
+        for language in sorted(TARGET - {"fi"}):
+            packaged = root / f"values-{language}/strings.xml"
+            draft = ROOT / f"localization/staged/{language}/{module}/strings.xml"
+            # Android may expose packaged resources independently of our picker.
+            check(packaged.is_file() == (language in active), f"{packaged}: packaging disagrees with locale registry")
+            if language in active:
+                compare(base, read_xml(packaged), packaged)
+            if draft.is_file():
+                compare(base, read_xml(draft), draft)
+                staged += 1
+        print(f"{module}: {len(base)} base keys, {len(active)} packaged locales, {staged} validated drafts")
+    base = ROOT / "app/src/main/java/fi/vladi/valvontapoytakirja"
+    dictionaries = (("CustomReportLabels.kt", 36), ("CustomPhotoLayout.kt", 4), ("CustomTemplateTransfer.kt", 3))
+    for filename, count in dictionaries:
+        source = (base / filename).read_text(encoding="utf-8")
+        rows = re.findall(r'"([a-z]{2})"\s+to\s+"([^"\n]*\|[^"\n]*)"', source)
+        entries = dict(rows)
+        check(len(rows) == len(entries) and active <= entries.keys() <= TARGET,
+              f"{filename}: active locale coverage mismatch")
+        check(all(len(v.split("|")) == count for v in entries.values()), f"{filename}: wrong field count")
+    check_play_drafts()
+    print("Static locale checks passed; semantic review and native PDF/device rendering are separate.")
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--require-all", action="store_true", help="fail unless all 25 languages are active")
+    try:
+        main(parser.parse_args().require_all)
+    except (ValueError, ET.ParseError, OSError) as exc:
+        sys.exit(str(exc))

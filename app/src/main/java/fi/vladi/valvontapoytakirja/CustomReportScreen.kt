@@ -1,5 +1,7 @@
 package fi.vladi.valvontapoytakirja
 
+import fi.vladi.tarkastuspoytakirja.storage.LegacyPdfExportDialog
+import fi.vladi.tarkastuspoytakirja.storage.sharePdf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
@@ -13,6 +15,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import fi.vladi.tarkastuspoytakirja.AppLanguage
 
@@ -87,6 +90,9 @@ internal fun CustomReportScreen(onBack: () -> Unit) {
         template = next
         enqueue({ store.saveTemplate(next); store.rememberEditor("t:" + next.id) }, key = "template:" + next.id)
     }
+    var legacyPdfUri by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<android.net.Uri?>(null) }
+    LegacyPdfExportDialog(legacyPdfUri) { legacyPdfUri = null }
+    var lastExport by remember { mutableStateOf<Pair<String, android.net.Uri>?>(null) }
     var busy by remember { mutableStateOf(false) }
     var imports by remember { mutableStateOf(0) }
     var deletion by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
@@ -211,13 +217,24 @@ internal fun CustomReportScreen(onBack: () -> Unit) {
                 if (!valid()) message = l[22] else {
                     busy = true
                     scope.launch {
-                        try { withContext(Dispatchers.IO) { exportCustomPdf(context, store, d) }; message = l[23] }
+                        try {
+                            val uri = withContext(Dispatchers.IO) { exportCustomPdf(context, store, d) }
+                            lastExport = d.id to uri
+                            if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) legacyPdfUri = uri
+                            message = l[23]
+                        }
                         catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
                         catch (e: Exception) { android.util.Log.e("CustomReport", "PDF export failed", e); message = fi.vladi.tarkastuspoytakirja.pdfProgressText(language).error }
                         finally { busy = false }
                     }
                 }
             }) { Text(l[15]) }
+            lastExport?.takeIf { it.first == d.id }?.second?.let { uri ->
+                OutlinedButton(onClick = {
+                    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) legacyPdfUri = uri
+                    else context.sharePdf(uri)
+                }) { Text(stringResource(fi.vladi.tarkastuspoytakirja.R.string.share_report)) }
+            }
         } else if (t != null) {
             OutlinedTextField(t.title, { updateTemplate(t.copy(title = it)) }, label = { Text(l[4]) }, modifier = Modifier.fillMaxWidth())
             for ((si, section) in t.sections.withIndex()) key(section.id) {

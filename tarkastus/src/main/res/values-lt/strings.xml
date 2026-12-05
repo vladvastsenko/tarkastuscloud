@@ -127,4 +127,6 @@
     <string name="new_site_heading">NAUJAS OBJEKTAS</string>
     <string name="site_details_heading">OBJEKTO DUOMENYS</string>
     <string name="pro_document_title">Dokumento pavadinimas (neprivalomas)</string>
+    <string name="legacy_pdf_save">Išsaugoti PDF</string>
+    <string name="legacy_pdf_save_message">Išsaugokite PDF už programos ribų, kad failas liktų pašalinus programą.</string>
 </resources>

@@ -127,4 +127,6 @@
     <string name="new_site_heading">NEUES OBJEKT</string>
     <string name="site_details_heading">OBJEKTDETAILS</string>
     <string name="pro_document_title">Eigener Dokumenttitel (optional)</string>
+    <string name="legacy_pdf_save">PDF speichern</string>
+    <string name="legacy_pdf_save_message">Speichern Sie die PDF-Datei außerhalb der App, damit sie nach der Deinstallation erhalten bleibt.</string>
 </resources>

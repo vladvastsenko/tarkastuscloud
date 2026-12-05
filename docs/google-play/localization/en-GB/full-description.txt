@@ -1,0 +1,9 @@
+Turn on-site findings into a report before you leave. Tarkastus Cloud is built for independent inspectors, supervisors and small teams, whether you document construction work, properties, equipment or service visits.
+
+Record findings and defects, attach photos from your camera or gallery, and mark the details that need attention. Add a floor plan to show where a finding belongs. Save your own templates for recurring checks and reuse client or site details across reports.
+
+Search saved reports, bring together reports for a site in one PDF, and share the finished document. Choose the app and PDF report languages independently.
+
+Report editing, PDF export and local ZIP backups are free. Use guest mode to prepare and save reports on your device without an account.
+
+Premium only adds teamwork through a shared Google Drive folder, Google Drive sync and an ad-free experience. All other features, including reports, PDF export and local ZIP backups, are free.

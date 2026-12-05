@@ -1,3 +1,9 @@
-# Premium verification (not deployed)
-Node 22 Firebase callable verifyPremium, europe-west1. Configure dedicated service account with Play subscription read/acknowledge permissions and ADC; never commit credentials. Deploy only to tarkastus-cloud-universal after Play product setup. Callable takes purchaseToken; authenticated Firebase UID is obtained from the request, not the body. Client must hash UID with SHA-256 hex at checkout. Result is a short-lived entitlement, not a billing expiry display. Before enabling checkout, implement client refresh, account-switch invalidation, rate limiting/App Check, persistent purchase association and RTDN reconciliation, test purchase handling, deployment configuration and end-to-end tests. No client integration or deployment yet.
-Run npm install and npm test in this directory.
+# Tarkastus Cloud Premium verification
+
+The Node.js 22 functions target `tarkastus-cloud` in `europe-west1`. Production deployment status is tracked in the [Firebase audit guide](../docs/FIREBASE_CLOUD.md).
+
+Use `npm ci`, `npm test`, and `npm audit --omit=dev` with the committed lockfile. The tests cover the server's entitlement policy, registration claims and deletion cleanup. Test the live purchase and account flows separately using licensed test accounts after approval.
+
+`verifyPremium` reads the authenticated Firebase UID and validates the subscription with the Google Play Developer API. The client sends the purchase token and uses a SHA-256 hex account or registration-session identifier in Play Billing. The returned entitlement is short-lived. The server requires App Check for callable flows and uses Application Default Credentials for Play subscription reads and acknowledgement. Use a dedicated deploy-time identity, configure `GOOGLE_WEB_CLIENT_ID` for the Cloud OAuth client, and keep credentials out of Git.
+
+Before enabling checkout, verify binding across account switches and reinstalls, pending purchases, acknowledgement, cancellation, expiry, refund and cleanup. Test deletion with an individual Firebase user deletion so the Auth trigger runs. Production Firebase changes and real checkout require separate approval.

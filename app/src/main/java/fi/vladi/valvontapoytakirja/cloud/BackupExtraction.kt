@@ -20,7 +20,7 @@ internal fun extractBackup(input: InputStream, staging: File, maxEntries: Int = 
             }
         }
         ZipFile(archive).use { zip ->
-            require(zip.size() in 2..maxEntries)
+            require(zip.size() in 1..maxEntries)
             val seen = hashSetOf<String>()
             var manifest = false
             var total = 0L

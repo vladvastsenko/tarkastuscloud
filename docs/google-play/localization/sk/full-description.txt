@@ -1,0 +1,9 @@
+Od obhliadky po odovzdanie: zaznamenajte zistenia priamo na mieste a v aplikácii Tarkastus Cloud z nich vytvorte prehľadný protokol vo formáte PDF. Aplikácia je určená technikom, inšpektorom, stavbyvedúcim a menším tímom v stavebníctve aj v iných odboroch.
+
+• Použite pripravený formulár alebo si vytvorte vlastnú šablónu.
+• Pridajte fotografie a pôdorysy. Označte miesto zistenia a doplňte komentár.
+• Usporiadajte protokoly podľa zákazníka a objektu, vyhľadajte staršie záznamy a spojte protokoly z jedného objektu.
+• Pred uložením či zdieľaním si pozrite náhľad PDF. Jazyk aplikácie a jazyk protokolu nastavíte samostatne.
+
+Zadarmo s reklamami: tvorba protokolov, export do PDF, lokálne zálohy ZIP a obnova zo zálohy.
+Premium: tímová spolupráca, synchronizácia cez Disk Google a používanie bez reklám.

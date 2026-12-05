@@ -1,0 +1,9 @@
+Gjør observasjoner fra befaringen om til en ferdig rapport mens du er på stedet. Tarkastus Cloud passer for selvstendig næringsdrivende, kontrollører, arbeidsledere og små team som dokumenterer byggearbeid, eiendommer, utstyr eller servicebesøk.
+
+Registrer observasjoner og avvik, legg til bilder fra kameraet eller galleriet og marker detaljer som bør undersøkes. Legg ved en plantegning for å vise hvor funnet ble gjort. Bruk egne maler ved gjentatte kontroller, og hent inn kunde- eller prosjektopplysninger du har lagret tidligere.
+
+Søk i de lagrede rapportene, samle rapporter for samme prosjekt i én PDF og del dokumentet. Du kan velge språk for appen og PDF-rapporten hver for seg.
+
+Det er gratis å opprette rapporter, eksportere PDF-er og ta lokale ZIP-sikkerhetskopier. Du kan rapportere lokalt i gjestemodus uten konto.
+
+Premium gir kun samarbeid via en delt Google Drive-mappe, synkronisering med Google Drive og bruk uten annonser. Alle andre funksjoner, inkludert rapporter, PDF-eksport og lokale ZIP-sikkerhetskopier, er gratis.

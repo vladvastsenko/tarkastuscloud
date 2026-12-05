@@ -8,6 +8,7 @@ plugins {
 
 val preview = providers.gradleProperty("offlinePreview").orNull == "true"
 if (!preview) apply(plugin = "com.google.gms.google-services")
+val arm64Only = providers.gradleProperty("arm64Only").orNull == "true"
 val productionAds = !preview && providers.gradleProperty("productionAds").orNull == "true"
 
 val cloudKeystorePath = System.getenv("CLOUD_KEYSTORE_PATH")
@@ -20,6 +21,7 @@ android {
 
     defaultConfig {
         applicationId = "fi.vladi.tarkastuscloud"
+        if (arm64Only) ndk { abiFilters.add("arm64-v8a") }
         minSdk = 26
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         targetSdk = 36
