@@ -16,11 +16,10 @@ class CloudLaunchGreetingTest {
         assertEquals(0L, CloudLaunchGreeting.remaining(deadline, 4_000L))
     }
 
-    @Test fun usesLocalDayPartAndOnlyAnUnambiguousName() {
-        assertEquals("Влад", CloudLaunchGreeting.firstName("  Влад Вастсенко ", listOf("Alex")))
-        assertEquals("Vlad", CloudLaunchGreeting.firstName("", listOf("Vlad Vastsenko")))
-        assertEquals("", CloudLaunchGreeting.firstName("", listOf("Vlad", "Alex")))
-        assertEquals("", CloudLaunchGreeting.firstName("", emptyList()))
+    @Test fun usesLocalDayPartAndOnlyThePersonalName() {
+        assertEquals("Влад", CloudLaunchGreeting.firstName("  Влад Вастсенко "))
+        assertEquals("Vlad", CloudLaunchGreeting.firstName("Vlad Vastsenko"))
+        assertEquals("", CloudLaunchGreeting.firstName(""))
         assertEquals("Добрый вечер, Влад", CloudLaunchGreeting.message("ru", 18, "Влад"))
         assertEquals("Good evening", CloudLaunchGreeting.message("en", 4, ""))
         assertEquals("Good morning", CloudLaunchGreeting.message("en", 5, ""))

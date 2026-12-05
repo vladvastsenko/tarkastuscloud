@@ -78,9 +78,8 @@ internal object CloudLaunchGreeting {
     fun remaining(deadline: Long, elapsedNow: Long): Long =
         (deadline - elapsedNow).coerceIn(0L, DURATION_MS)
 
-    fun firstName(preferred: String, profiles: List<String>): String =
-        preferred.ifBlank { profiles.singleOrNull().orEmpty() }
-            .trim().takeWhile { !it.isWhitespace() && !it.isISOControl() }
+    fun firstName(personalName: String): String =
+        personalName.trim().takeWhile { !it.isWhitespace() && !it.isISOControl() }
 
     fun message(language: String, hour: Int, firstName: String): String {
         val parts = translations[language] ?: translations.getValue("en")
@@ -101,10 +100,7 @@ internal fun CloudLaunchGreetingScreen(language: String) {
     LaunchedEffect(context) {
         name = withContext(Dispatchers.IO) {
             runCatching {
-                val repository = ReportRepository(context)
-                val preferred = repository.loadSettings().inspectorName
-                val profiles = if (preferred.isBlank()) repository.listInspectors().map { it.name } else emptyList()
-                CloudLaunchGreeting.firstName(preferred, profiles)
+                CloudLaunchGreeting.firstName(ReportRepository(context).loadSettings().inspectorName)
             }.getOrDefault("")
         }
     }

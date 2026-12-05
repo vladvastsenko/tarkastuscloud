@@ -5,7 +5,6 @@ import android.content.Intent
 import android.graphics.BitmapFactory
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -94,7 +93,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
         if (!BuildConfig.OFFLINE_PREVIEW && BuildConfig.PREMIUM_CHECKOUT_ENABLED) {
             com.google.firebase.appcheck.FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
                 com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory.getInstance()
@@ -117,6 +115,17 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 }
                 val timeRemaining = CloudLaunchGreeting.remaining(greetingDeadline, android.os.SystemClock.elapsedRealtime())
                 if (timeRemaining > 0) {
+                    DisposableEffect(window) {
+                        val bars = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+                        val originalBehavior = bars.systemBarsBehavior
+                        val types = androidx.core.view.WindowInsetsCompat.Type.systemBars()
+                        bars.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                        bars.hide(types)
+                        onDispose {
+                            bars.show(types)
+                            bars.systemBarsBehavior = originalBehavior
+                        }
+                    }
                     CloudLaunchGreetingScreen(AppLanguage.selected(this@MainActivity))
                     LaunchedEffect(greetingDeadline) {
                         delay(CloudLaunchGreeting.remaining(greetingDeadline, android.os.SystemClock.elapsedRealtime()))
@@ -130,10 +139,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                         }
                     } else {
                         // Show after language selection and before auth or advertising UI.
-                        // Continue without opting out dismisses it for this activity session only.
+                        // Once acknowledged, the guide remains available from Help.
                         var guideContinued by rememberSaveable { mutableStateOf(false) }
-                        val guideSuppressed = remember { GuideReminderPreferences.isSuppressed(this@MainActivity) }
-                        if (!guideContinued && !guideSuppressed) {
+                        val guideAcknowledged = remember { GuideReminderPreferences.isAcknowledged(this@MainActivity) }
+                        if (!guideContinued && !guideAcknowledged) {
                             FirstLaunchGuideDialog(onContinue = { guideContinued = true })
                         } else {
                             val consent = remember { if (BuildConfig.OFFLINE_PREVIEW) null else AdConsentManager(this@MainActivity) }

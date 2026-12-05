@@ -7,6 +7,8 @@ on:
       - 'app/src/main/java/fi/vladi/valvontapoytakirja/MainActivity.kt'
       - 'app/src/main/java/fi/vladi/valvontapoytakirja/CloudLaunchGreeting.kt'
       - 'app/src/test/java/fi/vladi/valvontapoytakirja/CloudLaunchGreetingTest.kt'
+      - 'app/src/main/java/fi/vladi/valvontapoytakirja/FirstLaunchGuideDialog.kt'
+      - 'app/src/test/java/fi/vladi/valvontapoytakirja/GuideReminderTest.kt'
 permissions:
   contents: read
 jobs:
@@ -24,4 +26,4 @@ jobs:
       - name: Install Android SDK Platform 36
         run: sdkmanager 'platforms;android-36'
       - name: Compile and run greeting tests in offline configuration
-        run: gradle :app:compileDebugKotlin :app:testDebugUnitTest --tests '*.CloudLaunchGreetingTest' --no-daemon -PofflinePreview=true
+        run: gradle :app:compileDebugKotlin :app:testDebugUnitTest --tests '*.CloudLaunchGreetingTest' --tests '*.GuideReminderTest' --no-daemon -PofflinePreview=true
