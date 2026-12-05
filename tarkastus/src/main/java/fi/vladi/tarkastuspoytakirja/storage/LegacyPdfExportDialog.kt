@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.provider.DocumentsContract
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -57,22 +58,13 @@ internal fun PdfExportDialog(uri: Uri?, suggestedName: String, onDismiss: () -> 
         if (target != null) scope.launch {
             copying = true
             try {
-                check(target != uri)
-                withContext(Dispatchers.IO) {
-                    val resolver = context.contentResolver
-                    val source = checkNotNull(resolver.openInputStream(uri))
-                    source.use { input ->
-                        checkNotNull(resolver.openOutputStream(target, "wt")).use { output ->
-                            check(input.copyTo(output) > 0)
-                        }
-                    }
-                }
+                withContext(Dispatchers.IO) { copyToNewPdfDocument(context, uri, target) }
                 onDismiss()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
                 android.util.Log.w("PdfArchive", "Could not save an external PDF copy", error)
-                Toast.makeText(context, pdfArchiveFailureMessage(context), Toast.LENGTH_LONG).show()
+                Toast.makeText(context, pdfCopyFailureMessage(context), Toast.LENGTH_LONG).show()
             } finally {
                 copying = false
             }
@@ -90,7 +82,7 @@ internal fun PdfExportDialog(uri: Uri?, suggestedName: String, onDismiss: () -> 
                     destination.launch(suggestedName)
                 } catch (_: android.content.ActivityNotFoundException) {
                     pickerOpen = false
-                    Toast.makeText(context, pdfArchiveFailureMessage(context), Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, pdfCopyFailureMessage(context), Toast.LENGTH_LONG).show()
                 }
             }) {
                 Text(stringResource(R.string.legacy_pdf_save))
@@ -105,4 +97,31 @@ internal fun PdfExportDialog(uri: Uri?, suggestedName: String, onDismiss: () -> 
             }
         }
     )
+}
+
+
+/** Call only for a newly created ACTION_CREATE_DOCUMENT result, never for a selected input. */
+private fun copyToNewPdfDocument(context: Context, source: Uri, target: Uri) {
+    check(source != target)
+    val resolver = context.contentResolver
+    try {
+        checkNotNull(resolver.openInputStream(source)).use { input ->
+            checkNotNull(resolver.openOutputStream(target, "wt")).use { output ->
+                check(input.copyTo(output) > 0)
+            }
+        }
+    } catch (failure: Exception) {
+        // Only the new picker destination may be removed, and only if its provider permits it.
+        // Perform cleanup in the same worker operation as the write, never after a successful close.
+        runCatching {
+            if (DocumentsContract.isDocumentUri(context, target)) {
+                val column = DocumentsContract.Document.COLUMN_FLAGS
+                val deletable = resolver.query(target, arrayOf(column), null, null, null)?.use {
+                    it.moveToFirst() && (it.getInt(0) and DocumentsContract.Document.FLAG_SUPPORTS_DELETE) != 0
+                } == true
+                if (deletable) DocumentsContract.deleteDocument(resolver, target)
+            }
+        }
+        throw failure
+    }
 }

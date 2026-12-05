@@ -8,6 +8,7 @@ on:
       - 'tarkastus/src/main/java/fi/vladi/tarkastuspoytakirja/MainActivity.kt'
       - 'tarkastus/src/main/java/fi/vladi/tarkastuspoytakirja/pdf/PdfFileNames.kt'
       - 'tarkastus/src/main/java/fi/vladi/tarkastuspoytakirja/storage/LegacyPdfExportDialog.kt'
+      - 'tarkastus/src/main/java/fi/vladi/tarkastuspoytakirja/storage/PdfArchiveMessages.kt'
 permissions:
   contents: read
 jobs:
