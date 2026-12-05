@@ -14,10 +14,7 @@ import fi.vladi.tarkastuspoytakirja.AppLanguage
 internal fun CustomField.gridColumns() = photoColumns.coerceIn(1,4)
 internal fun CustomField.gridRows() = photoRows.coerceIn(1,6)
 
-@Composable
-internal fun CustomPhotoLayout(f: CustomField, onChange: (CustomField)->Unit) {
-    val language = AppLanguage.selected(LocalContext.current)
-    val labels = (mapOf(
+internal fun customPhotoLabels(language: String): List<String> = (mapOf(
         "en" to "Columns|Rows|Separate photo pages|Photos per page",
         "fi" to "Sarakkeet|Rivit|Erilliset kuvasivut|Kuvia sivulla",
         "sv" to "Kolumner|Rader|Separata fotosidor|Foton per sida",
@@ -31,8 +28,24 @@ internal fun CustomPhotoLayout(f: CustomField, onChange: (CustomField)->Unit) {
         "es" to "Columnas|Filas|Páginas de fotos separadas|Fotos por página",
         "it" to "Colonne|Righe|Pagine foto separate|Foto per pagina",
         "de" to "Spalten|Zeilen|Separate Fotoseiten|Fotos pro Seite",
-        "pl" to "Kolumny|Wiersze|Oddzielne strony zdjęć|Zdjęcia na stronie"
+        "pl" to "Kolumny|Wiersze|Oddzielne strony zdjęć|Zdjęcia na stronie",
+        "nl" to "Kolommen|Rijen|Aparte fotopagina’s|Foto’s per pagina",
+        "pt" to "Colunas|Linhas|Páginas separadas para fotografias|Fotografias por página",
+        "cs" to "Sloupce|Řádky|Samostatné stránky s fotografiemi|Fotografie na stránku",
+        "sk" to "Stĺpce|Riadky|Samostatné strany s fotografiami|Fotografie na stranu",
+        "hu" to "Oszlopok|Sorok|Külön fényképoldalak|Fényképek oldalanként",
+        "ro" to "Coloane|Rânduri|Pagini separate pentru fotografii|Fotografii pe pagină",
+        "bg" to "Колони|Редове|Отделни страници за снимки|Снимки на страница",
+        "hr" to "Stupci|Retci|Zasebne stranice za fotografije|Fotografije po stranici",
+        "sl" to "Stolpci|Vrstice|Ločene strani za fotografije|Fotografije na stran",
+        "el" to "Στήλες|Γραμμές|Ξεχωριστές σελίδες φωτογραφιών|Φωτογραφίες ανά σελίδα",
+        "uk" to "Стовпці|Рядки|Окремі сторінки для фотографій|Фотографій на сторінці",
     )[language] ?: "Columns|Rows|Separate photo pages|Photos per page").split("|")
+
+@Composable
+internal fun CustomPhotoLayout(f: CustomField, onChange: (CustomField)->Unit) {
+    val language = AppLanguage.selected(LocalContext.current)
+    val labels = customPhotoLabels(language)
     val cols = f.gridColumns()
     val rows = f.gridRows()
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

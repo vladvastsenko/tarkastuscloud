@@ -105,22 +105,44 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             setContent { MaterialTheme { Box(Modifier.fillMaxSize().safeDrawingPadding()) { RecoveryScreen(File(applicationInfo.dataDir, "files")) { recreate() } } } }
             return
         }
+        val languageChosen = AppLanguage.hasSelection(this)
         setContent {
             MaterialTheme(colorScheme = fi.vladi.tarkastuspoytakirja.TarkastusBlueColors) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), color = MaterialTheme.colorScheme.background) {
-                    var languageChosen by remember { mutableStateOf(AppLanguage.hasSelection(this@MainActivity)) }
+                var greetingDeadline by rememberSaveable {
+                    mutableStateOf(CloudLaunchGreeting.deadline(
+                        languageChosen, savedInstanceState != null, android.os.SystemClock.elapsedRealtime()
+                    ))
+                }
+                val timeRemaining = CloudLaunchGreeting.remaining(greetingDeadline, android.os.SystemClock.elapsedRealtime())
+                if (timeRemaining > 0) {
+                    DisposableEffect(window) {
+                        val bars = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+                        val originalBehavior = bars.systemBarsBehavior
+                        val types = androidx.core.view.WindowInsetsCompat.Type.systemBars()
+                        bars.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                        bars.hide(types)
+                        onDispose {
+                            bars.show(types)
+                            bars.systemBarsBehavior = originalBehavior
+                        }
+                    }
+                    CloudLaunchGreetingScreen(AppLanguage.selected(this@MainActivity))
+                    LaunchedEffect(greetingDeadline) {
+                        delay(CloudLaunchGreeting.remaining(greetingDeadline, android.os.SystemClock.elapsedRealtime()))
+                        greetingDeadline = 0L
+                    }
+                } else Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), color = MaterialTheme.colorScheme.background) {
                     if (!languageChosen) {
                         FirstLaunchLanguageScreen { language ->
                             AppLanguage.save(this@MainActivity, language)
-                            languageChosen = true
                             recreate()
                         }
                     } else {
                         // Show after language selection and before auth or advertising UI.
-                        // Continue without opting out dismisses it for this activity session only.
+                        // Once acknowledged, the guide remains available from Help.
                         var guideContinued by rememberSaveable { mutableStateOf(false) }
-                        val guideSuppressed = remember { GuideReminderPreferences.isSuppressed(this@MainActivity) }
-                        if (!guideContinued && !guideSuppressed) {
+                        val guideAcknowledged = remember { GuideReminderPreferences.isAcknowledged(this@MainActivity) }
+                        if (!guideContinued && !guideAcknowledged) {
                             FirstLaunchGuideDialog(onContinue = { guideContinued = true })
                         } else {
                             val consent = remember { if (BuildConfig.OFFLINE_PREVIEW) null else AdConsentManager(this@MainActivity) }
