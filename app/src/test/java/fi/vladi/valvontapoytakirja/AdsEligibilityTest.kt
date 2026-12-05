@@ -37,7 +37,7 @@ class AdsEligibilityTest {
     }
 
     @Test fun unavailablePrivacyMessageCoversAllLanguages() {
-        assertEquals(AppLanguage.supported, adPrivacyUnavailable.keys)
+        assertTrue(adPrivacyUnavailable.keys.containsAll(AppLanguage.supported))
         assertTrue(adPrivacyUnavailable.values.all(String::isNotBlank))
     }
 }

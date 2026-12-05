@@ -1,5 +1,6 @@
 package fi.vladi.valvontapoytakirja
 
+import fi.vladi.tarkastuspoytakirja.AppLanguage
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -8,7 +9,9 @@ class EntryLanguageTest {
     private val existing = setOf("en", "fi", "sv", "nb", "da", "et", "lv", "lt", "ru", "fr", "es", "it", "de", "pl")
 
     @Test fun plannedLanguagesHaveCompleteGuideAndPrivacyText() {
+        assertEquals(existing, AppLanguage.supported)
         assertEquals(existing + planned, guideReminderTranslations.keys)
+        assertEquals(existing + planned, adPrivacyUnavailable.keys)
         for (locale in existing + planned) {
             val guide = guideReminderLabel(locale)
             assertTrue(locale, listOf(guide.title, guide.message, guide.open, guide.proceed, guide.linkError).all { it.isNotBlank() })
