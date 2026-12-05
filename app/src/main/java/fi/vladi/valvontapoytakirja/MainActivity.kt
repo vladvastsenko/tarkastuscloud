@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.BitmapFactory
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -93,6 +94,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         if (!BuildConfig.OFFLINE_PREVIEW && BuildConfig.PREMIUM_CHECKOUT_ENABLED) {
             com.google.firebase.appcheck.FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
                 com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory.getInstance()
@@ -105,14 +107,25 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             setContent { MaterialTheme { Box(Modifier.fillMaxSize().safeDrawingPadding()) { RecoveryScreen(File(applicationInfo.dataDir, "files")) { recreate() } } } }
             return
         }
+        val languageChosen = AppLanguage.hasSelection(this)
         setContent {
             MaterialTheme(colorScheme = fi.vladi.tarkastuspoytakirja.TarkastusBlueColors) {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), color = MaterialTheme.colorScheme.background) {
-                    var languageChosen by remember { mutableStateOf(AppLanguage.hasSelection(this@MainActivity)) }
+                var greetingDeadline by rememberSaveable {
+                    mutableStateOf(CloudLaunchGreeting.deadline(
+                        languageChosen, savedInstanceState != null, android.os.SystemClock.elapsedRealtime()
+                    ))
+                }
+                val timeRemaining = CloudLaunchGreeting.remaining(greetingDeadline, android.os.SystemClock.elapsedRealtime())
+                if (timeRemaining > 0) {
+                    CloudLaunchGreetingScreen(AppLanguage.selected(this@MainActivity))
+                    LaunchedEffect(greetingDeadline) {
+                        delay(CloudLaunchGreeting.remaining(greetingDeadline, android.os.SystemClock.elapsedRealtime()))
+                        greetingDeadline = 0L
+                    }
+                } else Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), color = MaterialTheme.colorScheme.background) {
                     if (!languageChosen) {
                         FirstLaunchLanguageScreen { language ->
                             AppLanguage.save(this@MainActivity, language)
-                            languageChosen = true
                             recreate()
                         }
                     } else {
