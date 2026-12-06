@@ -2,6 +2,9 @@ package fi.vladi.tarkastuspoytakirja
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -19,12 +22,12 @@ internal fun ReportCollectionScreen(reports: List<InspectionReport>, busy: Boole
     onBack: () -> Unit, onCreate: (List<InspectionReport>) -> Unit) {
     val language = AppLanguage.selected(LocalContext.current)
     val l = reportCollectionLabels(language)
-    val groups = remember(reports) { reports.groupBy(ReportCollection::key) }
+    val groups = remember(reports) { ReportCollection.groups(reports) }
     var selectedSite by remember { mutableStateOf<ReportCollection.SiteKey?>(null) }
     var expanded by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf(emptyList<String>()) }
     val candidates = selectedSite?.let { groups[it] }.orEmpty()
-    val chosen = selected.mapNotNull { id -> candidates.firstOrNull { it.id == id } }
+    val chosen = ReportCollection.orderedSelection(candidates, selected)
     fun siteLabel(report: InspectionReport): String =
         listOf(report.customerName, report.siteName, report.siteAddress).filter { it.isNotBlank() }
             .distinct().joinToString(" · ").ifBlank { ReportTypes.title(report, language) + " · " + report.inspectionDate }
@@ -42,11 +45,11 @@ internal fun ReportCollectionScreen(reports: List<InspectionReport>, busy: Boole
         Text(l.customer + " / " + l.site)
         Box {
             OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
-                Text(candidates.firstOrNull()?.let(::siteLabel) ?: (l.site + " ▾"))
+                Text(candidates.firstOrNull()?.let { siteLabel(it) + " (${candidates.size})" } ?: (l.site + " ▾"))
             }
             DropdownMenu(expanded, { expanded = false }) {
                 groups.forEach { (key, items) ->
-                    DropdownMenuItem(text = { Text(siteLabel(items.first())) }, onClick = {
+                    DropdownMenuItem(text = { Text(siteLabel(items.first()) + " (${items.size})") }, onClick = {
                         expanded = false; selectedSite = key; selected = emptyList()
                     })
                 }
@@ -63,12 +66,22 @@ internal fun ReportCollectionScreen(reports: List<InspectionReport>, busy: Boole
                 val index = selected.indexOf(report.id)
                 Card(Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = index >= 0, enabled = !busy, onCheckedChange = { checked ->
-                            selected = if (checked) (selected + report.id).distinct() else selected.filterNot { it == report.id }
-                        })
-                        Column(Modifier.weight(1f)) {
-                            Text((if (index >= 0) "${index + 1}. " else "") + ReportTypes.title(report, language))
-                            Text(report.inspectionDate, style = MaterialTheme.typography.bodySmall)
+                        Row(
+                            Modifier.weight(1f).heightIn(min = 48.dp)
+                                .testTag("report-collection-choice-${report.id}")
+                                .toggleable(value = index >= 0, enabled = !busy, role = Role.Checkbox,
+                                    onValueChange = { checked ->
+                                        selected = if (checked) (selected + report.id).distinct()
+                                            else selected.filterNot { it == report.id }
+                                    }).padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Checkbox(checked = index >= 0, enabled = !busy, onCheckedChange = null)
+                            Column(Modifier.weight(1f)) {
+                                Text((if (index >= 0) "${index + 1}. " else "") + ReportTypes.title(report, language))
+                                Text(report.inspectionDate, style = MaterialTheme.typography.bodySmall)
+                            }
                         }
                         if (index >= 0) {
                             TextButton(onClick = { move(report.id, -1) }, enabled = !busy && index > 0) { Text("↑") }

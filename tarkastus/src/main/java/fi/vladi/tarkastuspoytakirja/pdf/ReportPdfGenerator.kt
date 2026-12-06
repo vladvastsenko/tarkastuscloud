@@ -67,10 +67,10 @@ object ReportPdfGenerator {
     }
 
     /** Regenerate selected reports as vector PDF pages without altering saved reports or prior exports. */
-    fun generateCollection(context: Context, reports: List<InspectionReport>, settings: AppSettings, language: String): File {
+    fun generateCollection(context: Context, reports: List<InspectionReport>, settings: AppSettings,
+        language: String, available: List<InspectionReport>? = null): File {
         val collection = fi.vladi.tarkastuspoytakirja.model.ReportCollection
-        require(reports.isNotEmpty() && reports.map { it.id }.distinct().size == reports.size)
-        require(reports.map(collection::key).distinct().size == 1) { "Select reports from a single site" }
+        require(collection.canCombine(reports, available)) { "Select distinct reports from a single site" }
         val labels = fi.vladi.tarkastuspoytakirja.reportCollectionLabels(language)
         val reportLanguages = reports.map { it.pdfLanguage.ifBlank { language } }
         val counts = reports.mapIndexed { i, report ->

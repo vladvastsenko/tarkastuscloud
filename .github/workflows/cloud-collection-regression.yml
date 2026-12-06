@@ -1,0 +1,46 @@
+name: Cloud candidate full offline regression
+on:
+  pull_request:
+    branches: [integration/cloud-candidate-entry-language]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Validate staged locales
+        run: python3 scripts/check-cloud-locales.py
+      - name: Compile app and library, run all JVM tests in offline preview
+        run: gradle :app:compileDebugKotlin :tarkastus:compileDebugKotlin :app:testDebugUnitTest :tarkastus:testDebugUnitTest --no-daemon -PofflinePreview=true -PpremiumCheckout=false -PproductionAds=false
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run all Android 16 instrumentation in offline preview
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          arch: x86_64
+          target: google_apis
+          script: gradle :app:connectedDebugAndroidTest --no-daemon -PofflinePreview=true -PpremiumCheckout=false -PproductionAds=false
+      - name: Upload test results only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloud-candidate-full-offline-results
+          path: |
+            app/build/test-results/testDebugUnitTest/
+            tarkastus/build/test-results/testDebugUnitTest/
+            app/build/outputs/androidTest-results/
