@@ -8,7 +8,9 @@ import com.android.billingclient.api.*
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.delay
 
-internal class PremiumController {
+internal class PremiumController(private val offlineWork: OfflineWorkStore, private val applicationContext: android.content.Context) {
+    var offlineActive by mutableStateOf(false)
+        private set
     var active by mutableStateOf(false)
         private set
     // Do not mistake the initial FREE placeholder for verified advertising eligibility.
@@ -39,11 +41,35 @@ internal class PremiumController {
     var billing: PremiumBilling? = null
     private var generation = 0
     private var deadline = 0L
-    fun invalidate() { PremiumAccess.clear(); generation++; adsStatusKnown = false; subscriptionState = SubscriptionState.FREE; active = false; busy = false; deadline = 0L }
-    fun tick() { if (isDeveloperTestAccount()) { refresh(); return }; if (deadline == Long.MAX_VALUE) { PremiumAccess.resetDeveloperMode(); invalidate() }; if (active && SystemClock.elapsedRealtime() >= deadline) { active = false; subscriptionState = SubscriptionState.UNKNOWN; PremiumAccess.clear() } }
+    fun invalidate() { PremiumAccess.clear(); offlineActive = false; generation++; adsStatusKnown = false; subscriptionState = SubscriptionState.FREE; active = false; busy = false; deadline = 0L }
+    fun localWorkEntitled(): Boolean {
+        if (BuildConfig.OFFLINE_PREVIEW) return true
+        val current = FirebaseAuth.getInstance().currentUser?.uid ?: return false
+        if (current != uid) return false
+        if (isDeveloperTestAccount()) return PremiumAccess.developerPremium()
+        return (active && SystemClock.elapsedRealtime() < deadline) || offlineWork.permits(current)
+    }
+    fun accountChanged(newUid: String?) {
+        if (uid != null && newUid != uid) offlineWork.clear()
+        invalidate()
+        uid = newUid
+        offlineActive = localWorkEntitled()
+        refresh()
+    }
+    fun tick() {
+        if (isDeveloperTestAccount()) { refresh(); return }
+        if (deadline == Long.MAX_VALUE) { PremiumAccess.resetDeveloperMode(); invalidate() }
+        if (active && SystemClock.elapsedRealtime() >= deadline) {
+            active = false
+            subscriptionState = SubscriptionState.UNKNOWN
+            PremiumAccess.clear()
+        }
+        offlineActive = localWorkEntitled()
+    }
     fun refresh() {
         if (isDeveloperTestAccount()) {
             generation++; busy = false; error = false; active = PremiumAccess.developerPremium(); adsStatusKnown = true
+            offlineActive = active
             deadline = Long.MAX_VALUE
             subscriptionState = if (active) SubscriptionState.ACTIVE else SubscriptionState.FREE
             return
@@ -62,11 +88,19 @@ internal class PremiumController {
                     ?: candidates.singleOrNull()
             }
             if (result.responseCode != BillingClient.BillingResponseCode.OK || purchase == null) {
+                // Billing may return its local cache while offline; don't erase a valid proof on
+                // a transient failed lookup, or on an empty offline purchase result.
+                if (result.responseCode == BillingClient.BillingResponseCode.OK &&
+                    hasValidatedWorkConnection(applicationContext)) offlineWork.clear()
                 adsStatusKnown = result.responseCode == BillingClient.BillingResponseCode.OK
                 subscriptionState = if (result.responseCode != BillingClient.BillingResponseCode.OK) SubscriptionState.UNKNOWN else if (purchases.any { it.purchaseState == Purchase.PurchaseState.PENDING && it.accountIdentifiers?.obfuscatedAccountId == account?.let(::premiumAccountHash) }) SubscriptionState.PENDING else SubscriptionState.FREE
-                PremiumAccess.clear(); busy = false; active = false; error = result.responseCode != BillingClient.BillingResponseCode.OK; return@queryPurchases
+                PremiumAccess.clear(); busy = false; active = false; offlineActive = localWorkEntitled()
+                error = result.responseCode != BillingClient.BillingResponseCode.OK; return@queryPurchases
             }
-            if (purchase.isSuspended) { PremiumAccess.clear(); active = false; subscriptionState = SubscriptionState.UNKNOWN }
+            if (purchase.isSuspended) {
+                offlineWork.clear(); offlineActive = false
+                PremiumAccess.clear(); active = false; subscriptionState = SubscriptionState.UNKNOWN
+            }
             val start = SystemClock.elapsedRealtime()
             verifyPremiumPurchase(purchase) { verified ->
                 if (epoch == generation && account == uid) {
@@ -76,6 +110,8 @@ internal class PremiumController {
                     subscriptionState = verified?.state ?: SubscriptionState.UNKNOWN
                     adsStatusKnown = verified != null
                     PremiumAccess.update(if (active) verified else null, deadline)
+                    if (verified != null && !purchase.isSuspended) offlineWork.update(verified, start)
+                    offlineActive = localWorkEntitled()
                     error = verified == null
                     busy = false
                 }
@@ -94,13 +130,13 @@ internal class PremiumController {
 @Composable
 internal fun rememberPremiumController(): PremiumController {
     val context = LocalContext.current
-    val controller = remember { PremiumController() }
+    val controller = remember(context) { PremiumController(OfflineWorkStore(context), context.applicationContext) }
     if (!BuildConfig.OFFLINE_PREVIEW) {
         DisposableEffect(context) {
             val auth = FirebaseAuth.getInstance()
             val listener = FirebaseAuth.AuthStateListener {
                 val uid = it.currentUser?.uid
-                if (uid != controller.uid) { PremiumAccess.resetDeveloperMode(); controller.invalidate(); controller.uid = uid; controller.refresh() }
+                if (uid != controller.uid) { PremiumAccess.resetDeveloperMode(); controller.accountChanged(uid) }
             }
             auth.addAuthStateListener(listener)
             val billing = PremiumBilling(context) { _, _ -> controller.refresh() }

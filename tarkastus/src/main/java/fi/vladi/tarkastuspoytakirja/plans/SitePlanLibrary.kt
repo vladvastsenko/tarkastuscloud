@@ -46,6 +46,7 @@ fun SitePlanButton(siteId: String, editable: Boolean = true) {
 @Composable
 private fun SitePlanLibrary(siteId: String, editable: Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
+    val requestWork = fi.vladi.tarkastuspoytakirja.LocalRequestWork.current
     val labels = planLabels(AppLanguage.selected(context))
     val scope = rememberCoroutineScope()
     var plans by remember(siteId) { mutableStateOf<List<SitePlan>>(emptyList()) }
@@ -96,14 +97,15 @@ private fun SitePlanLibrary(siteId: String, editable: Boolean, onBack: () -> Uni
                 }
                 Text(labels.plans, style = MaterialTheme.typography.headlineSmall)
                 if (editable) {
-                    Button(onClick = { picker.launch(arrayOf("application/pdf", "image/jpeg", "image/png")) },
+                    Button(onClick = { if (requestWork()) picker.launch(arrayOf("application/pdf", "image/jpeg", "image/png")) },
                         enabled = !busy && pendingUri == null, modifier = Modifier.fillMaxWidth()) { Text(labels.add) }
                     OutlinedButton(onClick = {
-                        gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        if (requestWork()) gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                     }, enabled = !busy && pendingUri == null, modifier = Modifier.fillMaxWidth()) {
                         Text(planEditLabels(AppLanguage.selected(context)).gallery)
                     }
                     OutlinedButton(onClick = {
+                        if (!requestWork()) return@OutlinedButton
                         try {
                             val file = File.createTempFile("plan_camera_", ".jpg", context.cacheDir)
                             cameraPath = file.path
@@ -116,6 +118,7 @@ private fun SitePlanLibrary(siteId: String, editable: Boolean, onBack: () -> Uni
                         enabled = !busy, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Row {
                         Button(enabled = !busy && title.isNotBlank(), onClick = {
+                            if (!requestWork()) return@Button
                             val uri = Uri.parse(pendingUri!!)
                             val name = title
                             busy = true; failed = false

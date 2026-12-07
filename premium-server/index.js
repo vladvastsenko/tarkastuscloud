@@ -21,7 +21,11 @@ exports.verifyPremium = onCall({region:"europe-west1",maxInstances:5,enforceAppC
     } else if (result.eligible && data.acknowledgementState !== "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED") {
       throw new Error("Unknown acknowledgement state");
     }
-    return {...result,expiresAt:Math.min(result.expiresAt,Date.now()+5*60*1000)};
+    const verifiedAt = Date.now();
+    // Existing short lease stays unchanged; local work may use the separately verified
+    // paid-period end. No additional endpoint, token, or cloud-write authorization.
+    return {...result,expiresAt:Math.min(result.expiresAt,verifiedAt+5*60*1000),
+      offlineExpiresAt:result.eligible ? result.expiresAt : 0,verifiedAt};
   } catch (_) {
     // Never expose purchase tokens or upstream credentials in errors.
     throw new HttpsError("failed-precondition","Subscription could not be verified");

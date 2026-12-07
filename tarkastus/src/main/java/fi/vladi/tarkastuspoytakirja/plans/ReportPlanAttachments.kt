@@ -48,6 +48,7 @@ fun ReportPlanAttachments(
 ) {
     key(siteId, reportId, root) {
         val context = LocalContext.current
+        val requestWork = fi.vladi.tarkastuspoytakirja.LocalRequestWork.current
         val labels = planLabels(AppLanguage.selected(context))
         val editLabels = planEditLabels(AppLanguage.selected(context))
         val cardLabels = planCardLabels(AppLanguage.selected(context))
@@ -149,7 +150,7 @@ fun ReportPlanAttachments(
                             color = MaterialTheme.colorScheme.onSurface)
                         OutlinedTextField(value = attachment.comment,
                             onValueChange = { comment ->
-                                latestChange(latestPages.map {
+                                if (requestWork()) latestChange(latestPages.map {
                                     if (it.snapshotName == attachment.snapshotName) it.copy(comment = comment) else it
                                 })
                             },
@@ -162,19 +163,19 @@ fun ReportPlanAttachments(
                             enabled = !busy, modifier = Modifier.fillMaxWidth()
                                 .semantics { contentDescription = cardLabels.commentField })
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedButton(onClick = { editingPage = attachment.snapshotName },
+                            OutlinedButton(onClick = { if (requestWork()) editingPage = attachment.snapshotName },
                                 enabled = !busy && bitmap != null, modifier = Modifier.weight(1f)) {
                                 Text(cardLabels.edit)
                             }
                             if (!busy) DeleteReportIconButton {
-                                latestChange(latestPages.filterNot { it.snapshotName == attachment.snapshotName })
+                                if (requestWork()) latestChange(latestPages.filterNot { it.snapshotName == attachment.snapshotName })
                             }
                         }
                     }
                 }
             }
         }
-        OutlinedButton(onClick = { choose = true; failed = false }, enabled = !busy && pendingUri == null,
+        OutlinedButton(onClick = { if (requestWork()) { choose = true; failed = false } }, enabled = !busy && pendingUri == null,
             modifier = Modifier.fillMaxWidth()) { Text(labels.add) }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (failed) Text(labels.error, color = MaterialTheme.colorScheme.error)
@@ -185,16 +186,19 @@ fun ReportPlanAttachments(
             text = {
                 Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                     OutlinedButton(onClick = {
+                        if (!requestWork()) return@OutlinedButton
                         choose = false
                         try { picker.launch(arrayOf("application/pdf", "image/jpeg", "image/png")) }
                         catch (_: Exception) { failed = true }
                     }, modifier = Modifier.fillMaxWidth()) { Text("PDF / JPG / PNG") }
                     OutlinedButton(onClick = {
+                        if (!requestWork()) return@OutlinedButton
                         choose = false
                         try { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
                         catch (_: Exception) { failed = true }
                     }, modifier = Modifier.fillMaxWidth()) { Text(editLabels.gallery) }
                     OutlinedButton(onClick = {
+                        if (!requestWork()) return@OutlinedButton
                         choose = false
                         try {
                             val file = File.createTempFile("report_plan_camera_", ".jpg", context.cacheDir)
@@ -228,6 +232,7 @@ fun ReportPlanAttachments(
             },
             confirmButton = {
                 TextButton(enabled = !busy && title.isNotBlank(), onClick = {
+                    if (!requestWork()) return@TextButton
                     val uri = Uri.parse(pendingUri!!)
                     val name = title
                     busy = true; failed = false
@@ -257,7 +262,7 @@ fun ReportPlanAttachments(
                 },
                 onChoosePage = { page ->
                     val name = PlanPinStore.snapshotName(plan, page)
-                    if (!busy && latestPages.none { it.snapshotName == name }) {
+                    if (!busy && latestPages.none { it.snapshotName == name } && requestWork()) {
                         busy = true
                         failed = false
                         scope.launch {
@@ -301,13 +306,14 @@ fun ReportPlanAttachments(
                         TextButton(onClick = { attachedPreview = null }) { Text("← " + labels.back) }
                         Text("${attachment.title} · ${attachment.page + 1}", style = MaterialTheme.typography.titleMedium)
                         OutlinedButton(onClick = {
+                            if (!requestWork()) return@OutlinedButton
                             attachedPreview = null
                             editingPage = attachment.snapshotName
                         }, enabled = image?.isSuccess == true, modifier = Modifier.fillMaxWidth()) {
                             Text(cardLabels.edit)
                         }
                         if (attachment.annotationName() != null) TextButton(onClick = {
-                            latestChange(latestPages.map {
+                            if (requestWork()) latestChange(latestPages.map {
                                 if (it.snapshotName == attachment.snapshotName) it.copy(annotatedSnapshotName = "") else it
                             })
                         }) { Text(editLabels.reset) }

@@ -34,6 +34,7 @@ internal fun PremiumManagementScreen(controller: PremiumController, onBack: () -
     val context = LocalContext.current
     val lang = AppLanguage.selected(context)
     val l = labels(lang)
+    val requestWork = fi.vladi.tarkastuspoytakirja.LocalRequestWork.current
     var startFailed by remember { mutableStateOf(false) }
     var manageFailed by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -41,6 +42,7 @@ internal fun PremiumManagementScreen(controller: PremiumController, onBack: () -
         Text(if (controller.active) "Premium" else subscriptionLabel(lang, SubscriptionState.FREE))
         Text(subscriptionLabel(lang, controller.subscriptionState))
         Text(premiumTerms(lang).first)
+        Text(offlineWorkWords(lang).benefit)
         controller.offer?.pricingPhases?.pricingPhaseList?.lastOrNull()?.formattedPrice?.let { Text(it) }
         if (trial != null) {
             when {
@@ -48,7 +50,7 @@ internal fun PremiumManagementScreen(controller: PremiumController, onBack: () -
                 trial.status.started -> Text(stringResource(R.string.trial_expired))
                 else -> {
                     Text(stringResource(R.string.trial_description))
-                    Button(onClick = { startFailed = !trial.start() }, modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = { if (requestWork()) startFailed = !trial.start() }, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.trial_start))
                     }
                     if (startFailed) Text(stringResource(R.string.trial_start_failed), color = MaterialTheme.colorScheme.error)

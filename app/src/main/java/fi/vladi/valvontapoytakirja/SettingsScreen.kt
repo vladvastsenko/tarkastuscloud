@@ -65,6 +65,7 @@ fun SettingsScreen(
     privacySettings: @Composable () -> Unit = {}
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val requestWork = fi.vladi.tarkastuspoytakirja.LocalRequestWork.current
     var personalDraft by remember { mutableStateOf<AppSettings?>(null) }
     var personalEditSession by remember { mutableStateOf(0) }
     var editingInspector by remember { mutableStateOf<InspectorProfile?>(null) }
@@ -135,6 +136,7 @@ fun SettingsScreen(
         if (personalDraft != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = {
+                    if (!requestWork()) return@OutlinedButton
                     val session = personalEditSession
                     onPickLogo { path ->
                         if (personalEditSession == session) {
@@ -196,6 +198,7 @@ fun SettingsScreen(
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = {
+                    if (!requestWork()) return@OutlinedButton
                     val session = personalEditSession
                     onPickSignature { path ->
                         if (personalEditSession == session) {
@@ -213,6 +216,7 @@ fun SettingsScreen(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
+                    if (!requestWork()) return@Button
                     personalDraft?.let { onSettingsChange(settings.withInspectorDetailsFrom(it)) }
                     personalDraft = null
                 }, modifier = Modifier.weight(1f)) {
@@ -277,7 +281,7 @@ fun SettingsScreen(
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { onPickInspectorSignature(draft) { path ->
+                OutlinedButton(onClick = { if (requestWork()) onPickInspectorSignature(draft) { path ->
                     editingInspector = editingInspector?.takeIf { it.id == draft.id }?.copy(signatureImagePath = path, signatureStrokes = emptyList())
                 } }, modifier = Modifier.weight(1f)) {
                     Text(if (draft.signatureImagePath.isBlank()) stringResource(R.string.settings_upload_signature)
@@ -299,7 +303,7 @@ fun SettingsScreen(
                 }) { Text(stringResource(R.string.inspector_copy_signature)) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { onSaveInspector(draft); editingInspector = null }, enabled = draft.name.isNotBlank()) {
+                Button(onClick = { if (requestWork()) { onSaveInspector(draft); editingInspector = null } }, enabled = draft.name.isNotBlank()) {
                     Text(stringResource(R.string.inspector_save))
                 }
                 TextButton(onClick = { editingInspector = null }) {
@@ -320,6 +324,7 @@ fun SettingsScreen(
                 text = { Text(inspectors.firstOrNull { it.id == inspector.id }?.name ?: inspector.name) },
                 confirmButton = {
                     TextButton(onClick = {
+                        if (!requestWork()) return@TextButton
                         onDeleteInspector(inspector.id)
                         if (editingInspector?.id == inspector.id) editingInspector = null
                         pendingInspectorDeletion = null
@@ -379,6 +384,7 @@ fun SettingsScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = {
+                        if (!requestWork()) return@Button
                         onSaveCustomer(draft)
                         selectedCustomerId = draft.id
                         editingCustomer = draft
@@ -387,7 +393,10 @@ fun SettingsScreen(
                     modifier = Modifier.weight(1f)
                 ) { Text(stringResource(R.string.settings_save_customer)) }
                 TextButton(onClick = {
-                    if (customers.any { it.id == draft.id }) onDeleteCustomer(draft.id)
+                    if (customers.any { it.id == draft.id }) {
+                        if (!requestWork()) return@TextButton
+                        onDeleteCustomer(draft.id)
+                    }
                     editingCustomer = null
                     selectedCustomerId = ""
                     editingSite = null
@@ -446,6 +455,7 @@ fun SettingsScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = {
+                        if (!requestWork()) return@Button
                         onSaveSite(draft)
                         editingSite = null
                     },
@@ -453,7 +463,10 @@ fun SettingsScreen(
                     modifier = Modifier.weight(1f)
                 ) { Text(stringResource(R.string.settings_save_site)) }
                 TextButton(onClick = {
-                    if (sites.any { it.id == draft.id }) onDeleteSite(draft.id)
+                    if (sites.any { it.id == draft.id }) {
+                        if (!requestWork()) return@TextButton
+                        onDeleteSite(draft.id)
+                    }
                     editingSite = null
                 }) { Text(if (sites.any { it.id == draft.id }) stringResource(R.string.settings_delete_action) else stringResource(R.string.settings_cancel_action)) }
             }
@@ -479,6 +492,7 @@ private fun SettingField(
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
+        readOnly = !fi.vladi.tarkastuspoytakirja.LocalWorkAvailable.current,
         label = { Text(label) },
         modifier = modifier.fillMaxWidth(),
         minLines = minLines,

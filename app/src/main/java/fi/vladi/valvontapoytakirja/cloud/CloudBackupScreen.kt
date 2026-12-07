@@ -56,6 +56,13 @@ private fun foldersOverlap(first: String?, second: String?): Boolean {
 @Composable
 fun CloudBackupScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    fun requireConnection(): Boolean {
+        if (fi.vladi.valvontapoytakirja.hasValidatedWorkConnection(context)) return true
+        android.widget.Toast.makeText(context,
+            fi.vladi.valvontapoytakirja.offlineWorkWords(fi.vladi.tarkastuspoytakirja.AppLanguage.selected(context)).title,
+            android.widget.Toast.LENGTH_SHORT).show()
+        return false
+    }
     if (com.google.firebase.auth.FirebaseAuth.getInstance().currentUser == null) {
         Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.guest_cloud_required))
@@ -208,11 +215,11 @@ fun CloudBackupScreen(onBack: () -> Unit) {
         if (selectedTree != null) sharedName?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
         Text(if (folderUri.isNullOrBlank()) context.getString(R.string.cloud_folder_missing) else if (!hasFolderPermission || foldersOverlap(folderUri, privateBackupUri)) context.getString(R.string.cloud_folder_access_denied) else context.getString(R.string.cloud_folder_selected),
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-        OutlinedButton(onClick = { folderPicker.launch(null) }, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
+        OutlinedButton(onClick = { if (requireConnection()) folderPicker.launch(null) }, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
             Text(stringResource(R.string.cloud_choose_folder))
         }
         if (selectedTree != null) {
-            OutlinedButton(onClick = { showPdfBrowser = true },
+            OutlinedButton(onClick = { if (requireConnection()) showPdfBrowser = true },
                 modifier = Modifier.fillMaxWidth(), enabled = !busy) { Text(openPdfLabel) }
         }
         Text(stringResource(R.string.cloud_team_access_title), style = MaterialTheme.typography.titleMedium)
@@ -236,12 +243,13 @@ fun CloudBackupScreen(onBack: () -> Unit) {
         Text(labels[1], style = MaterialTheme.typography.titleLarge)
         Text(status, style = MaterialTheme.typography.bodyMedium)
         if (privateBackupTree != null) privateName?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
-        OutlinedButton(onClick = { privateBackupPicker.launch(null) }, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
+        OutlinedButton(onClick = { if (requireConnection()) privateBackupPicker.launch(null) }, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
             Text(stringResource(R.string.cloud_choose_private_backup_folder))
         }
         Text(stringResource(R.string.cloud_private_backup_hint), style = MaterialTheme.typography.bodySmall)
         OutlinedButton(
             onClick = {
+                if (!requireConnection()) return@OutlinedButton
                 val uri = privateBackupTree
                 if (uri == null) status = context.getString(R.string.cloud_private_backup_invalid) else {
                     busy = true
@@ -319,6 +327,7 @@ fun CloudBackupScreen(onBack: () -> Unit) {
             text = { Text(stringResource(R.string.cloud_sync_confirm_message)) },
             confirmButton = {
                 TextButton(enabled = !busy, onClick = {
+                    if (!requireConnection()) return@TextButton
                     showSyncConfirmation = false
                     val uri = selectedTree ?: return@TextButton
                     busy = true
@@ -349,6 +358,7 @@ fun CloudBackupScreen(onBack: () -> Unit) {
             text = { Text(stringResource(R.string.cloud_restore_confirm_details, formatBackupDate(context, selectedBackup.name), formatBackupSize(selectedBackup.sizeBytes))) },
             confirmButton = {
                 TextButton(enabled = !busy, onClick = {
+                    if (!requireConnection()) return@TextButton
                     showRestoreConfirmation = false
                     busy = true
                     restoreCompleted = false
