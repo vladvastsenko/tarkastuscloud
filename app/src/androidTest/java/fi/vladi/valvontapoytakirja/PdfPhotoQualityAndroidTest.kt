@@ -58,6 +58,11 @@ class PdfPhotoQualityAndroidTest {
             assertTrue(captionsByPage.maxOf { it.size } >= 7)
             assertTrue("Annotated selection visible in final render", standardPages.sumOf { it.markPixels } > 24)
             assertEquals(highPages.map { it.markPixels }, standardPages.map { it.markPixels })
+            assertTrue("Ordinary photos visible in native render", standardPages.sumOf { it.photoPixels } > 100_000)
+            for ((before, after) in highPages.zip(standardPages)) {
+                assertTrue("Photo area changed: ${before.photoPixels} versus ${after.photoPixels}",
+                    kotlin.math.abs(before.photoPixels - after.photoPixels) <= maxOf(24, before.photoPixels / 33))
+            }
             assertArrayEquals(originalBytes, originalSource.readBytes())
             assertArrayEquals(markedBytes, markedSource.readBytes())
 
@@ -78,7 +83,7 @@ class PdfPhotoQualityAndroidTest {
         }
     }
 
-    private data class PageProbe(val text: String, val markPixels: Int)
+    private data class PageProbe(val text: String, val markPixels: Int, val photoPixels: Int)
 
     private fun examine(file: File): List<PageProbe> =
         PdfRenderer(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)).use { renderer ->
@@ -93,8 +98,15 @@ class PdfPhotoQualityAndroidTest {
                         val pixels = IntArray(bitmap.width * bitmap.height)
                         bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
                         var markPixels = 0
-                        for (pixel in pixels) if (Color.red(pixel) > 200 && Color.blue(pixel) > 160 && Color.green(pixel) < 70) markPixels++
-                        PageProbe(page.textContents.joinToString(" ") { it.text }, markPixels)
+                        var photoPixels = 0
+                        for (pixel in pixels) {
+                            val red = Color.red(pixel)
+                            val green = Color.green(pixel)
+                            val blue = Color.blue(pixel)
+                            if (red > 200 && blue > 160 && green < 70) markPixels++
+                            if (blue > 110 && blue - red > 25) photoPixels++
+                        }
+                        PageProbe(page.textContents.joinToString(" ") { it.text }, markPixels, photoPixels)
                     } finally { bitmap.recycle() }
                 }
             }
