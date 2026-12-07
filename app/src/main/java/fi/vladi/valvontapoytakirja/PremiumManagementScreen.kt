@@ -42,6 +42,7 @@ internal fun PremiumManagementScreen(controller: PremiumController, onBack: () -
         Text(if (controller.active || controller.offlineActive) "Premium" else subscriptionLabel(lang, SubscriptionState.FREE))
         if (controller.active || !controller.offlineActive) Text(subscriptionLabel(lang, controller.subscriptionState))
         Text(premiumTerms(lang).first)
+        Text(offlineWorkWords(lang).note)
         Text(offlineWorkWords(lang).benefit)
         controller.offer?.pricingPhases?.pricingPhaseList?.lastOrNull()?.formattedPrice?.let { Text(it) }
         if (trial != null) {

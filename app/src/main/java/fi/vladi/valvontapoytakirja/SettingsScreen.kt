@@ -66,6 +66,7 @@ fun SettingsScreen(
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val requestWork = fi.vladi.tarkastuspoytakirja.LocalRequestWork.current
+    val editable = fi.vladi.tarkastuspoytakirja.LocalWorkAvailable.current
     var personalDraft by remember { mutableStateOf<AppSettings?>(null) }
     var personalEditSession by remember { mutableStateOf(0) }
     var editingInspector by remember { mutableStateOf<InspectorProfile?>(null) }
@@ -192,6 +193,7 @@ fun SettingsScreen(
         } else {
             SignaturePad(
                 strokes = shownPersonal.signatureStrokes,
+                editable = editable,
                 onChange = { strokes ->
                     personalDraft = personalDraft?.copy(signatureStrokes = strokes, signatureImagePath = "")
                 }
@@ -237,7 +239,7 @@ fun SettingsScreen(
                 }
             }
         }
-        OutlinedButton(onClick = { editingInspector = InspectorProfile() }, modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick = { if (requestWork()) editingInspector = InspectorProfile() }, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.inspector_add))
         }
         if (settings.inspectorName.isNotBlank() &&
@@ -245,6 +247,7 @@ fun SettingsScreen(
         ) {
             OutlinedButton(
                 onClick = {
+                    if (!requestWork()) return@OutlinedButton
                     editingInspector = InspectorProfile(
                         name = settings.inspectorName,
                         certificateNumber = settings.inspectorCertificateNumber,
@@ -295,6 +298,7 @@ fun SettingsScreen(
             }
             SignaturePad(
                 strokes = draft.signatureStrokes,
+                editable = editable,
                 onChange = { editingInspector = draft.copy(signatureStrokes = it, signatureImagePath = "") }
             )
             if (draft.signatureStrokes.isEmpty() && settings.signatureStrokes.isNotEmpty()) {
@@ -363,6 +367,7 @@ fun SettingsScreen(
         }
         OutlinedButton(
             onClick = {
+                if (!requestWork()) return@OutlinedButton
                 editingCustomer = CustomerProfile()
                 selectedCustomerId = ""
                 editingSite = null
@@ -421,7 +426,7 @@ fun SettingsScreen(
             }
             OutlinedButton(
                 onClick = {
-                    editingSite = CustomerSite(customerId = selectedCustomer.id)
+                    if (requestWork()) editingSite = CustomerSite(customerId = selectedCustomer.id)
                 },
                 modifier = Modifier.fillMaxWidth()
             ) { Text(stringResource(R.string.settings_add_site)) }

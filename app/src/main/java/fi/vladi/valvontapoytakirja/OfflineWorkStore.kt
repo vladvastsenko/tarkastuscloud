@@ -26,12 +26,14 @@ internal class OfflineWorkStore(context: Context) {
 
     fun update(subscription: VerifiedSubscription, requestElapsed: Long) {
         val now = clock()
-        val expiredOrIneligible = !subscription.permitsPremium(subscription.uid, now.wall) ||
-            subscription.offlineExpiresAt <= subscription.verifiedAt
-        if (expiredOrIneligible || requestElapsed > now.elapsed) {
+        if (!subscription.permitsPremium(subscription.uid, now.wall)) {
             clear()
             return
         }
+        // Old servers return the five-minute live lease only. Never persist one using device
+        // wall time as if it were the verifier's trusted receipt.
+        if (subscription.verifiedAt <= 0L || subscription.offlineExpiresAt <= subscription.verifiedAt ||
+            requestElapsed > now.elapsed) return
         val accepted = OfflineWorkProof(premiumAccountHash(subscription.uid), subscription.offlineExpiresAt,
             subscription.verifiedAt, requestElapsed, now.boot)
         persist(accepted)

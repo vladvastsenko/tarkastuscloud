@@ -62,6 +62,8 @@ class OfflineWorkFlowTest {
         try {
             store.clear()
             assertFalse(store.permits("owner"))
+            store.update(VerifiedSubscription("owner", SubscriptionState.ACTIVE, timestamp + 60_000), before)
+            assertFalse(OfflineWorkStore(context).permits("owner"))
             store.update(VerifiedSubscription("owner", SubscriptionState.ACTIVE,
                 timestamp + 60_000, timestamp + 600_000, timestamp), before)
             assertTrue(store.permits("owner"))

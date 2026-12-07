@@ -1059,6 +1059,7 @@ internal fun PhotoMarkupEditor(
 ) {
     val context = LocalContext.current
     val requestWork = LocalRequestWork.current
+    val editable = LocalWorkAvailable.current
     var resetSaved by remember(photo.id) { mutableStateOf(false) }
     val hasSavedMarkup = photo.annotatedPath != photo.filePath &&
         photo.annotatedPath.isNotBlank() && File(photo.annotatedPath).exists()
@@ -1076,7 +1077,7 @@ internal fun PhotoMarkupEditor(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
                 onClick = { if (strokes.isNotEmpty()) strokes = strokes.dropLast(1) },
-                enabled = strokes.isNotEmpty(),
+                enabled = editable && strokes.isNotEmpty(),
                 modifier = Modifier.weight(1f)
             ) { Text(stringResource(R.string.ui_undo)) }
             OutlinedButton(
@@ -1084,7 +1085,7 @@ internal fun PhotoMarkupEditor(
                     strokes = emptyList()
                     if (clearSavedMarkup && hasSavedMarkup) resetSaved = true
                 },
-                enabled = strokes.isNotEmpty() || (clearSavedMarkup && hasSavedMarkup && !resetSaved),
+                enabled = editable && (strokes.isNotEmpty() || (clearSavedMarkup && hasSavedMarkup && !resetSaved)),
                 modifier = Modifier.weight(1f)
             ) { Text(stringResource(R.string.ui_clear)) }
         }
@@ -1185,7 +1186,8 @@ internal fun PhotoMarkupEditor(
                     modifier = Modifier.size(
                         with(androidx.compose.ui.platform.LocalDensity.current) { imageWidth.toDp() },
                         with(androidx.compose.ui.platform.LocalDensity.current) { imageHeight.toDp() }
-                    ).pointerInput(photo.id, imageWidth, imageHeight) {
+                    ).pointerInput(photo.id, imageWidth, imageHeight, editable) {
+                        if (!editable) return@pointerInput
                         detectDragGestures(
                             onDragStart = { point ->
                                 val normalized = Offset(

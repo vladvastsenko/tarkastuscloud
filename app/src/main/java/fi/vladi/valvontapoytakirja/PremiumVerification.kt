@@ -25,11 +25,12 @@ internal fun verifyPremiumPurchase(purchase: Purchase, onResult: (VerifiedSubscr
                     val state = SubscriptionState.valueOf(data["state"] as String)
                     val expiry = (data["expiresAt"] as Number).toLong()
                     val now = System.currentTimeMillis()
-                    val offlineExpiry = (data["offlineExpiresAt"] as? Number)?.toLong() ?: expiry
-                    val verifiedAt = (data["verifiedAt"] as? Number)?.toLong() ?: now
-                    require(verifiedAt > 0L)
+                    val offlineExpiry = (data["offlineExpiresAt"] as? Number)?.toLong()
+                    val verifiedAt = (data["verifiedAt"] as? Number)?.toLong()
+                    val authoritativeOffline = eligible && verifiedAt != null && verifiedAt > 0L &&
+                        offlineExpiry != null && offlineExpiry > verifiedAt
                     VerifiedSubscription(uid, state, minOf(expiry, now + 300_000),
-                        if (eligible) offlineExpiry else 0L, verifiedAt)
+                        if (authoritativeOffline) offlineExpiry!! else 0L, if (authoritativeOffline) verifiedAt!! else 0L)
                         .let { if (eligible) it.takeIf { sub -> sub.permitsPremium(uid, System.currentTimeMillis()) } else it.copy(expiresAt = 0L) }
                 }.getOrNull()
             } else null

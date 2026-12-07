@@ -2,8 +2,6 @@ name: Cloud offline work and entitlement audit
 on:
   push:
     branches: [feature/cloud-paid-offline-work]
-  pull_request:
-    branches: [test/cloud-sync-restore-20261207]
 permissions:
   contents: read
 jobs:
@@ -13,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.sha }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
