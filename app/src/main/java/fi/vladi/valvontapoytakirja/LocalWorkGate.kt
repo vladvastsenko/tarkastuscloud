@@ -1,22 +1,18 @@
 package fi.vladi.valvontapoytakirja
 
 import android.content.Context
-import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
-import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import fi.vladi.tarkastuspoytakirja.AppLanguage
 import androidx.lifecycle.Lifecycle
@@ -108,38 +104,17 @@ internal fun rememberLocalWorkGate(premium: PremiumController, trial: PremiumTri
 }
 
 @Composable
-internal fun OfflineWorkNotice(retry: () -> Unit) {
+internal fun OfflineWorkNotice(retry: () -> Unit, onLearn: () -> Unit) {
     val context = LocalContext.current
     val words = offlineWorkWords(AppLanguage.selected(context))
-    var showPremium by remember { mutableStateOf(false) }
     Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
             Text(words.title, style = MaterialTheme.typography.titleSmall)
             Text(words.note, style = MaterialTheme.typography.bodySmall)
             Row(Modifier.fillMaxWidth()) {
                 TextButton(onClick = retry, modifier = Modifier.weight(1f)) { Text(words.retry) }
-                TextButton(onClick = { showPremium = true }, modifier = Modifier.weight(1f)) { Text(words.learn) }
+                TextButton(onClick = onLearn, modifier = Modifier.weight(1f)) { Text(words.learn) }
             }
         }
     }
-    if (showPremium) AlertDialog(
-        onDismissRequest = { showPremium = false },
-        title = { Text("Premium") },
-        text = { Text(words.benefit) },
-        dismissButton = {
-            Column {
-                TextButton(onClick = {
-                    runCatching { context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
-                }) { Text(words.connection) }
-                TextButton(onClick = {
-                    val url = Uri.Builder().scheme("https").authority("play.google.com")
-                        .appendPath("store").appendPath("account").appendPath("subscriptions")
-                        .appendQueryParameter("sku", PREMIUM_PRODUCT)
-                        .appendQueryParameter("package", context.packageName).build()
-                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url)) }
-                }) { Text(stringResource(R.string.subscription_manage)) }
-            }
-        },
-        confirmButton = { TextButton(onClick = { showPremium = false }) { Text(stringResource(R.string.back)) } }
-    )
 }
