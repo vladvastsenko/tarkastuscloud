@@ -2,7 +2,7 @@
 <resources>
     <string name="trial_start">Inizia 7 giorni gratuiti</string>
     <string name="trial_description">Usa l’app senza pubblicità per 7 giorni, senza account né addebiti automatici. La sincronizzazione con Google Drive richiede un abbonamento a pagamento e un account.</string>
-    <string name="trial_active_days">Prova senza pubblicità: %1$d giorni rimanenti</string>
+    <string name="trial_active_days">Prova Premium: %1$d giorni rimanenti</string>
     <string name="trial_expired">La prova di sette giorni è terminata</string>
     <string name="trial_end_explanation">Non è stato addebitato nulla. Acquista Premium e registrati oppure continua gratis con la pubblicità. I dati locali restano sul dispositivo.</string>
     <string name="trial_buy">Acquista Premium</string>

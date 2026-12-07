@@ -2,7 +2,7 @@
 <resources>
     <string name="trial_start">Start 7 gratis dager</string>
     <string name="trial_description">Bruk appen uten annonser i 7 dager, uten konto eller automatiske trekk. Google Drive-synkronisering krever betalt abonnement og konto.</string>
-    <string name="trial_active_days">Reklamefri prøveperiode: %1$d dager igjen</string>
+    <string name="trial_active_days">Premium-prøveperiode: %1$d dager igjen</string>
     <string name="trial_expired">Den sju dager lange prøveperioden er over</string>
     <string name="trial_end_explanation">Du ble ikke belastet. Kjøp Premium og registrer deg eller fortsett gratis med annonser. Lokale data blir på enheten.</string>
     <string name="trial_buy">Kjøp Premium</string>

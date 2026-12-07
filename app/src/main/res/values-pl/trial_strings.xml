@@ -2,7 +2,7 @@
 <resources>
     <string name="trial_start">Rozpocznij 7 darmowych dni</string>
     <string name="trial_description">Korzystaj z aplikacji bez reklam przez 7 dni, bez konta i automatycznych opłat. Synchronizacja z Dyskiem Google wymaga płatnej subskrypcji i konta.</string>
-    <string name="trial_active_days">Okres próbny bez reklam: pozostało %1$d dni</string>
+    <string name="trial_active_days">Okres próbny Premium: pozostało %1$d dni</string>
     <string name="trial_expired">Siedmiodniowy okres próbny dobiegł końca</string>
     <string name="trial_end_explanation">Nie pobrano żadnej opłaty. Kup Premium i zarejestruj się albo korzystaj bezpłatnie z reklamami. Dane lokalne pozostaną na urządzeniu.</string>
     <string name="trial_buy">Kup Premium</string>
