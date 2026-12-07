@@ -42,13 +42,14 @@ fun pdfImageSampleSize(width: Int, height: Int, maxSide: Int): Int {
 }
 
 object ReportPdfGenerator {
-    fun generate(context: Context, report: InspectionReport, settings: AppSettings = AppSettings()): File {
+    fun generate(context: Context, report: InspectionReport, settings: AppSettings = AppSettings(),
+        photoQuality: PdfPhotoQuality = PdfPhotoQuality.STANDARD): File {
         val selectedLanguage = report.pdfLanguage.ifBlank { fi.vladi.tarkastuspoytakirja.AppLanguage.selected(context) }
-        val firstPass = render(context, report, settings, totalPages = null, language = selectedLanguage)
+        val firstPass = render(context, report, settings, totalPages = null, language = selectedLanguage, photoQuality = photoQuality)
         val totalPages = firstPass.second
         firstPass.first.close()
 
-        val finalPass = render(context, report, settings, totalPages, language = selectedLanguage)
+        val finalPass = render(context, report, settings, totalPages, language = selectedLanguage, photoQuality = photoQuality)
         val exportDirectory = File(context.cacheDir, "exports").apply { mkdirs() }
         val output = File(exportDirectory, PdfFileNames.name(selectedLanguage, fi.vladi.tarkastuspoytakirja.model.ReportTypes.title(report, selectedLanguage), report.siteAddress))
         try {
@@ -68,13 +69,14 @@ object ReportPdfGenerator {
 
     /** Regenerate selected reports as vector PDF pages without altering saved reports or prior exports. */
     fun generateCollection(context: Context, reports: List<InspectionReport>, settings: AppSettings,
-        language: String, available: List<InspectionReport>? = null): File {
+        language: String, available: List<InspectionReport>? = null,
+        photoQuality: PdfPhotoQuality = PdfPhotoQuality.STANDARD): File {
         val collection = fi.vladi.tarkastuspoytakirja.model.ReportCollection
         require(collection.canCombine(reports, available)) { "Select distinct reports from a single site" }
         val labels = fi.vladi.tarkastuspoytakirja.reportCollectionLabels(language)
         val reportLanguages = reports.map { it.pdfLanguage.ifBlank { language } }
         val counts = reports.mapIndexed { i, report ->
-            val pass = render(context, report, settings, null, reportLanguages[i])
+            val pass = render(context, report, settings, null, reportLanguages[i], photoQuality)
             pass.first.close()
             pass.second
         }
@@ -108,7 +110,7 @@ object ReportPdfGenerator {
             check(writer.pageCount == front)
             var offset = front
             reports.forEachIndexed { i, report ->
-                offset = appendReport(document, context, report, settings, total, reportLanguages[i], offset)
+                offset = appendReport(document, context, report, settings, total, reportLanguages[i], offset, photoQuality)
                 check(offset == starts[i] + counts[i] - 1)
             }
             check(offset == total)
@@ -125,19 +127,19 @@ object ReportPdfGenerator {
         }
     }
 
-    private fun render(context: Context, report: InspectionReport, settings: AppSettings, totalPages: Int?, language: String): Pair<PdfDocument, Int> {
+    private fun render(context: Context, report: InspectionReport, settings: AppSettings, totalPages: Int?, language: String, photoQuality: PdfPhotoQuality): Pair<PdfDocument, Int> {
         val document = PdfDocument()
-        return document to appendReport(document, context, report, settings, totalPages, language, 0)
+        return document to appendReport(document, context, report, settings, totalPages, language, 0, photoQuality)
     }
 
     private fun appendReport(document: PdfDocument, context: Context, report: InspectionReport,
-        settings: AppSettings, totalPages: Int?, language: String, pageOffset: Int): Int {
+        settings: AppSettings, totalPages: Int?, language: String, pageOffset: Int, photoQuality: PdfPhotoQuality): Int {
         val freeform = report.reportType == "freeform"
         val logoPath = if (report.reportType == "freeform" && !report.useSharedSettings) "" else if (report.settingsSnapshotCreated) report.logoPath else report.logoPath.ifBlank { settings.logoPath }
         val headerText = if (report.reportType == "freeform" && !report.useSharedSettings) "" else if (report.settingsSnapshotCreated) report.headerText else report.headerText.ifBlank { settings.headerText }
         val footerText = if (report.reportType == "freeform" && !report.useSharedSettings) "" else if (report.settingsSnapshotCreated) report.footerText else report.footerText.ifBlank { settings.footerText }
         val writer = PdfWriter(document, logoPath, headerText, footerText, totalPages, language,
-            fi.vladi.tarkastuspoytakirja.model.PdfPhotoLayout.forCount(report.photosPerPdfPage), pageOffset)
+            fi.vladi.tarkastuspoytakirja.model.PdfPhotoLayout.forCount(report.photosPerPdfPage), pageOffset, photoQuality)
         writer.title(fi.vladi.tarkastuspoytakirja.model.ReportTypes.title(report, language))
         if (report.reportType != "freeform" || report.useSharedSettings) {
         if (report.customerName.isNotBlank()) writer.labeledField("Tilaaja", report.customerName)
@@ -243,7 +245,8 @@ object ReportPdfGenerator {
         private val totalPages: Int?,
         private val language: String,
         private val photoLayout: fi.vladi.tarkastuspoytakirja.model.PdfPhotoLayout,
-        private val pageOffset: Int = 0
+        private val pageOffset: Int = 0,
+        private val photoQuality: PdfPhotoQuality = PdfPhotoQuality.STANDARD
     ) {
         private val labels = PdfLabels(language)
         val pageCount: Int get() = pageNumber
@@ -271,6 +274,7 @@ object ReportPdfGenerator {
             color = Color.rgb(35, 75, 95)
         }
         private val imagePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { isFilterBitmap = true }
+        private val pageScaledImages = mutableListOf<Bitmap>()
         private var photosOnPage = 0
         private var pageNumber = pageOffset
         private var page: PdfDocument.Page
@@ -340,7 +344,11 @@ object ReportPdfGenerator {
                 pageHeight - 18f,
                 footerPaint
             )
-            document.finishPage(page)
+            try { document.finishPage(page) }
+            finally {
+                pageScaledImages.forEach(Bitmap::recycle)
+                pageScaledImages.clear()
+            }
         }
 
         private fun nextPage() {
@@ -468,7 +476,8 @@ object ReportPdfGenerator {
         private fun drawObservationPhoto(photo: ReportPhoto, left: Float, top: Float, width: Float, height: Float) {
             val captionHeight = if (photo.caption.isBlank()) 0f else 22f
             val imageRect = RectF(left, top, left + width, top + height - captionHeight)
-            val displayPath = photo.annotatedPath.takeIf { it.isNotBlank() && File(it).exists() } ?: photo.filePath
+            val annotatedPath = photo.annotatedPath.takeIf { it.isNotBlank() && File(it).exists() }
+            val displayPath = annotatedPath ?: photo.filePath
             val bitmap = decodePdfBitmap(displayPath, 2200)
             if (bitmap != null) {
                 try {
@@ -481,7 +490,8 @@ object ReportPdfGenerator {
                     imageRect.centerX() + drawWidth / 2f,
                     imageRect.centerY() + drawHeight / 2f
                 )
-                page.canvas.drawBitmap(bitmap, null, destination, imagePaint)
+                page.canvas.drawPdfPhoto(bitmap, destination, imagePaint, photoQuality, pageScaledImages,
+                    preserveDetail = annotatedPath != null)
                 } finally { bitmap.recycle() }
             }
             if (photo.caption.isNotBlank()) {

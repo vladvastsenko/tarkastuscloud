@@ -38,14 +38,14 @@ fun Context.sharePdf(uri: Uri) {
 }
 
 @Composable
-fun LegacyPdfExportDialog(uri: Uri?, onDismiss: () -> Unit) {
+fun LegacyPdfExportDialog(uri: Uri?, sizeBytes: Long = 0L, onDismiss: () -> Unit) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q || uri == null) return
-    PdfExportDialog(uri, uri.lastPathSegment?.substringAfterLast('/') ?: "report.pdf", onDismiss)
+    PdfExportDialog(uri, uri.lastPathSegment?.substringAfterLast('/') ?: "report.pdf", sizeBytes, onDismiss)
 }
 
 /** The system picker creates a new document; sharing and the app archive stay independent. */
 @Composable
-internal fun PdfExportDialog(uri: Uri?, suggestedName: String, onDismiss: () -> Unit) {
+internal fun PdfExportDialog(uri: Uri?, suggestedName: String, sizeBytes: Long = 0L, onDismiss: () -> Unit) {
     if (uri == null) return
 
     val context = LocalContext.current
@@ -74,7 +74,13 @@ internal fun PdfExportDialog(uri: Uri?, suggestedName: String, onDismiss: () -> 
     AlertDialog(
         onDismissRequest = { if (!pending) onDismiss() },
         title = { Text(stringResource(R.string.share_report)) },
-        text = { Text(stringResource(R.string.legacy_pdf_save_message)) },
+        text = {
+            val instructions = stringResource(R.string.legacy_pdf_save_message)
+            val actualSize = if (sizeBytes > 0L) stringResource(
+                R.string.pdf_actual_file_size, android.text.format.Formatter.formatFileSize(context, sizeBytes)
+            ) else ""
+            Text(listOf(instructions, actualSize).filter(String::isNotBlank).joinToString("\n\n"))
+        },
         confirmButton = {
             TextButton(enabled = !pending, onClick = {
                 pickerOpen = true

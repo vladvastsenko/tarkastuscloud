@@ -94,6 +94,8 @@ import fi.vladi.tarkastuspoytakirja.model.MeasurementLabels
 import fi.vladi.tarkastuspoytakirja.model.InspectionReport
 import fi.vladi.tarkastuspoytakirja.model.ReportPhoto
 import fi.vladi.tarkastuspoytakirja.pdf.ReportPdfGenerator
+import fi.vladi.tarkastuspoytakirja.pdf.PdfPhotoQuality
+import fi.vladi.tarkastuspoytakirja.pdf.PdfPhotoQualityChoice
 import fi.vladi.tarkastuspoytakirja.storage.SharedDocumentsArchive
 import java.io.File
 import java.time.Instant
@@ -248,10 +250,13 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
     }
 
     var exportPdfUri by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<android.net.Uri?>(null) }
+    var photoQuality by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(PdfPhotoQuality.STANDARD) }
+    var exportPdfSize by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(0L) }
     var exportPdfName by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
-    PdfExportDialog(exportPdfUri, exportPdfName) { exportPdfUri = null }
+    PdfExportDialog(exportPdfUri, exportPdfName, exportPdfSize) { exportPdfUri = null }
 
-    fun deliverPdf(uri: android.net.Uri, report: InspectionReport) {
+    fun deliverPdf(uri: android.net.Uri, report: InspectionReport, sizeBytes: Long) {
+        exportPdfSize = sizeBytes
         exportPdfName = PdfFileNames.suggestedCopyName(report.siteName, report.siteAddress)
         exportPdfUri = uri
     }
@@ -259,11 +264,11 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
     val active = currentReport
 
     if (active == null && showCollection) {
-        ReportCollectionScreen(reports, pdfBusy, onBack = { showCollection = false }, onCreate = { chosen ->
+        ReportCollectionScreen(reports, pdfBusy, photoQuality, { photoQuality = it }, onBack = { showCollection = false }, onCreate = { chosen ->
             runPdf {
                 val language = AppLanguage.selected(context)
                 val pdf = withContext(Dispatchers.IO) {
-                    ReportPdfGenerator.generateCollection(context, chosen, appSettings, language, available = reports)
+                    ReportPdfGenerator.generateCollection(context, chosen, appSettings, language, available = reports, photoQuality = photoQuality)
                 }
                 val archived = withContext(Dispatchers.IO) {
                     SharedDocumentsArchive.archiveFile(context, pdf, "Raportit/PDF/Kokonaisraportit",
@@ -276,7 +281,7 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
                     fi.vladi.tarkastuspoytakirja.storage.pdfArchiveFailureMessage(context),
                     android.widget.Toast.LENGTH_LONG).show()
                 val uri = archived ?: FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", pdf)
-                deliverPdf(uri, chosen.first())
+                deliverPdf(uri, chosen.first(), pdf.length())
             }
         })
     } else if (active == null) {
@@ -323,6 +328,8 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
             sites = sites,
             onChange = ::saveReport,
             pdfBusy = pdfBusy,
+            photoQuality = photoQuality,
+            onPhotoQuality = { photoQuality = it },
             onBack = {
                 coroutineScope.launch {
                     pendingGalleryJob?.join()
@@ -355,7 +362,7 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
                     pendingGalleryJob?.join()
                     val latest = currentReport ?: active
                     val pdf = withContext(Dispatchers.IO) {
-                        ReportPdfGenerator.generate(context, latest, appSettings)
+                        ReportPdfGenerator.generate(context, latest, appSettings, photoQuality)
                     }
                     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", pdf)
                     val viewIntent = Intent(Intent.ACTION_VIEW).apply {
@@ -376,7 +383,7 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
                     val latest = currentReport ?: active
                     withContext(Dispatchers.IO) { repository.save(latest) }
                     val pdf = withContext(Dispatchers.IO) {
-                        ReportPdfGenerator.generate(context, latest, appSettings)
+                        ReportPdfGenerator.generate(context, latest, appSettings, photoQuality)
                     }
                     val archived = withContext(Dispatchers.IO) {
                         SharedDocumentsArchive.archiveFile(
@@ -393,7 +400,7 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
                         fi.vladi.tarkastuspoytakirja.storage.pdfArchiveFailureMessage(context),
                         android.widget.Toast.LENGTH_LONG).show()
                     val uri = archived ?: FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", pdf)
-                    deliverPdf(uri, latest)
+                    deliverPdf(uri, latest, pdf.length())
                 }
             },
             onDeletePhoto = { observationId, photo ->
@@ -522,6 +529,8 @@ private fun EditorScreen(
     sites: List<CustomerSite>,
     onChange: (InspectionReport) -> Unit,
     pdfBusy: Boolean,
+    photoQuality: PdfPhotoQuality,
+    onPhotoQuality: (PdfPhotoQuality) -> Unit,
     onBack: () -> Unit,
     onCamera: (String) -> Unit,
     onGallery: (String) -> Unit,
@@ -871,6 +880,7 @@ private fun EditorScreen(
         OutlinedButton(onClick = { onSaveTemplate(report.siteAddress.ifBlank { defaultTemplateName }) }, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.ui_save_template))
         }
+        PdfPhotoQualityChoice(photoQuality, !pdfBusy, onPhotoQuality)
         OutlinedButton(onClick = onPreview, enabled = !pdfBusy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ui_preview_pdf)) }
         Button(onClick = onExport, enabled = !pdfBusy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ui_share_pdf)) }
         OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ui_back)) }

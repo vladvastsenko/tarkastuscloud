@@ -16,9 +16,12 @@ import androidx.compose.ui.unit.dp
 import fi.vladi.tarkastuspoytakirja.model.InspectionReport
 import fi.vladi.tarkastuspoytakirja.model.ReportCollection
 import fi.vladi.tarkastuspoytakirja.model.ReportTypes
+import fi.vladi.tarkastuspoytakirja.pdf.PdfPhotoQuality
+import fi.vladi.tarkastuspoytakirja.pdf.PdfPhotoQualityChoice
 
 @Composable
 internal fun ReportCollectionScreen(reports: List<InspectionReport>, busy: Boolean,
+    photoQuality: PdfPhotoQuality, onPhotoQuality: (PdfPhotoQuality) -> Unit,
     onBack: () -> Unit, onCreate: (List<InspectionReport>) -> Unit) {
     val language = AppLanguage.selected(LocalContext.current)
     val l = reportCollectionLabels(language)
@@ -90,6 +93,7 @@ internal fun ReportCollectionScreen(reports: List<InspectionReport>, busy: Boole
                     }
                 }
             } }
+            PdfPhotoQualityChoice(photoQuality, !busy, onPhotoQuality)
             Button(onClick = { if (!busy && chosen.isNotEmpty()) onCreate(chosen) },
                 enabled = !busy && chosen.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
                 Text(l.create + " (${chosen.size})")
