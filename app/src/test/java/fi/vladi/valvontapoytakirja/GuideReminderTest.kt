@@ -14,19 +14,25 @@ class GuideReminderTest {
     fun allSupportedLanguagesHaveCompleteGuideReminderLabels() {
         assertTrue(guideReminderTranslations.keys.containsAll(AppLanguage.supported))
         guideReminderTranslations.values.forEach {
-            assertTrue(listOf(it.title, it.message, it.open, it.proceed, it.linkError).all(String::isNotBlank))
+            assertTrue(listOf(it.title, it.message, it.open, it.dontShowAgain, it.proceed, it.linkError).all(String::isNotBlank))
         }
+        assertEquals("Больше не показывать", guideReminderLabel("ru").dontShowAgain)
+        assertEquals(guideReminderLabel("en"), guideReminderLabel("unknown"))
         assertEquals("https://vladi.fi/tarkastus/manual/", USER_GUIDE_URL)
     }
 
     @Test
-    fun continueAcknowledgesGuideAcrossLaunchesAndRespectsLegacyOptOut() {
+    fun checkedContinueAcknowledgesGuideAcrossLaunchesAndRespectsLegacyOptOut() {
         val context = RuntimeEnvironment.getApplication()
         val prefs = context.getSharedPreferences("tarkastus_guide_reminder", Context.MODE_PRIVATE)
         prefs.edit().clear().commit()
         try {
             assertFalse(GuideReminderPreferences.isAcknowledged(context))
-            GuideReminderPreferences.acknowledge(context)
+            GuideReminderPreferences.continueAfterReminder(context, false)
+            assertFalse(GuideReminderPreferences.isAcknowledged(context))
+            GuideReminderPreferences.continueAfterReminder(context, true)
+            assertTrue(GuideReminderPreferences.isAcknowledged(context))
+            GuideReminderPreferences.continueAfterReminder(context, false)
             assertTrue(GuideReminderPreferences.isAcknowledged(context))
 
             prefs.edit().clear().putBoolean("dont_show_again", true).commit()
