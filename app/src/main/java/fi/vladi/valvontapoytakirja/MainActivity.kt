@@ -236,6 +236,7 @@ private fun UnifiedLauncher(onSignOut: () -> Unit, onGuestPurchase: () -> Unit =
             if (guestAccount) onGuestTrial(proposed) else cloudTrial.start(proposed)
         }
     }
+    var offlinePremiumDetails by rememberSaveable { mutableStateOf(false) }
     var showPremium by rememberSaveable { mutableStateOf(registrationCheckout) }
     LaunchedEffect(registrationCheckout, premium.active) {
         if (registrationCheckout) {
@@ -286,7 +287,17 @@ private fun UnifiedLauncher(onSignOut: () -> Unit, onGuestPurchase: () -> Unit =
         fi.vladi.tarkastuspoytakirja.LocalWorkAvailable provides work.allowed
     ) {
     Column(Modifier.fillMaxSize()) {
-    if (!work.allowed) OfflineWorkNotice(retry = work::refresh)
+    if (!work.allowed && !showPremium) OfflineWorkNotice(retry = work::refresh, onLearn = { offlinePremiumDetails = true })
+    if (offlinePremiumDetails) {
+        androidx.compose.ui.window.Dialog(onDismissRequest = { offlinePremiumDetails = false }) {
+            Surface(modifier = Modifier.fillMaxSize(.88f), shape = MaterialTheme.shapes.extraLarge) {
+                PremiumManagementScreen(premium, onBack = { offlinePremiumDetails = false }, onSignIn = onSignOut,
+                    trial = trial.takeIf { trialAvailable }, verifiedTrialActive = cloudTrial.localActive,
+                    trialDriveConnected = cloudTrial.cloudActive, onTrialDrive = joinTrialDrive,
+                    onGuestPurchase = onGuestPurchase, online = work.validated)
+            }
+        }
+    }
     Box(Modifier.weight(1f).fillMaxWidth()) {
     if (showLocalBackup) {
         LocalBackupScreen(onBack = { showLocalBackup = false })
@@ -294,7 +305,7 @@ private fun UnifiedLauncher(onSignOut: () -> Unit, onGuestPurchase: () -> Unit =
         PremiumManagementScreen(premium, onBack = closePremium, onSignIn = onSignOut,
             registrationCheckout = registrationCheckout, trial = trial.takeIf { trialAvailable },
             verifiedTrialActive = cloudTrial.localActive, trialDriveConnected = cloudTrial.cloudActive,
-            onTrialDrive = joinTrialDrive, onGuestPurchase = onGuestPurchase)
+            onTrialDrive = joinTrialDrive, onGuestPurchase = onGuestPurchase, online = work.validated)
     } else if (showUserGuide) {
         Column(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.weight(1f)) { UserGuideScreen(onBack = { showUserGuide = false }) }

@@ -23,6 +23,17 @@ import java.io.File
 class OfflineWorkFlowTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
+    @Test fun offlineNoticeOffersPremiumDiscovery() {
+        var opened = false
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val words = offlineWorkWords(fi.vladi.tarkastuspoytakirja.AppLanguage.selected(context))
+        compose.setContent {
+            MaterialTheme { OfflineWorkNotice(retry = {}, onLearn = { opened = true }) }
+        }
+        compose.onNodeWithText(words.learn).assertIsEnabled().performClick()
+        compose.runOnIdle { assertTrue(opened) }
+    }
+
     @Test fun existingReportIsReadableOfflineAndSameEditorUnlocksOnReconnect() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val report = InspectionReport(siteName = "Offline work QA site", documentTitle = "Stored QA title", reportType = "inspection")
