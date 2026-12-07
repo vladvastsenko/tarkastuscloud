@@ -58,15 +58,16 @@ fun PlanPinButton(reportId: String, number: Int, pin: PlanPin?, pages: List<Repo
     val available = pages.filter { it.valid() }.distinctBy { it.snapshotName }
     if (available.isEmpty()) return
     val context = LocalContext.current
+    val requestWork = fi.vladi.tarkastuspoytakirja.LocalRequestWork.current
     val language = AppLanguage.selected(context)
     val words = pinLabels(language)
     val current = pin?.takeIf { saved -> available.any { it.snapshotName == saved.snapshotName } }
     var open by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedButton(onClick = { open = true }, modifier = Modifier.weight(1f)) {
+        OutlinedButton(onClick = { if (requestWork()) open = true }, modifier = Modifier.weight(1f)) {
             Text(if (current == null) words.first else "#$number · ${current.title} · ${current.page + 1}")
         }
-        if (current != null) TextButton(onClick = { onChange(null) }) { Text(FollowUpLabels.text("clear", language)) }
+        if (current != null) TextButton(onClick = { if (requestWork()) onChange(null) }) { Text(FollowUpLabels.text("clear", language)) }
     }
     if (open) PinPicker(reportId, number, current, available, allPins, onBack = { open = false },
         onSave = { updated -> onChange(updated); open = false })
@@ -79,6 +80,7 @@ private fun PinPicker(reportId: String, number: Int, original: PlanPin?, pages: 
     val language = AppLanguage.selected(context)
     val labels = planLabels(language)
     val words = pinLabels(language)
+    val requestWork = fi.vladi.tarkastuspoytakirja.LocalRequestWork.current
     var selected by remember { mutableStateOf(pages.firstOrNull { it.snapshotName == original?.snapshotName } ?: pages.first()) }
     var point by remember { mutableStateOf(original?.let { Offset(it.x, it.y) }) }
     val result by produceState<Result<Bitmap>?>(null, reportId, selected.snapshotName, selected.annotatedSnapshotName) {
@@ -111,6 +113,7 @@ private fun PinPicker(reportId: String, number: Int, original: PlanPin?, pages: 
                 }
                 val bitmap = result?.getOrNull()
                 Button(onClick = {
+                    if (!requestWork()) return@Button
                     val position = point ?: return@Button
                     val pin = selected.pin(position.x, position.y)
                     if (pin.valid()) onSave(pin)

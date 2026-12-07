@@ -49,6 +49,7 @@ internal fun PdfExportDialog(uri: Uri?, suggestedName: String, onDismiss: () -> 
     if (uri == null) return
 
     val context = LocalContext.current
+    val requestWork = fi.vladi.tarkastuspoytakirja.LocalRequestWork.current
     val scope = rememberCoroutineScope()
     var pickerOpen by rememberSaveable(uri) { mutableStateOf(false) }
     var copying by remember(uri) { mutableStateOf(false) }
@@ -77,6 +78,7 @@ internal fun PdfExportDialog(uri: Uri?, suggestedName: String, onDismiss: () -> 
         text = { Text(stringResource(R.string.legacy_pdf_save_message)) },
         confirmButton = {
             TextButton(enabled = !pending, onClick = {
+                if (!requestWork()) return@TextButton
                 pickerOpen = true
                 try {
                     destination.launch(suggestedName)
@@ -90,6 +92,7 @@ internal fun PdfExportDialog(uri: Uri?, suggestedName: String, onDismiss: () -> 
         },
         dismissButton = {
             TextButton(enabled = !pending, onClick = {
+                if (!requestWork()) return@TextButton
                 context.sharePdf(uri)
                 onDismiss()
             }) {

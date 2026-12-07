@@ -18,7 +18,8 @@ import fi.vladi.tarkastuspoytakirja.AppLanguage
 internal fun PremiumRegistrationScreen(onContinue: () -> Unit, onBack: () -> Unit, onFree: () -> Unit) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
-    val terms = premiumTerms(AppLanguage.selected(context))
+    val language = AppLanguage.selected(context)
+    val terms = premiumTerms(language)
     var price by remember { mutableStateOf<String?>(null) }
     DisposableEffect(context) {
         val billing = PremiumBilling(context) { _, _ -> }
@@ -39,6 +40,7 @@ internal fun PremiumRegistrationScreen(onContinue: () -> Unit, onBack: () -> Uni
         Text("Premium", style = MaterialTheme.typography.headlineMedium)
         price?.let { Text(it, style = MaterialTheme.typography.headlineSmall) }
         Text(terms.first)
+        Text(offlineWorkWords(language).note)
         Text(stringResource(R.string.cloud_sync))
         Button(onClick = onContinue, modifier = Modifier.fillMaxWidth()) { Text(terms.second) }
         Button(onClick = onFree, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC8E6C9), contentColor = Color(0xFF173D20)), modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.guest_continue)) }

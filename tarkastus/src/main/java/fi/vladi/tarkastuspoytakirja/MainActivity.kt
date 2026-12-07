@@ -73,6 +73,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -127,6 +128,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () -> Unit = {}) {
     val context = LocalContext.current
+    val requestWork = LocalRequestWork.current
     val repository = remember { ReportRepository(context) }
     LaunchedEffect(repository) {
         withContext(Dispatchers.IO) { repository.archiveExistingData() }
@@ -138,6 +140,8 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
     var inspectors by remember { mutableStateOf(repository.listInspectors()) }
     var sites by remember { mutableStateOf(repository.listSites()) }
     var currentReport by remember { mutableStateOf<InspectionReport?>(null) }
+    var reportDirty by remember { mutableStateOf(false) }
+    var leavingReport by remember { mutableStateOf(false) }
     var pendingCameraFile by remember { mutableStateOf<File?>(null) }
     var pendingCameraObservationId by remember { mutableStateOf<String?>(null) }
     var pendingGalleryObservationId by remember { mutableStateOf<String?>(null) }
@@ -149,7 +153,7 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
     var showCollection by remember { mutableStateOf(false) }
 
     fun runPdf(action: suspend () -> Unit) {
-        if (pdfBusy) return
+        if (pdfBusy || !requestWork()) return
         pdfBusy = true
         coroutineScope.launch {
             try {
@@ -167,6 +171,7 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
     }
 
     fun saveReport(report: InspectionReport) {
+        reportDirty = true
         val isNewReport = currentReport == null
         currentReport = report
         if (isNewReport) reports = listOf(report) + reports.filterNot { it.id == report.id }
@@ -284,7 +289,7 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
             reports = reports,
             templates = templates,
             onCreateFromTemplate = { template ->
-                saveReport(applySettingsSnapshot(template.copy(
+                if (requestWork()) saveReport(applySettingsSnapshot(template.copy(
                     id = java.util.UUID.randomUUID().toString(),
                     createdAt = LocalDate.now().toString(),
                     templateName = "",
@@ -296,7 +301,7 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
                 )))
             },
             onCreate = { type ->
-                saveReport(applySettingsSnapshot(InspectionReport(
+                if (requestWork()) saveReport(applySettingsSnapshot(InspectionReport(
                     reportType = type,
                     photosPerPdfPage = if (type == "supervision") 9 else 4,
                     customFields = if (type == "freeform") listOf(CustomReportField()) else emptyList(),
@@ -305,46 +310,64 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
                     observations = listOf(InspectionObservation())
                 )))
             },
-            onOpen = { currentReport = it },
+            onOpen = { reportDirty = false; currentReport = it },
             onCollection = { showCollection = true },
             onDelete = { report ->
-                repository.deleteReport(report.id)
-                reports = repository.listReports()
+                if (requestWork()) {
+                    repository.deleteReport(report.id)
+                    reports = repository.listReports()
+                }
             },
             onBackToDocumentSelection = { (context as? Activity)?.finish() },
             onManagement = onManagement,
             homeFooter = homeFooter
         )
     } else {
+        val finishEditor: () -> Unit = {
+            if (!leavingReport && !pdfBusy) {
+                leavingReport = true
+                coroutineScope.launch {
+                    try {
+                        pendingGalleryJob?.join()
+                        pendingSaveJob?.cancelAndJoin()
+                        // Accepted edits can finish after a disconnect. Reading a report is not a write.
+                        val latest = currentReport ?: active
+                        if (reportDirty) withContext(Dispatchers.IO) { repository.save(latest) }
+                        reports = withContext(Dispatchers.IO) { repository.listReports() }
+                        reportDirty = false
+                        currentReport = null
+                    } finally {
+                        leavingReport = false
+                    }
+                }
+            }
+        }
+        androidx.activity.compose.BackHandler(onBack = finishEditor)
         EditorScreen(
             report = active,
             inspectors = inspectors,
             customers = customers,
             sites = sites,
-            onChange = ::saveReport,
-            pdfBusy = pdfBusy,
-            onBack = {
-                coroutineScope.launch {
-                    pendingGalleryJob?.join()
-                    pendingSaveJob?.cancelAndJoin()
-                    val latest = currentReport ?: active
-                    withContext(Dispatchers.IO) { repository.save(latest) }
-                    reports = withContext(Dispatchers.IO) { repository.listReports() }
-                    currentReport = null
+            onChange = { if ((!leavingReport || AcceptedLocalEdit.completing()) && requestWork()) saveReport(it) },
+            onAcceptedChange = ::saveReport,
+            pdfBusy = pdfBusy || leavingReport,
+            onBack = finishEditor,
+            onCamera = { observationId ->
+                if (!leavingReport && requestWork()) {
+                    val file = repository.createCameraPhotoFile(active.id)
+                    pendingCameraFile = file
+                    pendingCameraObservationId = observationId
+                    cameraLauncher.launch(repository.cameraUri(file))
                 }
             },
-            onCamera = { observationId ->
-                val file = repository.createCameraPhotoFile(active.id)
-                pendingCameraFile = file
-                pendingCameraObservationId = observationId
-                cameraLauncher.launch(repository.cameraUri(file))
-            },
             onGallery = { observationId ->
-                pendingGalleryObservationId = observationId
-                galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                if (!leavingReport && requestWork()) {
+                    pendingGalleryObservationId = observationId
+                    galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                }
             },
             onSaveTemplate = { name ->
-                coroutineScope.launch {
+                if (!leavingReport && requestWork()) coroutineScope.launch {
                     val latest = currentReport ?: active
                     withContext(Dispatchers.IO) { repository.saveTemplate(latest, name) }
                     templates = withContext(Dispatchers.IO) { repository.listTemplates() }
@@ -396,7 +419,8 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
                     deliverPdf(uri, latest)
                 }
             },
-            onDeletePhoto = { observationId, photo ->
+            onDeletePhoto = removePhoto@{ observationId, photo ->
+                if (leavingReport || !requestWork()) return@removePhoto
                 repository.deletePhoto(photo.filePath)
                 if (photo.annotatedPath.isNotBlank()) repository.deletePhoto(photo.annotatedPath)
                 val latest = currentReport ?: active
@@ -406,7 +430,8 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
                     } else observation
                 }))
             },
-            onDeleteObservation = { observation ->
+            onDeleteObservation = removeObservation@{ observation ->
+                if (leavingReport || !requestWork()) return@removeObservation
                 observation.photos.forEach { photo ->
                     repository.deletePhoto(photo.filePath)
                     if (photo.annotatedPath.isNotBlank()) repository.deletePhoto(photo.annotatedPath)
@@ -521,6 +546,7 @@ private fun EditorScreen(
     customers: List<CustomerProfile>,
     sites: List<CustomerSite>,
     onChange: (InspectionReport) -> Unit,
+    onAcceptedChange: (InspectionReport) -> Unit,
     pdfBusy: Boolean,
     onBack: () -> Unit,
     onCamera: (String) -> Unit,
@@ -531,6 +557,7 @@ private fun EditorScreen(
     onDeletePhoto: (String, ReportPhoto) -> Unit,
     onDeleteObservation: (InspectionObservation) -> Unit
 ) {
+    val requestWork = LocalRequestWork.current
     val planNavigationScope = rememberCoroutineScope()
     val observationRequesters = remember(report.id, report.observations.map { it.id }) {
         report.observations.associate { it.id to BringIntoViewRequester() }
@@ -547,7 +574,7 @@ private fun EditorScreen(
             onCancel = { photoBeingEdited = null },
             onSave = { markedPath ->
                 if (photo.annotatedPath.isNotBlank()) File(photo.annotatedPath).delete()
-                onChange(report.copy(observations = report.observations.map { observation ->
+                onAcceptedChange(report.copy(observations = report.observations.map { observation ->
                     observation.copy(photos = observation.photos.map { item ->
                         if (item.id == photo.id) item.copy(annotatedPath = markedPath) else item
                     })
@@ -616,7 +643,7 @@ private fun EditorScreen(
             Button(onClick = onExport, enabled = !pdfBusy) { Text(stringResource(R.string.ui_create_pdf)) }
         }
         Text(ReportTypes.title(report, reportLanguage), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Field(stringResource(R.string.pro_document_title), report.documentTitle) {
+        Field(stringResource(R.string.pro_document_title), report.documentTitle, semanticTag = "report-work-title") {
             onChange(report.copy(documentTitle = it))
         }
         Text(stringResource(R.string.loc_fill), style = MaterialTheme.typography.bodySmall)
@@ -762,7 +789,7 @@ private fun EditorScreen(
         }
         }
         fi.vladi.tarkastuspoytakirja.plans.ReportPlanAttachments(report.siteId, report.id, attachedPages, pins = numberedPins) { pages ->
-            onChange(report.withPlanPages(pages))
+            onAcceptedChange(report.withPlanPages(pages))
         }
         fi.vladi.tarkastuspoytakirja.plans.ReportPlanOverview(report.id, numberedPins, attachedPages) { number ->
             report.observations.getOrNull(number - 1)?.let { item ->
@@ -830,7 +857,7 @@ private fun EditorScreen(
                                     } else item
                                 }))
                             },
-                            onEdit = { photoBeingEdited = photo },
+                            onEdit = { if (requestWork()) photoBeingEdited = photo },
                             onDelete = { onDeletePhoto(observation.id, photo) }
                         )
                     }
@@ -920,31 +947,44 @@ private fun Field(
     label: String,
     value: String,
     minLines: Int = 1,
+    semanticTag: String? = null,
     onValueChange: (String) -> Unit
 ) {
     // Keep keystrokes local to this field. The large report form receives
     // updates only after a short pause or when the field loses focus.
+    val requestWork = LocalRequestWork.current
+    val readOnly = !LocalWorkAvailable.current
     var draft by remember { mutableStateOf(value) }
+    var accepted by remember { mutableStateOf(false) }
+
+    fun publishAcceptedDraft() {
+        if (!accepted || draft == value) return
+        accepted = false
+        AcceptedLocalEdit.complete { onValueChange(draft) }
+    }
 
     LaunchedEffect(value) {
         if (draft != value) draft = value
+        accepted = false
     }
     LaunchedEffect(draft, value) {
-        if (draft != value) {
+        if (accepted && draft != value) {
             delay(220)
-            if (draft != value) onValueChange(draft)
+            publishAcceptedDraft()
         }
     }
 
     OutlinedTextField(
         value = draft,
-        onValueChange = { draft = it },
+        onValueChange = { if (requestWork()) { accepted = true; draft = it } },
+        readOnly = readOnly,
         label = { Text(label) },
         modifier = Modifier
             .fillMaxWidth()
             .onFocusChanged { focus ->
-                if (!focus.isFocused && draft != value) onValueChange(draft)
-            },
+                if (!focus.isFocused) publishAcceptedDraft()
+            }
+            .then(if (semanticTag != null) Modifier.testTag(semanticTag) else Modifier),
         minLines = minLines,
         singleLine = minLines == 1
     )
@@ -1018,6 +1058,8 @@ internal fun PhotoMarkupEditor(
     onSave: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val requestWork = LocalRequestWork.current
+    val editable = LocalWorkAvailable.current
     var resetSaved by remember(photo.id) { mutableStateOf(false) }
     val hasSavedMarkup = photo.annotatedPath != photo.filePath &&
         photo.annotatedPath.isNotBlank() && File(photo.annotatedPath).exists()
@@ -1035,7 +1077,7 @@ internal fun PhotoMarkupEditor(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
                 onClick = { if (strokes.isNotEmpty()) strokes = strokes.dropLast(1) },
-                enabled = strokes.isNotEmpty(),
+                enabled = editable && strokes.isNotEmpty(),
                 modifier = Modifier.weight(1f)
             ) { Text(stringResource(R.string.ui_undo)) }
             OutlinedButton(
@@ -1043,7 +1085,7 @@ internal fun PhotoMarkupEditor(
                     strokes = emptyList()
                     if (clearSavedMarkup && hasSavedMarkup) resetSaved = true
                 },
-                enabled = strokes.isNotEmpty() || (clearSavedMarkup && hasSavedMarkup && !resetSaved),
+                enabled = editable && (strokes.isNotEmpty() || (clearSavedMarkup && hasSavedMarkup && !resetSaved)),
                 modifier = Modifier.weight(1f)
             ) { Text(stringResource(R.string.ui_clear)) }
         }
@@ -1051,6 +1093,7 @@ internal fun PhotoMarkupEditor(
             OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.ui_cancel)) }
             Button(
                 onClick = {
+                    if (!requestWork()) return@Button
                     val base = loadedBitmap
                     if (base != null && resetSaved && strokes.isEmpty() && onSaveOriginal != null) {
                         onSaveOriginal()
@@ -1143,7 +1186,8 @@ internal fun PhotoMarkupEditor(
                     modifier = Modifier.size(
                         with(androidx.compose.ui.platform.LocalDensity.current) { imageWidth.toDp() },
                         with(androidx.compose.ui.platform.LocalDensity.current) { imageHeight.toDp() }
-                    ).pointerInput(photo.id, imageWidth, imageHeight) {
+                    ).pointerInput(photo.id, imageWidth, imageHeight, editable) {
+                        if (!editable) return@pointerInput
                         detectDragGestures(
                             onDragStart = { point ->
                                 val normalized = Offset(
