@@ -14,8 +14,8 @@ import javax.crypto.SecretKey
 
 /** Paid local work only. This cache is not a Drive lease, does not contain a purchase token,
  * and is outside the app's filesDir backup/restore. Cache failure fails closed. */
-internal class OfflineWorkStore(context: Context) {
-    private val preferences = context.applicationContext.getSharedPreferences("cloud_paid_local_work", Context.MODE_PRIVATE)
+internal class OfflineWorkStore(context: Context, private val namespace: String = "cloud_paid_local_work") {
+    private val preferences = context.applicationContext.getSharedPreferences(namespace, Context.MODE_PRIVATE)
     private val boot = runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT) }.getOrDefault(-1)
     private var proof: OfflineWorkProof? = read()
 
@@ -37,6 +37,13 @@ internal class OfflineWorkStore(context: Context) {
         val accepted = OfflineWorkProof(premiumAccountHash(subscription.uid), subscription.offlineExpiresAt,
             subscription.verifiedAt, requestElapsed, now.boot)
         persist(accepted)
+    }
+
+    fun updateTrial(verified: VerifiedTrial, requestElapsed: Long) {
+        val now = clock()
+        if (!verified.permits(verified.uid, now.wall) || requestElapsed > now.elapsed) return
+        persist(OfflineWorkProof(premiumAccountHash(verified.uid), verified.offlineExpiresAt,
+            verified.verifiedAt, requestElapsed, now.boot))
     }
 
     fun permits(uid: String?): Boolean {
@@ -76,10 +83,11 @@ internal class OfflineWorkStore(context: Context) {
 
     private fun signature(payload: String, create: Boolean): ByteArray = synchronized(keyLock) {
         val keys = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        val key = keys.getKey(KEY_ALIAS, null) as? SecretKey ?: run {
+        val alias = if (namespace == "cloud_paid_local_work") KEY_ALIAS else "tarkastus_cloud_trial_work_v1"
+        val key = keys.getKey(alias, null) as? SecretKey ?: run {
             check(create)
             KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_HMAC_SHA256, "AndroidKeyStore").apply {
-                init(KeyGenParameterSpec.Builder(KEY_ALIAS, KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY).build())
+                init(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY).build())
             }.generateKey()
         }
         Mac.getInstance("HmacSHA256").apply { init(key) }.doFinal(payload.toByteArray(Charsets.UTF_8))

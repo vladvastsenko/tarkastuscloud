@@ -48,7 +48,7 @@ import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.auth.GoogleAuthProvider
 
 @Composable
-internal fun CloudAuthGate(content: @Composable (onSignOut: () -> Unit, onGuestPurchase: () -> Unit, registrationCheckout: Boolean, onCheckoutFinished: () -> Unit, onCheckoutDeclined: () -> Unit) -> Unit) {
+internal fun CloudAuthGate(content: @Composable (onSignOut: () -> Unit, onGuestPurchase: () -> Unit, onGuestTrial: (Long) -> Unit, registrationCheckout: Boolean, onCheckoutFinished: () -> Unit, onCheckoutDeclined: () -> Unit) -> Unit) {
     val context = LocalContext.current
     val auth = remember { FirebaseAuth.getInstance() }
     var signedIn by remember { mutableStateOf(auth.currentUser != null) }
@@ -186,12 +186,39 @@ internal fun CloudAuthGate(content: @Composable (onSignOut: () -> Unit, onGuestP
             .requestEmail()
             .build()
     }
+    var trialEnrollment by remember { mutableStateOf<Long?>(null) }
+    fun showTrialError() {
+        android.widget.Toast.makeText(context, context.getString(R.string.google_failed),
+            android.widget.Toast.LENGTH_LONG).show()
+    }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val trialDeadline = trialEnrollment
+        trialEnrollment = null
         run {
             try {
                 val account = GoogleSignIn.getSignedInAccountFromIntent(result.data)
                     .getResult(ApiException::class.java)
                 val token = account.idToken ?: throw IllegalStateException("Missing Google ID token")
+                if (trialDeadline != null) {
+                    FirebaseFunctions.getInstance("europe-west1").getHttpsCallable("signInExistingGoogle")
+                        .call(mapOf("idToken" to token, "trialAction" to "start", "localTrialEndsAt" to trialDeadline))
+                        .addOnCompleteListener { response ->
+                            val data = if (response.isSuccessful) response.result.data as? Map<*, *> else null
+                            val customToken = data?.takeIf { it["source"] == "trial" }?.get("customToken") as? String
+                            if (customToken == null) {
+                                busy = false
+                                showTrialError()
+                            } else auth.signInWithCustomToken(customToken).addOnCompleteListener { task ->
+                                busy = false
+                                if (task.isSuccessful) {
+                                    guest = false
+                                    guestPrefs.edit().putBoolean("enabled", false).apply()
+                                    signedIn = true
+                                } else showTrialError()
+                            }
+                        }
+                    return@rememberLauncherForActivityResult
+                }
                 if (!developerGoogle) {
                     if (register) {
                         val purchase = paidPurchase
@@ -263,6 +290,7 @@ internal fun CloudAuthGate(content: @Composable (onSignOut: () -> Unit, onGuestP
                 }
             } catch (exception: Exception) {
                 busy = false
+                if (trialDeadline != null) showTrialError()
                 error = localizedAuthError(context, exception, R.string.google_failed) + (if (exception is ApiException) " (${exception.statusCode})" else "")
             }
         }
@@ -294,7 +322,17 @@ internal fun CloudAuthGate(content: @Composable (onSignOut: () -> Unit, onGuestP
                 guest = false
                 error = null
                 showPremiumTerms = true
-            } }, false, {}, {})
+            } }, { end ->
+                if (BuildConfig.PREMIUM_TRIAL_SERVER_ENABLED && !busy && end > System.currentTimeMillis()) {
+                    if (!hasValidatedWorkConnection(context) || webClientId.isBlank()) showTrialError()
+                    else {
+                        busy = true
+                        trialEnrollment = end
+                        runCatching { launcher.launch(GoogleSignIn.getClient(context, options).signInIntent) }
+                            .onFailure { trialEnrollment = null; busy = false; showTrialError() }
+                    }
+                }
+            }, false, {}, {})
     } else if (signedIn) {
         BiometricSessionGate(onSignOut = {
             finishCheckout()
@@ -311,7 +349,7 @@ internal fun CloudAuthGate(content: @Composable (onSignOut: () -> Unit, onGuestP
             password = ""
             error = null
             message = null
-        }, {}, registrationCheckout, finishCheckout, declineCheckout) }
+        }, {}, {}, registrationCheckout, finishCheckout, declineCheckout) }
     } else if (register && (paidPurchase == null || verifiedRegistrationToken != paidPurchase?.purchaseToken)) {
         androidx.activity.compose.BackHandler(enabled = !busy, onBack = ::returnToGuest)
         val offer = registrationOffer

@@ -18,6 +18,8 @@ internal fun isDeveloperTestAccount(): Boolean {
 internal object PremiumAccess {
     private data class Lease(val verified: VerifiedSubscription, val deadline: Long)
     @Volatile private var lease: Lease? = null
+    private data class TrialLease(val verified: VerifiedTrial, val deadline: Long)
+    @Volatile private var trialLease: TrialLease? = null
     private val developerMode = DeveloperTestMode()
     fun resetDeveloperMode() = developerMode.reset()
     fun setDeveloperFree(free: Boolean) {
@@ -29,12 +31,20 @@ internal object PremiumAccess {
     fun update(verified: VerifiedSubscription?, deadline: Long) {
         lease = if (verified == null || BuildConfig.OFFLINE_PREVIEW) null else Lease(verified, deadline)
     }
+    fun clearTrial() { trialLease = null }
+    fun updateTrial(verified: VerifiedTrial?, deadline: Long) {
+        trialLease = if (verified == null || BuildConfig.OFFLINE_PREVIEW) null else TrialLease(verified, deadline)
+    }
     fun requireCloud() {
         check(!BuildConfig.OFFLINE_PREVIEW) { "Premium required" }
         if (isDeveloperTestAccount()) { check(developerPremium()) { "Premium required" }; return }
         val current = lease
-        check(current != null && permitsCloudLease(BuildConfig.OFFLINE_PREVIEW, current.verified,
-            FirebaseAuth.getInstance().currentUser?.uid, System.currentTimeMillis(), SystemClock.elapsedRealtime(), current.deadline)) { "Premium required" }
+        val trial = trialLease
+        val uid = FirebaseAuth.getInstance().currentUser?.uid
+        val wall = System.currentTimeMillis()
+        val elapsed = SystemClock.elapsedRealtime()
+        check((current != null && permitsCloudLease(false, current.verified, uid, wall, elapsed, current.deadline)) ||
+            (trial != null && permitsVerifiedTrialLease(trial.verified, uid, wall, elapsed, trial.deadline))) { "Premium required" }
     }
 }
 

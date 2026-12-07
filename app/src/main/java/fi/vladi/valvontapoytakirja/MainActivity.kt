@@ -93,7 +93,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (!BuildConfig.OFFLINE_PREVIEW && BuildConfig.PREMIUM_CHECKOUT_ENABLED) {
+        if (!BuildConfig.OFFLINE_PREVIEW && (BuildConfig.PREMIUM_CHECKOUT_ENABLED || BuildConfig.PREMIUM_TRIAL_SERVER_ENABLED)) {
             com.google.firebase.appcheck.FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
                 com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory.getInstance()
             )
@@ -147,8 +147,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                         } else {
                             val consent = remember { if (BuildConfig.OFFLINE_PREVIEW) null else AdConsentManager(this@MainActivity) }
                             if (BuildConfig.OFFLINE_PREVIEW) UnifiedLauncher(onSignOut = {}, consent = consent)
-                            else CloudAuthGate { signOut, purchase, checkout, finished, declined ->
-                                UnifiedLauncher(onSignOut = signOut, onGuestPurchase = purchase, registrationCheckout = checkout,
+                            else CloudAuthGate { signOut, purchase, startTrialAccount, checkout, finished, declined ->
+                                UnifiedLauncher(onSignOut = signOut, onGuestPurchase = purchase, onGuestTrial = startTrialAccount, registrationCheckout = checkout,
                                     onCheckoutFinished = finished, onCheckoutDeclined = declined, consent = consent)
                             }
                         }
@@ -211,22 +211,31 @@ private fun FirstLaunchLanguageScreen(onContinue: (String) -> Unit) {
 }
 
 @Composable
-private fun UnifiedLauncher(onSignOut: () -> Unit, onGuestPurchase: () -> Unit = {}, registrationCheckout: Boolean = false, onCheckoutFinished: () -> Unit = {}, onCheckoutDeclined: () -> Unit = {}, consent: AdConsentManager?) {
+private fun UnifiedLauncher(onSignOut: () -> Unit, onGuestPurchase: () -> Unit = {}, onGuestTrial: (Long) -> Unit = {}, registrationCheckout: Boolean = false, onCheckoutFinished: () -> Unit = {}, onCheckoutDeclined: () -> Unit = {}, consent: AdConsentManager?) {
     val context = LocalContext.current
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) { SharedDocumentsArchive.ensureFolder(context) }
     }
     val premium = rememberPremiumController()
-    val work = rememberLocalWorkGate(premium)
-    // Ads/consent are never a prerequisite for starting local work or reads.
-    LaunchedEffect(consent, work.validated) {
-        if (work.validated) consent?.requestForLaunch {}
-    }
     val trial = rememberPremiumTrial()
-    val guestTrialAvailable = !registrationCheckout && !premium.active &&
-        (BuildConfig.OFFLINE_PREVIEW || com.google.firebase.auth.FirebaseAuth.getInstance().currentUser == null)
+    val cloudTrial = rememberTrialCloudController()
+    val work = rememberLocalWorkGate(premium, trial, cloudTrial)
+    // Ads/consent are never a prerequisite for starting local work or reads.
+    LaunchedEffect(consent, work.validated, cloudTrial) {
+        if (work.validated) {
+            consent?.requestForLaunch {}
+            cloudTrial.refresh()
+        }
+    }
+    val trialAvailable = !registrationCheckout && !premium.active && !premium.offlineActive && !isDeveloperTestAccount()
+    val guestAccount = BuildConfig.OFFLINE_PREVIEW || com.google.firebase.auth.FirebaseAuth.getInstance().currentUser == null
     val holdTrialAds = !isDeveloperTestAccount()
-    val installTrialActive = holdTrialAds && trial.status.active
+    val installTrialActive = holdTrialAds && (trial.status.active || cloudTrial.localActive)
+    val joinTrialDrive: () -> Unit = {
+        trial.proposedCloudEnd()?.let { proposed ->
+            if (guestAccount) onGuestTrial(proposed) else cloudTrial.start(proposed)
+        }
+    }
     var showPremium by rememberSaveable { mutableStateOf(registrationCheckout) }
     LaunchedEffect(registrationCheckout, premium.active) {
         if (registrationCheckout) {
@@ -243,7 +252,7 @@ private fun UnifiedLauncher(onSignOut: () -> Unit, onGuestPurchase: () -> Unit =
     val trialAdBlock = androidx.compose.runtime.rememberUpdatedState(holdTrialAds)
     val interstitial = remember(context, premium, consent, trial) {
         PdfInterstitialManager(context as ComponentActivity) {
-            !(trialAdBlock.value && trial.activeNow()) && !premium.offlineActive && pdfAdsAllowed(premium, consent, checkoutState.value)
+            !(trialAdBlock.value && (trial.activeNow() || cloudTrial.localNow())) && !premium.offlineActive && pdfAdsAllowed(premium, consent, checkoutState.value)
         }
     }
     val pdfAdsEnabled = !installTrialActive && !premium.offlineActive && pdfAdsAllowed(premium, consent, registrationCheckout)
@@ -264,10 +273,11 @@ private fun UnifiedLauncher(onSignOut: () -> Unit, onGuestPurchase: () -> Unit =
             showManagement -> showManagement = false
         }
     }
-    if (guestTrialAvailable && trial.status.needsOffer) {
+    if (trialAvailable && !installTrialActive && (trial.status.needsOffer || cloudTrial.expiryOffer)) {
+        fun dismissTrialOffer() { trial.dismissOffer(); cloudTrial.dismissOffer() }
         PremiumTrialOffer(
-            onBuy = { trial.dismissOffer(); showPremium = false; onGuestPurchase() },
-            onFree = trial::dismissOffer,
+            onBuy = { dismissTrialOffer(); if (guestAccount) { showPremium = false; onGuestPurchase() } else showPremium = true },
+            onFree = ::dismissTrialOffer,
             purchaseAvailable = BuildConfig.PREMIUM_CHECKOUT_ENABLED
         )
     }
@@ -282,8 +292,9 @@ private fun UnifiedLauncher(onSignOut: () -> Unit, onGuestPurchase: () -> Unit =
         LocalBackupScreen(onBack = { showLocalBackup = false })
     } else if (showPremium) {
         PremiumManagementScreen(premium, onBack = closePremium, onSignIn = onSignOut,
-            registrationCheckout = registrationCheckout, trial = trial.takeIf { guestTrialAvailable },
-            onGuestPurchase = onGuestPurchase)
+            registrationCheckout = registrationCheckout, trial = trial.takeIf { trialAvailable },
+            verifiedTrialActive = cloudTrial.localActive, trialDriveConnected = cloudTrial.cloudActive,
+            onTrialDrive = joinTrialDrive, onGuestPurchase = onGuestPurchase)
     } else if (showUserGuide) {
         Column(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.weight(1f)) { UserGuideScreen(onBack = { showUserGuide = false }) }
@@ -303,7 +314,7 @@ private fun UnifiedLauncher(onSignOut: () -> Unit, onGuestPurchase: () -> Unit =
             onSettings = {
                 showSharedSettings = true
             },
-            onCloudBackup = { if (premium.active && hasValidatedWorkConnection(context)) showCloudBackup = true else showPremium = true },
+            onCloudBackup = { if ((premium.active || cloudTrial.cloudActive) && hasValidatedWorkConnection(context)) showCloudBackup = true else showPremium = true },
             onPremium = { showPremium = true },
             onLocalBackup = { showLocalBackup = true },
             onUserGuide = { showUserGuide = true },
