@@ -36,7 +36,7 @@ class PremiumTrialFlowTest {
                 compose.onNodeWithText("⚙").performClick()
                 compose.onNodeWithText("Premium").performScrollTo().performClick()
                 compose.onNodeWithText("Start 7 free days").performScrollTo().performClick()
-                compose.onNodeWithText("Ad-free trial: 7 days left").assertExists()
+                compose.onNodeWithText("Premium trial: 7 days left").assertExists()
                 assertTrue(prefs.contains("started"))
             }
 

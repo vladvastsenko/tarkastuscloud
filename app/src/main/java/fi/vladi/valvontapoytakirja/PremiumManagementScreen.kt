@@ -30,17 +30,23 @@ private fun labels(language: String): List<String> = when(language) {
     else -> listOf("Subscribe", "Restore subscription", "Payment unavailable", "Checking…")
 }
 @Composable
-internal fun PremiumManagementScreen(controller: PremiumController, onBack: () -> Unit, onSignIn: () -> Unit, registrationCheckout: Boolean = false, trial: PremiumTrial? = null, onGuestPurchase: () -> Unit = {}) {
+internal fun PremiumManagementScreen(controller: PremiumController, onBack: () -> Unit, onSignIn: () -> Unit, registrationCheckout: Boolean = false, trial: PremiumTrial? = null, verifiedTrialActive: Boolean = false,
+    trialDriveConnected: Boolean = false, onTrialDrive: () -> Unit = {}, onGuestPurchase: () -> Unit = {}) {
     val context = LocalContext.current
     val lang = AppLanguage.selected(context)
     val l = labels(lang)
-    val requestWork = fi.vladi.tarkastuspoytakirja.LocalRequestWork.current
+    val trialWords = trialFullWords(lang)
     var startFailed by remember { mutableStateOf(false) }
     var manageFailed by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Tarkastus Cloud Premium", style = MaterialTheme.typography.headlineMedium)
-        Text(if (controller.active || controller.offlineActive) "Premium" else subscriptionLabel(lang, SubscriptionState.FREE))
-        if (controller.active || !controller.offlineActive) Text(subscriptionLabel(lang, controller.subscriptionState))
+        Text(when {
+            controller.active || controller.offlineActive -> "Premium"
+            trial?.status?.active == true || verifiedTrialActive -> trialWords.active
+            else -> subscriptionLabel(lang, SubscriptionState.FREE)
+        })
+        if ((controller.active || !controller.offlineActive) && trial?.status?.active != true && !verifiedTrialActive)
+            Text(subscriptionLabel(lang, controller.subscriptionState))
         Text(premiumTerms(lang).first)
         Text(offlineWorkWords(lang).note)
         Text(offlineWorkWords(lang).benefit)
@@ -48,16 +54,22 @@ internal fun PremiumManagementScreen(controller: PremiumController, onBack: () -
         if (trial != null) {
             when {
                 trial.status.active -> Text(stringResource(R.string.trial_active_days, trial.status.daysRemaining))
+                verifiedTrialActive -> Unit
                 trial.status.started -> Text(stringResource(R.string.trial_expired))
                 else -> {
-                    Text(stringResource(R.string.trial_description))
-                    Button(onClick = { if (requestWork()) startFailed = !trial.start() }, modifier = Modifier.fillMaxWidth()) {
+                    Text(trialWords.description)
+                    Button(onClick = { startFailed = !trial.start() }, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.trial_start))
                     }
                     if (startFailed) Text(stringResource(R.string.trial_start_failed), color = MaterialTheme.colorScheme.error)
                 }
             }
-            if (BuildConfig.PREMIUM_CHECKOUT_ENABLED) {
+            if (trialDriveConnected) Text(trialWords.connected)
+            else if (trial.status.active && BuildConfig.PREMIUM_TRIAL_SERVER_ENABLED) {
+                Text(trialWords.description)
+                OutlinedButton(onClick = onTrialDrive, modifier = Modifier.fillMaxWidth()) { Text(trialWords.connect) }
+            }
+            if (BuildConfig.PREMIUM_CHECKOUT_ENABLED && controller.uid == null) {
                 OutlinedButton(onClick = onGuestPurchase, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.trial_buy))
                 }

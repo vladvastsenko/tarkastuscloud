@@ -1,11 +1,27 @@
 const {onCall,HttpsError} = require("firebase-functions/v2/https");
 const {GoogleAuth} = require("google-auth-library");
 const {assess,product} = require("./policy");
+const {startExpiry,trialStatus} = require("./trial-policy");
 const auth = new GoogleAuth({scopes:["https://www.googleapis.com/auth/androidpublisher"]});
 const base = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/fi.vladi.tarkastuscloud/purchases";
 exports.verifyPremium = onCall({region:"europe-west1",maxInstances:5,enforceAppCheck:true}, async request => {
   const uid = request.auth?.uid;
   if (!uid) throw new HttpsError("unauthenticated","Sign in required");
+  if (request.data?.trialAction === "status") {
+    const snapshot = await getFirestore().collection("premiumTrialReceipts").doc(hash(uid)).get();
+    return trialStatus(uid,snapshot.data(),Date.now());
+  }
+  if (request.data?.trialAction === "start") {
+    const owner=await getAuth().getUser(uid);
+    if (owner.disabled || !owner.emailVerified) throw new HttpsError("permission-denied","Verified account required");
+    const google=owner.providerData.find(p => p.providerId === "google.com");
+    const identityId=hash(google ? "cloud-trial-google:"+google.uid : "cloud-trial-account:"+uid);
+    const now=Date.now();
+    const expiry=startExpiry(now,request.data.localTrialEndsAt);
+    const saved=await reserveCloudTrial(uid,identityId,now,expiry);
+    return trialStatus(uid,saved,Date.now());
+  }
+  if (request.data?.trialAction != null) throw new HttpsError("invalid-argument","Unknown trial action");
   const token = request.data?.purchaseToken;
   if (typeof token !== "string" || token.length < 8 || token.length > 4096) throw new HttpsError("invalid-argument","Invalid token");
   try {
@@ -100,7 +116,7 @@ exports.completePremiumEmailRegistration = onCall({region:"europe-west1",maxInst
   }
 });
 
- // Existing Google identities only; never create or link accounts by email.
+ // Normal sign-in accepts existing Google identities only. New accounts require explicit trial enrollment or verified payment.
 const {OAuth2Client} = require("google-auth-library");
 const {defineString} = require("firebase-functions/params");
 const googleAudience = defineString("GOOGLE_WEB_CLIENT_ID");
@@ -116,13 +132,76 @@ exports.signInExistingGoogle = onCall({region:"europe-west1",maxInstances:5,enfo
     const admin = getAuth();
     const lookup = await admin.getUsers([{providerId:"google.com",providerUid:identity.sub}]);
     const user = lookup.users.find(u => u.providerData.some(p => p.providerId === "google.com" && p.uid === identity.sub));
+    if (request.data?.trialAction === "start") {
+      if (request.auth?.uid && request.auth.uid !== user?.uid)
+        throw new HttpsError("permission-denied","Use the Google identity linked to this account");
+      const enrollment = await enrollCloudTrial(admin,identity,user,request.data.localTrialEndsAt);
+      return {source:"trial",customToken:await admin.createCustomToken(enrollment.uid)};
+    }
+    if (request.data?.trialAction != null) throw new HttpsError("invalid-argument","Unknown trial action");
     if (!user) return {registrationRequired:true};
     if (user.disabled) throw new Error("Disabled account");
     return {customToken:await admin.createCustomToken(user.uid)};
-  } catch (_) {
-    throw new HttpsError("permission-denied","Existing Google account required");
+  } catch (e) {
+    if (e instanceof HttpsError) throw e;
+    throw new HttpsError("permission-denied","Google sign-in or trial enrollment could not be completed");
   }
 });
+
+async function enrollCloudTrial(admin,identity,user,localTrialEndsAt) {
+  if (!identity.email || user?.disabled) throw new Error("Invalid trial account");
+  const now=Date.now();
+  const proposedExpiry=startExpiry(now,localTrialEndsAt);
+  const address=identity.email.trim().toLowerCase();
+  const identityId=hash("cloud-trial-google:"+identity.sub);
+  const uid=user?.uid || ("cloud_trial_"+identityId.slice(0,48));
+  if (!user) {
+    // Don't automatically link to a different Firebase account with the same email.
+    const existing = await admin.getUserByEmail(address).catch(e => {
+      if (e.code === "auth/user-not-found") return null;
+      throw e;
+    });
+    if (existing && existing.uid !== uid) throw new HttpsError("already-exists","Sign into the existing account");
+  }
+  await reserveCloudTrial(uid,identityId,now,proposedExpiry);
+  if (!user) {
+    try {
+      user=await admin.createUser({uid,email:address,emailVerified:true});
+    } catch (e) {
+      if (e.code !== "auth/uid-already-exists" && e.code !== "auth/email-already-exists") throw e;
+      user=await admin.getUser(uid);
+    }
+    if (user.disabled || user.email?.toLowerCase() !== address) throw new Error("Account mismatch");
+    if (!user.providerData.some(p => p.providerId === "google.com" && p.uid === identity.sub)) {
+      if (user.providerData.length) throw new Error("Provider mismatch");
+      user=await admin.updateUser(uid,{providerToLink:{providerId:"google.com",uid:identity.sub,email:address}});
+    }
+  }
+  if (user.disabled || !user.providerData.some(p => p.providerId === "google.com" && p.uid === identity.sub))
+    throw new Error("Provider not linked");
+  return user;
+}
+
+async function reserveCloudTrial(uid,identityId,now,proposedExpiry) {
+  const database=getFirestore();
+  const dedup=database.collection("premiumTrialIdentities").doc(identityId);
+  const receipt=database.collection("premiumTrialReceipts").doc(hash(uid));
+  return database.runTransaction(async tx => {
+    const [prior,active]=await Promise.all([tx.get(dedup),tx.get(receipt)]);
+    if (prior.exists) {
+      const current=prior.data();
+      if (current.retired || current.uid !== uid || !active.exists || active.data().uid !== uid ||
+          current.expiresAt <= now || active.data().expiresAt !== current.expiresAt)
+        throw new HttpsError("failed-precondition","Trial already used");
+      return active.data(); // No duration reset on reinstall or account re-enrollment.
+    }
+    if (active.exists) throw new HttpsError("failed-precondition","Trial already used");
+    tx.create(dedup,{uid,expiresAt:proposedExpiry});
+    const saved={uid,identityId,expiresAt:proposedExpiry};
+    tx.create(receipt,saved);
+    return saved;
+  });
+}
 
 exports.completePremiumGoogleRegistration = onCall({region:"europe-west1",maxInstances:5,enforceAppCheck:true}, async request => {
   const {purchaseToken,session,permit,idToken} = request.data || {};
@@ -172,5 +251,16 @@ const functionsV1 = require("firebase-functions/v1");
 const {eraseAccountRegistration} = require("./account-deletion");
 exports.cleanupDeletedAccount = functionsV1.region("europe-west1")
   .runWith({failurePolicy:true}).auth.user().onDelete(async user => {
-    await eraseAccountRegistration(getFirestore(), user.uid);
+    const db=getFirestore(), reference=db.collection("premiumTrialReceipts").doc(hash(user.uid));
+    await Promise.all([
+      eraseAccountRegistration(db,user.uid),
+      db.runTransaction(async tx => {
+        const receipt=await tx.get(reference);
+        const trial=receipt.data();
+        if (trial?.uid !== user.uid || !/^[a-f0-9]{64}$/.test(trial.identityId || "")) return;
+        tx.set(db.collection("premiumTrialIdentities").doc(trial.identityId),
+          {retired:true, expiresAt:trial.expiresAt});
+        tx.delete(reference);
+      })
+    ]);
   });

@@ -30,7 +30,8 @@ internal fun hasValidatedWorkConnection(context: Context): Boolean = runCatching
         caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
 }.getOrDefault(false)
 
-internal class LocalWorkGate(private val context: Context, private val premium: PremiumController) {
+internal class LocalWorkGate(private val context: Context, private val premium: PremiumController,
+    private val trialLocalWorkNow: () -> Boolean) {
     private val internet = ValidatedWorkConnection()
     private val manager = context.getSystemService(ConnectivityManager::class.java)
     private val main = Handler(Looper.getMainLooper())
@@ -44,7 +45,7 @@ internal class LocalWorkGate(private val context: Context, private val premium: 
     }
     var validated by mutableStateOf(hasValidatedWorkConnection(context))
         private set
-    var allowed by mutableStateOf(internet.permits(validated, SystemClock.elapsedRealtime()) || premium.localWorkEntitled())
+    var allowed by mutableStateOf(permitsTrialLocalWork(internet.permits(validated, SystemClock.elapsedRealtime()), premium.localWorkEntitled(), trialLocalWorkNow(), false))
         private set
 
     fun start() {
@@ -65,7 +66,7 @@ internal class LocalWorkGate(private val context: Context, private val premium: 
     fun refresh() {
         validated = hasValidatedWorkConnection(context)
         val now = SystemClock.elapsedRealtime()
-        allowed = internet.permits(validated, now) || premium.localWorkEntitled()
+        allowed = permitsTrialLocalWork(internet.permits(validated, now), premium.localWorkEntitled(), trialLocalWorkNow(), false)
         main.removeCallbacks(expireGrace)
         if (started) internet.graceRemaining(now)?.let { main.postDelayed(expireGrace, it) }
     }
@@ -81,9 +82,11 @@ internal class LocalWorkGate(private val context: Context, private val premium: 
 }
 
 @Composable
-internal fun rememberLocalWorkGate(premium: PremiumController): LocalWorkGate {
+internal fun rememberLocalWorkGate(premium: PremiumController, trial: PremiumTrial, cloudTrial: TrialCloudController): LocalWorkGate {
     val context = LocalContext.current
-    val gate = remember(context, premium) { LocalWorkGate(context, premium) }
+    val gate = remember(context, premium, trial, cloudTrial) { LocalWorkGate(context, premium) {
+        !isDeveloperTestAccount() && (trial.activeNow() || cloudTrial.localNow())
+    } }
     DisposableEffect(context, gate) {
         val lifecycle = (context as? LifecycleOwner)?.lifecycle
         val observer = LifecycleEventObserver { _, event ->
@@ -100,7 +103,7 @@ internal fun rememberLocalWorkGate(premium: PremiumController): LocalWorkGate {
         }
     }
     // PremiumController already observes account/lease changes and checks its expiry.
-    LaunchedEffect(gate, premium.offlineActive, premium.active, premium.uid) { gate.refresh() }
+    LaunchedEffect(gate, premium.offlineActive, premium.active, premium.uid, trial.status.active, cloudTrial.localActive) { gate.refresh() }
     return gate
 }
 

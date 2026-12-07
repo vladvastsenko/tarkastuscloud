@@ -29,6 +29,9 @@ android {
         versionName = if (preview) "0.1.2-sync-test-preview" else "0.1.2-sync-test"
         buildConfigField("boolean", "OFFLINE_PREVIEW", preview.toString())
         buildConfigField("boolean", "PREMIUM_CHECKOUT_ENABLED", (!preview && providers.gradleProperty("premiumCheckout").orNull == "true").toString())
+        buildConfigField("boolean", "PREMIUM_TRIAL_SERVER_ENABLED",
+            (!preview && (providers.gradleProperty("premiumTrialServer").orNull == "true" ||
+                providers.gradleProperty("premiumCheckout").orNull == "true")).toString())
         manifestPlaceholders["cloudAdMobAppId"] = if (!preview) "ca-app-pub-5274592019802045~8397178305" else "ca-app-pub-3940256099942544~3347511713"
         buildConfigField("String", "CLOUD_BANNER_ID", if (productionAds) "\"ca-app-pub-5274592019802045/9861021951\"" else "\"ca-app-pub-3940256099942544/6300978111\"")
         buildConfigField("String", "PDF_INTERSTITIAL_ID", if (productionAds) "\"ca-app-pub-5274592019802045/8565581148\"" else "\"ca-app-pub-3940256099942544/1033173712\"")
