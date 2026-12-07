@@ -139,7 +139,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                         }
                     } else {
                         // Show after language selection and before auth or advertising UI.
-                        // Once acknowledged, the guide remains available from Help.
+                        // Continue closes it for this session; the opt-out persists across launches.
                         var guideContinued by rememberSaveable { mutableStateOf(false) }
                         val guideAcknowledged = remember { GuideReminderPreferences.isAcknowledged(this@MainActivity) }
                         if (!guideContinued && !guideAcknowledged) {
