@@ -1,7 +1,7 @@
 name: Cloud candidate full offline regression
 on:
   pull_request:
-    branches: [integration/cloud-candidate-entry-language]
+    branches: [integration/cloud-candidate-entry-language, fix/cloud-combined-report-selection]
 permissions:
   contents: read
 jobs:
@@ -34,7 +34,7 @@ jobs:
           api-level: 36
           arch: x86_64
           target: google_apis
-          script: gradle :app:connectedDebugAndroidTest --no-daemon -PofflinePreview=true -PpremiumCheckout=false -PproductionAds=false
+          script: gradle :app:connectedDebugAndroidTest --no-daemon -PofflinePreview=true -PpremiumCheckout=false -PproductionAds=false && adb logcat -d -s CloudPdfQuality:I
       - name: Upload test results only
         if: always()
         uses: actions/upload-artifact@v4

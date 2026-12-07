@@ -1,0 +1,129 @@
+package fi.vladi.valvontapoytakirja
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.pdf.PdfRenderer
+import android.os.ParcelFileDescriptor
+import android.util.Log
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
+import androidx.test.platform.app.InstrumentationRegistry
+import fi.vladi.tarkastuspoytakirja.model.InspectionObservation
+import fi.vladi.tarkastuspoytakirja.model.InspectionReport
+import fi.vladi.tarkastuspoytakirja.model.ReportPhoto
+import fi.vladi.tarkastuspoytakirja.pdf.PdfPhotoQuality
+import fi.vladi.tarkastuspoytakirja.pdf.ReportPdfGenerator
+import java.io.File
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import kotlin.random.Random
+
+@RunWith(AndroidJUnit4::class)
+@SdkSuppress(minSdkVersion = 35)
+class PdfPhotoQualityAndroidTest {
+    @Test fun fortyEightPhotosKeepCaptionsLayoutAndAnnotationWithSmallerPdf() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val directory = kotlin.io.path.createTempDirectory(context.cacheDir.toPath(), "cloud-pdf-photos-").toFile()
+        val outputs = mutableListOf<File>()
+        try {
+            val photos = (1..48).map { index ->
+                val source = File(directory, "image-$index.jpg")
+                fixture(source, index, marked = false)
+                val annotation = if (index == 1) File(directory, "marked-1.jpg").also { fixture(it, index, marked = true) } else null
+                ReportPhoto(filePath = source.path, annotatedPath = annotation?.path.orEmpty(),
+                    caption = "CloudPhoto" + index.toString().padStart(2, '0'))
+            }
+            val markedSource = File(photos.first().annotatedPath)
+            val originalSource = File(photos.first().filePath)
+            val originalBytes = originalSource.readBytes()
+            val markedBytes = markedSource.readBytes()
+            val report = InspectionReport(
+                siteName = "Sample inspection", siteAddress = "Sample site",
+                observations = listOf(InspectionObservation(location = "North wall", photos = photos)),
+                photosPerPdfPage = 9, pdfLanguage = "en")
+            val high = ReportPdfGenerator.generate(context, report, photoQuality = PdfPhotoQuality.HIGH).also(outputs::add)
+            val standard = ReportPdfGenerator.generate(context, report).also(outputs::add)
+            Log.i("CloudPdfQuality", "48 photos at 9/page: Standard=${standard.length()} bytes High=${high.length()} bytes")
+            assertTrue("Standard=${standard.length()}, High=${high.length()}", standard.length() < high.length())
+            val standardPages = examine(standard)
+            val highPages = examine(high)
+            assertEquals(highPages.map { it.text }, standardPages.map { it.text })
+            assertTrue(standardPages.any { it.text.contains("North wall") })
+            val captionsByPage = standardPages.map { page -> Regex("CloudPhoto[0-9]{2}").findAll(page.text).map { it.value }.toList() }
+            assertEquals(photos.map { it.caption }, captionsByPage.flatten())
+            assertTrue(captionsByPage.all { it.size <= 9 })
+            assertTrue(captionsByPage.maxOf { it.size } >= 7)
+            assertTrue("Annotated selection visible in final render", standardPages.sumOf { it.markPixels } > 24)
+            assertEquals(highPages.map { it.markPixels }, standardPages.map { it.markPixels })
+            assertArrayEquals(originalBytes, originalSource.readBytes())
+            assertArrayEquals(markedBytes, markedSource.readBytes())
+
+            for (capacity in listOf(1, 4)) {
+                val fewer = report.copy(photosPerPdfPage = capacity,
+                    observations = listOf(report.observations.first().copy(photos = photos.take(5))))
+                val a = ReportPdfGenerator.generate(context, fewer).also(outputs::add)
+                val b = ReportPdfGenerator.generate(context, fewer, photoQuality = PdfPhotoQuality.HIGH).also(outputs::add)
+                Log.i("CloudPdfQuality", "5 photos at ${capacity}/page: Standard=${a.length()} bytes High=${b.length()} bytes")
+                val aPages = examine(a)
+                assertEquals(examine(b).map { it.text }, aPages.map { it.text })
+                assertTrue(aPages.all { Regex("CloudPhoto[0-9]{2}").findAll(it.text).count() <= capacity })
+                assertEquals(5, aPages.sumOf { Regex("CloudPhoto[0-9]{2}").findAll(it.text).count() })
+            }
+        } finally {
+            outputs.forEach { it.delete() }
+            directory.deleteRecursively()
+        }
+    }
+
+    private data class PageProbe(val text: String, val markPixels: Int)
+
+    private fun examine(file: File): List<PageProbe> =
+        PdfRenderer(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)).use { renderer ->
+            (0 until renderer.pageCount).map { n ->
+                renderer.openPage(n).use { page ->
+                    assertEquals(595, page.width)
+                    assertEquals(842, page.height)
+                    val bitmap = Bitmap.createBitmap(page.width, page.height, Bitmap.Config.ARGB_8888)
+                    try {
+                        bitmap.eraseColor(Color.WHITE)
+                        page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        val pixels = IntArray(bitmap.width * bitmap.height)
+                        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+                        var markPixels = 0
+                        for (pixel in pixels) if (Color.red(pixel) > 200 && Color.blue(pixel) > 160 && Color.green(pixel) < 70) markPixels++
+                        PageProbe(page.textContents.joinToString(" ") { it.text }, markPixels)
+                    } finally { bitmap.recycle() }
+                }
+            }
+        }
+
+    private fun fixture(path: File, index: Int, marked: Boolean) {
+        val width = 1272
+        val height = 848
+        val random = Random(index)
+        val pixels = IntArray(width * height) { position ->
+            val x = position % width
+            val y = position / width
+            val noise = random.nextInt(-35, 36)
+            val mortar = if (y % 97 < 7 || (x + (y / 97 % 2) * 55) % 161 < 5) 18 else 0
+            Color.rgb(72 + x * 25 / width + noise + mortar, 115 + index % 20 + noise + mortar,
+                150 + y * 18 / height + noise + mortar)
+        }
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        try {
+            bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
+            if (marked) {
+                val mark = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.MAGENTA
+                    strokeWidth = 9f
+                    style = Paint.Style.STROKE
+                }
+                Canvas(bitmap).drawRect(220f, 179f, 475f, 380f, mark)
+            }
+            path.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.JPEG, 92, it)) }
+        } finally { bitmap.recycle() }
+    }
+}

@@ -18,6 +18,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import fi.vladi.tarkastuspoytakirja.AppLanguage
+import fi.vladi.tarkastuspoytakirja.pdf.PdfPhotoQuality
+import fi.vladi.tarkastuspoytakirja.pdf.PdfPhotoQualityChoice
 
 private var activeCustomWorker: kotlinx.coroutines.Job? = null
 private val customSaveScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main.immediate)
@@ -91,8 +93,10 @@ internal fun CustomReportScreen(onBack: () -> Unit) {
         enqueue({ store.saveTemplate(next); store.rememberEditor("t:" + next.id) }, key = "template:" + next.id)
     }
     var legacyPdfUri by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<android.net.Uri?>(null) }
-    LegacyPdfExportDialog(legacyPdfUri) { legacyPdfUri = null }
-    var lastExport by remember { mutableStateOf<Pair<String, android.net.Uri>?>(null) }
+    var legacyPdfSize by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(0L) }
+    var photoQuality by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(PdfPhotoQuality.STANDARD) }
+    LegacyPdfExportDialog(legacyPdfUri, legacyPdfSize) { legacyPdfUri = null }
+    var lastExport by remember { mutableStateOf<Pair<String, CustomPdfOutput>?>(null) }
     var busy by remember { mutableStateOf(false) }
     var imports by remember { mutableStateOf(0) }
     var deletion by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
@@ -212,15 +216,19 @@ internal fun CustomReportScreen(onBack: () -> Unit) {
                 !f.required || f.kind == CustomKind.HEADING || if (f.kind in listOf(CustomKind.PHOTOS, CustomKind.SIGNATURE)) !d.attachments[f.id].isNullOrEmpty() else if (f.kind == CustomKind.TABLE) customRows(d.values[f.id] ?: f.defaultValue, customColumns(f).size).any { row -> row.any { it.isNotBlank() } } else (d.values[f.id] ?: f.defaultValue).isNotBlank()
             }
             Button(onClick = { enqueue({ store.saveDocument(d); store.rememberEditor("d:" + d.id) }, key = "document:" + d.id) { message = l[23] } }) { Text(l[14]) }
+            PdfPhotoQualityChoice(photoQuality, !busy) { photoQuality = it }
             Button(enabled = !busy && imports == 0 && pendingWrites == 0 && failedKeys.isEmpty(), onClick = {
                 if (busy || imports != 0 || pendingWrites != 0 || failedKeys.isNotEmpty()) return@Button
                 if (!valid()) message = l[22] else {
                     busy = true
                     scope.launch {
                         try {
-                            val uri = withContext(Dispatchers.IO) { exportCustomPdf(context, store, d) }
-                            lastExport = d.id to uri
-                            if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) legacyPdfUri = uri
+                            val output = withContext(Dispatchers.IO) { exportCustomPdfOutput(context, store, d, photoQuality) }
+                            lastExport = d.id to output
+                            if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {
+                                legacyPdfSize = output.sizeBytes
+                                legacyPdfUri = output.uri
+                            }
                             message = l[23]
                         }
                         catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
@@ -229,10 +237,14 @@ internal fun CustomReportScreen(onBack: () -> Unit) {
                     }
                 }
             }) { Text(l[15]) }
-            lastExport?.takeIf { it.first == d.id }?.second?.let { uri ->
+            lastExport?.takeIf { it.first == d.id }?.second?.let { output ->
+                Text(stringResource(fi.vladi.tarkastuspoytakirja.R.string.pdf_actual_file_size,
+                    android.text.format.Formatter.formatFileSize(context, output.sizeBytes)))
                 OutlinedButton(onClick = {
-                    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) legacyPdfUri = uri
-                    else context.sharePdf(uri)
+                    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {
+                        legacyPdfSize = output.sizeBytes
+                        legacyPdfUri = output.uri
+                    } else context.sharePdf(output.uri)
                 }) { Text(stringResource(fi.vladi.tarkastuspoytakirja.R.string.share_report)) }
             }
         } else if (t != null) {
