@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trial_start">Начать 7 бесплатных дней</string>
+    <string name="trial_description">Пользуйтесь приложением 7 дней без рекламы, аккаунта и автосписания. Для синхронизации с Google Drive нужны платная подписка и аккаунт.</string>
+    <string name="trial_active_days">Пробный период без рекламы (дней осталось: %1$d)</string>
+    <string name="trial_expired">Семь пробных дней закончились</string>
+    <string name="trial_end_explanation">Деньги не списаны. Купите Premium и зарегистрируйтесь или продолжите бесплатно с рекламой. Локальные данные останутся на этом устройстве.</string>
+    <string name="trial_buy">Купить Premium</string>
+    <string name="trial_continue_free">Продолжить бесплатно с рекламой</string>
+    <string name="trial_start_failed">Не удалось запустить пробный период.</string>
+    <string name="trial_checkout_explanation">Оплата через Google Play. Регистрация откроется после проверки оплаты.</string>
+    <string name="trial_check_payment">Проверить оплату</string>
+</resources>

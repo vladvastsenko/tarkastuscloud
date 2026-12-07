@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trial_start">Sākt 7 bezmaksas dienas</string>
+    <string name="trial_description">Izmanto lietotni bez reklāmām 7 dienas, bez konta un automātiskiem maksājumiem. Google Drive sinhronizācijai vajadzīgs maksas abonements un konts.</string>
+    <string name="trial_active_days">Periods bez reklāmām: atlikušas %1$d dienas</string>
+    <string name="trial_expired">Septiņu dienu izmēģinājums ir beidzies</string>
+    <string name="trial_end_explanation">Maksa netika ieturēta. Iegādājies Premium un reģistrējies vai turpini bez maksas ar reklāmām. Dati paliek ierīcē.</string>
+    <string name="trial_buy">Iegādāties Premium</string>
+    <string name="trial_continue_free">Turpināt bez maksas ar reklāmām</string>
+    <string name="trial_start_failed">Neizdevās sākt izmēģinājumu.</string>
+    <string name="trial_checkout_explanation">Iegādājies Google Play. Reģistrācija būs pieejama pēc maksājuma pārbaudes.</string>
+    <string name="trial_check_payment">Pārbaudīt maksājumu</string>
+</resources>

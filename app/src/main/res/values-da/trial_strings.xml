@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trial_start">Start 7 gratis dage</string>
+    <string name="trial_description">Brug appen uden reklamer i 7 dage, uden konto eller automatisk betaling. Synkronisering med Google Drive kræver et betalt abonnement og en konto.</string>
+    <string name="trial_active_days">Reklamefri prøveperiode: %1$d dage tilbage</string>
+    <string name="trial_expired">Din prøveperiode på syv dage er udløbet</string>
+    <string name="trial_end_explanation">Der er ikke trukket penge. Køb Premium og registrer dig, eller fortsæt gratis med reklamer. Lokale data bliver på enheden.</string>
+    <string name="trial_buy">Køb Premium</string>
+    <string name="trial_continue_free">Fortsæt gratis med reklamer</string>
+    <string name="trial_start_failed">Prøveperioden kunne ikke startes.</string>
+    <string name="trial_checkout_explanation">Køb via Google Play. Registrering åbner, når betalingen er bekræftet.</string>
+    <string name="trial_check_payment">Kontrollér betaling</string>
+</resources>

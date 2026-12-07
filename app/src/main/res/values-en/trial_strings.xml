@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trial_start">Start 7 free days</string>
+    <string name="trial_description">Use the app without ads for 7 days, without an account or automatic charges. Google Drive sync requires a paid subscription and an account.</string>
+    <string name="trial_active_days">Ad-free trial: %1$d days left</string>
+    <string name="trial_expired">Your 7-day trial has ended</string>
+    <string name="trial_end_explanation">Nothing was charged. Buy Premium and register, or continue free with ads. Your local data stays on this device.</string>
+    <string name="trial_buy">Buy Premium</string>
+    <string name="trial_continue_free">Continue free with ads</string>
+    <string name="trial_start_failed">The trial could not start.</string>
+    <string name="trial_checkout_explanation">Purchase via Google Play. Registration opens after the payment is verified.</string>
+    <string name="trial_check_payment">Check payment</string>
+</resources>
