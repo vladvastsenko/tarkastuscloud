@@ -39,8 +39,8 @@ internal fun PremiumManagementScreen(controller: PremiumController, onBack: () -
     var manageFailed by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Tarkastus Cloud Premium", style = MaterialTheme.typography.headlineMedium)
-        Text(if (controller.active) "Premium" else subscriptionLabel(lang, SubscriptionState.FREE))
-        Text(subscriptionLabel(lang, controller.subscriptionState))
+        Text(if (controller.active || controller.offlineActive) "Premium" else subscriptionLabel(lang, SubscriptionState.FREE))
+        if (controller.active || !controller.offlineActive) Text(subscriptionLabel(lang, controller.subscriptionState))
         Text(premiumTerms(lang).first)
         Text(offlineWorkWords(lang).benefit)
         controller.offer?.pricingPhases?.pricingPhaseList?.lastOrNull()?.formattedPrice?.let { Text(it) }

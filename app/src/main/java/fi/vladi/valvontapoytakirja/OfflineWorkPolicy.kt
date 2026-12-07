@@ -3,15 +3,30 @@ package fi.vladi.valvontapoytakirja
 internal const val VALIDATED_HANDOFF_GRACE_MS = 15_000L
 
 internal class ValidatedWorkConnection {
-    private var lastValidatedAt: Long? = null
+    private var wasValidated = false
+    private var disconnectedAt: Long? = null
 
     fun permits(validated: Boolean, elapsedNow: Long): Boolean {
         if (validated) {
-            lastValidatedAt = elapsedNow
+            wasValidated = true
+            disconnectedAt = null
             return true
         }
-        val last = lastValidatedAt ?: return false
-        return elapsedNow >= last && elapsedNow - last < VALIDATED_HANDOFF_GRACE_MS
+        if (wasValidated) {
+            wasValidated = false
+            disconnectedAt = elapsedNow
+        }
+        return graceRemaining(elapsedNow) != null
+    }
+
+    fun graceRemaining(elapsedNow: Long): Long? = disconnectedAt?.let { lost ->
+        (VALIDATED_HANDOFF_GRACE_MS - (elapsedNow - lost))
+            .takeIf { elapsedNow >= lost && it > 0L }
+    }
+
+    fun reset() {
+        wasValidated = false
+        disconnectedAt = null
     }
 }
 

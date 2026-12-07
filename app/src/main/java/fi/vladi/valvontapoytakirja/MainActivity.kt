@@ -146,13 +146,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                             FirstLaunchGuideDialog(onContinue = { guideContinued = true })
                         } else {
                             val consent = remember { if (BuildConfig.OFFLINE_PREVIEW) null else AdConsentManager(this@MainActivity) }
-                            // Ads/consent are never a prerequisite for starting local work or reads.
-                            LaunchedEffect(consent) {
-                                if (consent != null) {
-                                    while (!hasValidatedWorkConnection(this@MainActivity)) delay(1_000L)
-                                    consent.requestForLaunch {}
-                                }
-                            }
                             if (BuildConfig.OFFLINE_PREVIEW) UnifiedLauncher(onSignOut = {}, consent = consent)
                             else CloudAuthGate { signOut, purchase, checkout, finished, declined ->
                                 UnifiedLauncher(onSignOut = signOut, onGuestPurchase = purchase, registrationCheckout = checkout,
@@ -225,6 +218,10 @@ private fun UnifiedLauncher(onSignOut: () -> Unit, onGuestPurchase: () -> Unit =
     }
     val premium = rememberPremiumController()
     val work = rememberLocalWorkGate(premium)
+    // Ads/consent are never a prerequisite for starting local work or reads.
+    LaunchedEffect(consent, work.validated) {
+        if (work.validated) consent?.requestForLaunch {}
+    }
     val trial = rememberPremiumTrial()
     val guestTrialAvailable = !registrationCheckout && !premium.active &&
         (BuildConfig.OFFLINE_PREVIEW || com.google.firebase.auth.FirebaseAuth.getInstance().currentUser == null)

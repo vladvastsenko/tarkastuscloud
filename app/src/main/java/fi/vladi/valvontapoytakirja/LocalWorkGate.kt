@@ -3,7 +3,11 @@ package fi.vladi.valvontapoytakirja
 import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
 import android.widget.Toast
@@ -15,7 +19,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import fi.vladi.tarkastuspoytakirja.AppLanguage
-import kotlinx.coroutines.delay
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 
 internal fun hasValidatedWorkConnection(context: Context): Boolean = runCatching {
     val manager = context.getSystemService(ConnectivityManager::class.java)
@@ -26,13 +32,43 @@ internal fun hasValidatedWorkConnection(context: Context): Boolean = runCatching
 
 internal class LocalWorkGate(private val context: Context, private val premium: PremiumController) {
     private val internet = ValidatedWorkConnection()
-    var allowed by mutableStateOf(refreshAllowed())
+    private val manager = context.getSystemService(ConnectivityManager::class.java)
+    private val main = Handler(Looper.getMainLooper())
+    private var started = false
+    private var registered = false
+    private val expireGrace = Runnable { refresh() }
+    private val networkChange = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) { if (started) refresh() }
+        override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) { if (started) refresh() }
+        override fun onLost(network: Network) { if (started) refresh() }
+    }
+    var validated by mutableStateOf(hasValidatedWorkConnection(context))
+        private set
+    var allowed by mutableStateOf(internet.permits(validated, SystemClock.elapsedRealtime()) || premium.localWorkEntitled())
         private set
 
-    private fun refreshAllowed(): Boolean =
-        internet.permits(hasValidatedWorkConnection(context), SystemClock.elapsedRealtime()) || premium.localWorkEntitled()
+    fun start() {
+        if (started) return
+        started = true
+        registered = manager != null && runCatching { manager.registerDefaultNetworkCallback(networkChange, main) }.isSuccess
+        refresh()
+    }
 
-    fun refresh() { allowed = refreshAllowed() }
+    fun stop() {
+        if (registered) runCatching { manager?.unregisterNetworkCallback(networkChange) }
+        registered = false
+        started = false
+        main.removeCallbacks(expireGrace)
+        internet.reset()
+    }
+
+    fun refresh() {
+        validated = hasValidatedWorkConnection(context)
+        val now = SystemClock.elapsedRealtime()
+        allowed = internet.permits(validated, now) || premium.localWorkEntitled()
+        main.removeCallbacks(expireGrace)
+        if (started) internet.graceRemaining(now)?.let { main.postDelayed(expireGrace, it) }
+    }
 
     fun request(): Boolean {
         if (fi.vladi.tarkastuspoytakirja.AcceptedLocalEdit.completing()) return true
@@ -48,12 +84,23 @@ internal class LocalWorkGate(private val context: Context, private val premium: 
 internal fun rememberLocalWorkGate(premium: PremiumController): LocalWorkGate {
     val context = LocalContext.current
     val gate = remember(context, premium) { LocalWorkGate(context, premium) }
-    LaunchedEffect(gate) {
-        while (true) {
-            gate.refresh()
-            delay(1_000L)
+    DisposableEffect(context, gate) {
+        val lifecycle = (context as? LifecycleOwner)?.lifecycle
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> gate.start()
+                Lifecycle.Event.ON_STOP -> gate.stop()
+                else -> Unit
+            }
+        }
+        if (lifecycle == null) gate.start() else lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle?.removeObserver(observer)
+            gate.stop()
         }
     }
+    // PremiumController already observes account/lease changes and checks its expiry.
+    LaunchedEffect(gate, premium.offlineActive, premium.active, premium.uid) { gate.refresh() }
     return gate
 }
 
@@ -77,9 +124,18 @@ internal fun OfflineWorkNotice(retry: () -> Unit) {
         title = { Text("Premium") },
         text = { Text(words.benefit) },
         dismissButton = {
-            TextButton(onClick = {
-                runCatching { context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
-            }) { Text(words.connection) }
+            Column {
+                TextButton(onClick = {
+                    runCatching { context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
+                }) { Text(words.connection) }
+                TextButton(onClick = {
+                    val url = Uri.Builder().scheme("https").authority("play.google.com")
+                        .appendPath("store").appendPath("account").appendPath("subscriptions")
+                        .appendQueryParameter("sku", PREMIUM_PRODUCT)
+                        .appendQueryParameter("package", context.packageName).build()
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url)) }
+                }) { Text(stringResource(R.string.subscription_manage)) }
+            }
         },
         confirmButton = { TextButton(onClick = { showPremium = false }) { Text(stringResource(R.string.back)) } }
     )

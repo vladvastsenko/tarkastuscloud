@@ -8,9 +8,12 @@ class OfflineWorkPolicyTest {
         val gate = ValidatedWorkConnection()
         assertFalse(gate.permits(false, 10))
         assertTrue(gate.permits(true, 20))
-        assertTrue(gate.permits(false, 20 + VALIDATED_HANDOFF_GRACE_MS - 1))
-        assertFalse(gate.permits(false, 20 + VALIDATED_HANDOFF_GRACE_MS))
+        assertTrue(gate.permits(false, 5_000))
+        assertTrue(gate.permits(false, 5_000 + VALIDATED_HANDOFF_GRACE_MS - 1))
+        assertFalse(gate.permits(false, 5_000 + VALIDATED_HANDOFF_GRACE_MS))
         assertTrue(gate.permits(true, 50_000))
+        gate.reset()
+        assertFalse(gate.permits(false, 50_001))
     }
 
     @Test fun proofIsAccountScopedAndMonotonicWithinOneBoot() {
