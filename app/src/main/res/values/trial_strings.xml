@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trial_start">Aloita 7 maksutonta päivää</string>
+    <string name="trial_description">Käytä sovellusta ilman mainoksia 7 päivää ilman tiliä tai automaattisia veloituksia. Google Drive -synkronointi vaatii maksullisen tilauksen ja tilin.</string>
+    <string name="trial_active_days">Mainokseton kokeilu: %1$d pv jäljellä</string>
+    <string name="trial_expired">Seitsemän päivän kokeilusi on päättynyt</string>
+    <string name="trial_end_explanation">Sinulta ei veloitettu mitään. Osta Premium ja rekisteröidy tai jatka maksutta mainoksilla. Paikalliset tiedot säilyvät laitteellasi.</string>
+    <string name="trial_buy">Osta Premium</string>
+    <string name="trial_continue_free">Jatka maksutta mainoksilla</string>
+    <string name="trial_start_failed">Kokeilua ei voitu aloittaa.</string>
+    <string name="trial_checkout_explanation">Maksa Google Playssa. Rekisteröinti avautuu maksun vahvistamisen jälkeen.</string>
+    <string name="trial_check_payment">Tarkista maksu</string>
+</resources>

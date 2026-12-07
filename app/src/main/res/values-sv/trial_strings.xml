@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trial_start">Starta 7 kostnadsfria dagar</string>
+    <string name="trial_description">Använd appen utan annonser i 7 dagar, utan konto eller automatiska debiteringar. Synkronisering med Google Drive kräver en betald prenumeration och ett konto.</string>
+    <string name="trial_active_days">Annonsfri provperiod: %1$d dagar kvar</string>
+    <string name="trial_expired">Din provperiod på sju dagar har tagit slut</string>
+    <string name="trial_end_explanation">Inget debiterades. Köp Premium och registrera dig eller fortsätt gratis med annonser. Dina lokala data finns kvar på enheten.</string>
+    <string name="trial_buy">Köp Premium</string>
+    <string name="trial_continue_free">Fortsätt gratis med annonser</string>
+    <string name="trial_start_failed">Provperioden kunde inte starta.</string>
+    <string name="trial_checkout_explanation">Köp via Google Play. Registreringen öppnas när betalningen har verifierats.</string>
+    <string name="trial_check_payment">Kontrollera betalning</string>
+</resources>

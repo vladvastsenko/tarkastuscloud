@@ -155,8 +155,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                                     androidx.compose.material3.CircularProgressIndicator()
                                 }
                             } else if (BuildConfig.OFFLINE_PREVIEW) UnifiedLauncher(onSignOut = {}, consent = consent)
-                            else CloudAuthGate { signOut, checkout, finished, declined ->
-                                UnifiedLauncher(onSignOut = signOut, registrationCheckout = checkout,
+                            else CloudAuthGate { signOut, purchase, checkout, finished, declined ->
+                                UnifiedLauncher(onSignOut = signOut, onGuestPurchase = purchase, registrationCheckout = checkout,
                                     onCheckoutFinished = finished, onCheckoutDeclined = declined, consent = consent)
                             }
                         }
@@ -219,12 +219,17 @@ private fun FirstLaunchLanguageScreen(onContinue: (String) -> Unit) {
 }
 
 @Composable
-private fun UnifiedLauncher(onSignOut: () -> Unit, registrationCheckout: Boolean = false, onCheckoutFinished: () -> Unit = {}, onCheckoutDeclined: () -> Unit = {}, consent: AdConsentManager?) {
+private fun UnifiedLauncher(onSignOut: () -> Unit, onGuestPurchase: () -> Unit = {}, registrationCheckout: Boolean = false, onCheckoutFinished: () -> Unit = {}, onCheckoutDeclined: () -> Unit = {}, consent: AdConsentManager?) {
     val context = LocalContext.current
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) { SharedDocumentsArchive.ensureFolder(context) }
     }
     val premium = rememberPremiumController()
+    val trial = rememberPremiumTrial()
+    val guestTrialAvailable = !registrationCheckout && !premium.active &&
+        (BuildConfig.OFFLINE_PREVIEW || com.google.firebase.auth.FirebaseAuth.getInstance().currentUser == null)
+    val holdTrialAds = !isDeveloperTestAccount()
+    val installTrialActive = holdTrialAds && trial.status.active
     var showPremium by rememberSaveable { mutableStateOf(registrationCheckout) }
     LaunchedEffect(registrationCheckout, premium.active) {
         if (registrationCheckout) {
@@ -238,12 +243,13 @@ private fun UnifiedLauncher(onSignOut: () -> Unit, registrationCheckout: Boolean
     }
     var showLocalBackup by rememberSaveable { mutableStateOf(false) }
     val checkoutState = androidx.compose.runtime.rememberUpdatedState(registrationCheckout)
-    val interstitial = remember(context, premium, consent) {
+    val trialAdBlock = androidx.compose.runtime.rememberUpdatedState(holdTrialAds)
+    val interstitial = remember(context, premium, consent, trial) {
         PdfInterstitialManager(context as ComponentActivity) {
-            pdfAdsAllowed(premium, consent, checkoutState.value)
+            !(trialAdBlock.value && trial.activeNow()) && pdfAdsAllowed(premium, consent, checkoutState.value)
         }
     }
-    val pdfAdsEnabled = pdfAdsAllowed(premium, consent, registrationCheckout)
+    val pdfAdsEnabled = !installTrialActive && pdfAdsAllowed(premium, consent, registrationCheckout)
     androidx.compose.runtime.SideEffect { interstitial.updateAllowed(pdfAdsEnabled) }
     DisposableEffect(interstitial) { onDispose { interstitial.close() } }
     var showSharedSettings by rememberSaveable { mutableStateOf(false) }
@@ -261,10 +267,19 @@ private fun UnifiedLauncher(onSignOut: () -> Unit, registrationCheckout: Boolean
             showManagement -> showManagement = false
         }
     }
+    if (guestTrialAvailable && trial.status.needsOffer) {
+        PremiumTrialOffer(
+            onBuy = { trial.dismissOffer(); showPremium = false; onGuestPurchase() },
+            onFree = trial::dismissOffer,
+            purchaseAvailable = BuildConfig.PREMIUM_CHECKOUT_ENABLED
+        )
+    }
     if (showLocalBackup) {
         LocalBackupScreen(onBack = { showLocalBackup = false })
     } else if (showPremium) {
-        PremiumManagementScreen(premium, onBack = closePremium, onSignIn = onSignOut, registrationCheckout = registrationCheckout)
+        PremiumManagementScreen(premium, onBack = closePremium, onSignIn = onSignOut,
+            registrationCheckout = registrationCheckout, trial = trial.takeIf { guestTrialAvailable },
+            onGuestPurchase = onGuestPurchase)
     } else if (showUserGuide) {
         Column(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.weight(1f)) { UserGuideScreen(onBack = { showUserGuide = false }) }

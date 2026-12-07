@@ -30,10 +30,11 @@ private fun labels(language: String): List<String> = when(language) {
     else -> listOf("Subscribe", "Restore subscription", "Payment unavailable", "Checking…")
 }
 @Composable
-internal fun PremiumManagementScreen(controller: PremiumController, onBack: () -> Unit, onSignIn: () -> Unit, registrationCheckout: Boolean = false) {
+internal fun PremiumManagementScreen(controller: PremiumController, onBack: () -> Unit, onSignIn: () -> Unit, registrationCheckout: Boolean = false, trial: PremiumTrial? = null, onGuestPurchase: () -> Unit = {}) {
     val context = LocalContext.current
     val lang = AppLanguage.selected(context)
     val l = labels(lang)
+    var startFailed by remember { mutableStateOf(false) }
     var manageFailed by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Tarkastus Cloud Premium", style = MaterialTheme.typography.headlineMedium)
@@ -41,6 +42,24 @@ internal fun PremiumManagementScreen(controller: PremiumController, onBack: () -
         Text(subscriptionLabel(lang, controller.subscriptionState))
         Text(premiumTerms(lang).first)
         controller.offer?.pricingPhases?.pricingPhaseList?.lastOrNull()?.formattedPrice?.let { Text(it) }
+        if (trial != null) {
+            when {
+                trial.status.active -> Text(stringResource(R.string.trial_active_days, trial.status.daysRemaining))
+                trial.status.started -> Text(stringResource(R.string.trial_expired))
+                else -> {
+                    Text(stringResource(R.string.trial_description))
+                    Button(onClick = { startFailed = !trial.start() }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.trial_start))
+                    }
+                    if (startFailed) Text(stringResource(R.string.trial_start_failed), color = MaterialTheme.colorScheme.error)
+                }
+            }
+            if (BuildConfig.PREMIUM_CHECKOUT_ENABLED) {
+                OutlinedButton(onClick = onGuestPurchase, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.trial_buy))
+                }
+            }
+        }
         if (BuildConfig.DEBUG && BuildConfig.OFFLINE_PREVIEW) {
             Text("TEST · Free / Premium")
             SubscriptionState.values().forEach { state ->

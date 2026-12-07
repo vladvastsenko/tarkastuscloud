@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trial_start">Pradėti 7 nemokamas dienas</string>
+    <string name="trial_description">Naudok programėlę be reklamų 7 dienas, be paskyros ar automatinių mokėjimų. Norint sinchronizuoti su Google Drive, reikia mokamos prenumeratos ir paskyros.</string>
+    <string name="trial_active_days">Laikotarpis be reklamų: liko %1$d d.</string>
+    <string name="trial_expired">Septynių dienų bandomasis laikotarpis baigėsi</string>
+    <string name="trial_end_explanation">Mokestis nenuskaičiuotas. Įsigyk Premium ir užsiregistruok arba toliau naudok nemokamai su reklamomis. Vietiniai duomenys liks įrenginyje.</string>
+    <string name="trial_buy">Įsigyti Premium</string>
+    <string name="trial_continue_free">Tęsti nemokamai su reklamomis</string>
+    <string name="trial_start_failed">Nepavyko pradėti bandomojo laikotarpio.</string>
+    <string name="trial_checkout_explanation">Įsigyk per Google Play. Registracija atidaroma patvirtinus mokėjimą.</string>
+    <string name="trial_check_payment">Patikrinti mokėjimą</string>
+</resources>

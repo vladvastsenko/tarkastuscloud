@@ -1,7 +1,7 @@
 name: Cloud candidate full offline regression
 on:
   pull_request:
-    branches: [integration/cloud-candidate-entry-language]
+    branches: [integration/cloud-candidate-entry-language, fix/cloud-combined-report-selection]
 permissions:
   contents: read
 jobs:
