@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trial_start">Začni 7 brezplačnih dni</string>
+    <string name="trial_description">Uporabljaj aplikacijo 7 dni brez oglasov, računa ali samodejne bremenitve. Sinhronizacija z Google Drive zahteva plačljivo naročnino in račun.</string>
+    <string name="trial_active_days">Preizkusno obdobje Premium: preostalo dni: %1$d</string>
+    <string name="trial_expired">Vaše 7-dnevno preizkusno obdobje se je končalo</string>
+    <string name="trial_end_explanation">Znesek ni bil zaračunan. Kupi Premium in se registriraj ali nadaljuj brezplačno z oglasi. Lokalni podatki ostanejo v tej napravi.</string>
+    <string name="trial_buy">Kupi Premium</string>
+    <string name="trial_continue_free">Nadaljujte brezplačno z oglasi</string>
+    <string name="trial_start_failed">Preizkusa ni bilo mogoče začeti.</string>
+    <string name="trial_checkout_explanation">Opravite nakup v Googlu Play. Registracija je na voljo po potrditvi plačila.</string>
+    <string name="trial_check_payment">Preveri plačilo</string>
+</resources>

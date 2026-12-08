@@ -7,7 +7,23 @@ import java.util.Locale
 object AppLanguage {
     private const val PREFS = "tarkastus_cloud_language"
     private const val KEY = "ui_language"
-    val options = listOf("en" to "English", "fi" to "Suomi", "sv" to "Svenska", "nb" to "Norsk", "da" to "Dansk", "et" to "Eesti", "lv" to "Latviešu", "lt" to "Lietuvių", "ru" to "Русский", "fr" to "Français", "es" to "Español", "it" to "Italiano", "de" to "Deutsch", "pl" to "Polski")
+    val options = listOf(
+        "en" to "English", "fi" to "Suomi", "ru" to "Русский", "et" to "Eesti",
+        "sv" to "Svenska", "nb" to "Norsk", "da" to "Dansk", "it" to "Italiano",
+        "fr" to "Français", "es" to "Español", "de" to "Deutsch", "pl" to "Polski",
+        "lt" to "Lietuvių", "lv" to "Latviešu",
+        "nl" to "Nederlands",
+        "pt" to "Português",
+        "cs" to "Čeština",
+        "sk" to "Slovenčina",
+        "hu" to "Magyar",
+        "ro" to "Română",
+        "bg" to "Български",
+        "hr" to "Hrvatski",
+        "sl" to "Slovenščina",
+        "el" to "Ελληνικά",
+        "uk" to "Українська",
+    )
     val supported = options.map { it.first }.toSet()
     fun label(code: String): String = options.firstOrNull { it.first == code }?.second ?: "English"
 
@@ -15,7 +31,19 @@ object AppLanguage {
         "en" -> "🇬🇧"; "fi" -> "🇫🇮"; "sv" -> "🇸🇪"; "nb" -> "🇳🇴"
         "da" -> "🇩🇰"; "et" -> "🇪🇪"; "lv" -> "🇱🇻"; "lt" -> "🇱🇹"
         "ru" -> "🇷🇺"; "fr" -> "🇫🇷"; "es" -> "🇪🇸"; "it" -> "🇮🇹"
-        "de" -> "🇩🇪"; "pl" -> "🇵🇱"; else -> "🌐"
+        "de" -> "🇩🇪"; "pl" -> "🇵🇱"
+        "nl" -> "🇳🇱"
+        "pt" -> "🇵🇹"
+        "cs" -> "🇨🇿"
+        "sk" -> "🇸🇰"
+        "hu" -> "🇭🇺"
+        "ro" -> "🇷🇴"
+        "bg" -> "🇧🇬"
+        "hr" -> "🇭🇷"
+        "sl" -> "🇸🇮"
+        "el" -> "🇬🇷"
+        "uk" -> "🇺🇦"
+        else -> "🌐"
     }} ${label(code)}"
 
     fun selected(context: Context): String =
@@ -31,9 +59,10 @@ object AppLanguage {
             .edit().putString(KEY, language).apply()
     }
 
-    fun wrap(context: Context): Context {
+    fun wrap(context: Context, language: String = selected(context)): Context {
         val configuration = android.content.res.Configuration(context.resources.configuration)
-        configuration.setLocale(Locale.forLanguageTag(selected(context)))
+        val code = language
+        configuration.setLocale(Locale.forLanguageTag(if (code == "pt") "pt-PT" else code))
         return context.createConfigurationContext(configuration)
     }
 }

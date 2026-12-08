@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trial_start">Почати 7 безкоштовних днів</string>
+    <string name="trial_description">Користуйтеся застосунком 7 днів без реклами, облікового запису й автоматичних списань. Для синхронізації з Google Диском потрібні платна підписка й обліковий запис.</string>
+    <string name="trial_active_days">Пробний період Premium: залишилося днів: %1$d</string>
+    <string name="trial_expired">Ваш 7-денний пробний період завершився</string>
+    <string name="trial_end_explanation">Кошти не списано. Придбайте Premium і зареєструйтеся або продовжуйте безкоштовно з рекламою. Локальні дані залишаться на цьому пристрої.</string>
+    <string name="trial_buy">Купити Premium</string>
+    <string name="trial_continue_free">Продовжити безплатно з рекламою</string>
+    <string name="trial_start_failed">Не вдалося почати пробний період.</string>
+    <string name="trial_checkout_explanation">Купіть через Google Play. Реєстрація відкриється після підтвердження оплати.</string>
+    <string name="trial_check_payment">Перевірити оплату</string>
+</resources>

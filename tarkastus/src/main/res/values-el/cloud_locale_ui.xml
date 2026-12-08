@@ -1,0 +1,4 @@
+<resources>
+  <string name="signature_draw_hint">Σχεδιάστε την υπογραφή σας με το δάχτυλο στο παραπάνω πεδίο.</string>
+  <string name="signature_clear">Εκκαθάριση υπογραφής</string>
+</resources>

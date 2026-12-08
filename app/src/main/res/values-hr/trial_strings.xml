@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trial_start">Započni 7 besplatnih dana</string>
+    <string name="trial_description">Koristi aplikaciju 7 dana bez oglasa, računa ili automatske naplate. Za sinkronizaciju s Google diskom potrebni su plaćena pretplata i račun.</string>
+    <string name="trial_active_days">Probno razdoblje Premium: preostalo dana: %1$d</string>
+    <string name="trial_expired">Završilo je probno razdoblje od 7 dana</string>
+    <string name="trial_end_explanation">Ništa nije naplaćeno. Kupi Premium i registriraj se ili nastavi besplatno uz oglase. Lokalni podaci ostaju na ovom uređaju.</string>
+    <string name="trial_buy">Kupite Premium</string>
+    <string name="trial_continue_free">Nastavite besplatno uz oglase</string>
+    <string name="trial_start_failed">Probno razdoblje nije bilo moguće pokrenuti.</string>
+    <string name="trial_checkout_explanation">Kupite putem Google Playa. Registracija je dostupna nakon provjere plaćanja.</string>
+    <string name="trial_check_payment">Provjerite plaćanje</string>
+</resources>

@@ -93,6 +93,17 @@ internal fun pdfActions(language: String): PdfActions = when (language.substring
     "it" -> PdfActions("Apri", "Salva una copia", "Condividi", "Fatto")
     "de" -> PdfActions("Öffnen", "Kopie speichern", "Teilen", "Fertig")
     "pl" -> PdfActions("Otwórz", "Zapisz kopię", "Udostępnij", "Gotowe")
+    "nl" -> PdfActions("Openen", "Kopie opslaan", "Delen", "Gereed")
+    "pt" -> PdfActions("Abrir", "Guardar cópia", "Partilhar", "Concluído")
+    "cs" -> PdfActions("Otevřít", "Uložit kopii", "Sdílet", "Hotovo")
+    "sk" -> PdfActions("Otvoriť", "Uložiť kópiu", "Zdieľať", "Hotovo")
+    "hu" -> PdfActions("Megnyitás", "Másolat mentése", "Megosztás", "Kész")
+    "ro" -> PdfActions("Deschide", "Salvează o copie", "Distribuie", "Gata")
+    "bg" -> PdfActions("Отваряне", "Запазване на копие", "Споделяне", "Готово")
+    "hr" -> PdfActions("Otvori", "Spremi kopiju", "Podijeli", "Gotovo")
+    "sl" -> PdfActions("Odpri", "Shrani kopijo", "Deli", "Končano")
+    "el" -> PdfActions("Άνοιγμα", "Αποθήκευση αντιγράφου", "Κοινοποίηση", "Ολοκληρώθηκε")
+    "uk" -> PdfActions("Відкрити", "Зберегти копію", "Поділитися", "Готово")
     else -> PdfActions("Open", "Save a copy", "Share", "Done")
 }
 
@@ -110,6 +121,17 @@ private fun browserLabels(language: String): List<String> = when (language.subst
     "it" -> listOf("Non ci sono ancora PDF nella cartella.", "Aggiorna", "Impossibile aprire la cartella o il PDF. Controlla la connessione e i permessi.")
     "de" -> listOf("Dieser Ordner enthält noch keine PDFs.", "Aktualisieren", "Ordner oder PDF konnte nicht geöffnet werden. Prüfen Sie Verbindung und Zugriff.")
     "pl" -> listOf("W folderze nie ma jeszcze PDF-ów.", "Odśwież", "Nie można otworzyć folderu lub PDF. Sprawdź połączenie i uprawnienia.")
+    "nl" -> listOf("Deze map bevat nog geen PDF-bestanden.", "Vernieuwen", "De map of PDF kon niet worden geopend. Controleer uw verbinding en toegang.")
+    "pt" -> listOf("Esta pasta ainda não contém PDF.", "Atualizar", "Não foi possível abrir a pasta ou o PDF. Verifique a ligação e as permissões de acesso.")
+    "cs" -> listOf("V této složce zatím nejsou žádné soubory PDF.", "Obnovit", "Složku nebo PDF nelze otevřít. Zkontrolujte připojení a oprávnění.")
+    "sk" -> listOf("V tomto priečinku zatiaľ nie sú súbory PDF.", "Obnoviť", "Priečinok alebo PDF sa nedá otvoriť. Skontrolujte pripojenie a oprávnenia.")
+    "hu" -> listOf("Ebben a mappában még nincsenek PDF-ek.", "Frissítés", "A mappa vagy a PDF nem nyitható meg. Ellenőrizze a kapcsolatot és a hozzáférést.")
+    "ro" -> listOf("În acest dosar nu există încă fișiere PDF.", "Reîmprospătează", "Dosarul sau PDF-ul nu a putut fi deschis. Verifică conexiunea și permisiunile.")
+    "bg" -> listOf("В тази папка все още няма PDF файлове.", "Обновяване", "Папката или PDF файлът не могат да бъдат отворени. Проверете връзката и достъпа.")
+    "hr" -> listOf("U ovoj mapi još nema PDF datoteka.", "Osvježi", "Mapu ili PDF nije moguće otvoriti. Provjeri vezu i dopuštenja.")
+    "sl" -> listOf("V tej mapi še ni datotek PDF.", "Osveži", "Mape ali PDF-ja ni mogoče odpreti. Preveri povezavo in dovoljenja.")
+    "el" -> listOf("Δεν υπάρχουν ακόμη PDF σε αυτόν τον φάκελο.", "Ανανέωση", "Δεν ήταν δυνατό το άνοιγμα του φακέλου ή του PDF. Ελέγξτε τη σύνδεση και την πρόσβαση.")
+    "uk" -> listOf("У цій папці ще немає файлів PDF.", "Оновити", "Не вдалося відкрити папку або PDF. Перевірте з’єднання й дозволи.")
     else -> listOf("There are no PDFs in this folder yet.", "Refresh", "Unable to open the folder or PDF. Check your connection and access.")
 }
 
@@ -127,6 +149,17 @@ private fun pdfTooLarge(language: String) = when (language.substringBefore('-'))
         "it" -> "Il PDF non può superare 64 MB."
         "de" -> "Die PDF-Datei darf höchstens 64 MB groß sein."
         "pl" -> "Plik PDF nie może przekraczać 64 MB."
+        "nl" -> "Het PDF-bestand mag maximaal 64 MB groot zijn."
+        "pt" -> "O PDF não pode exceder 64 MB."
+        "cs" -> "Soubor PDF nesmí přesáhnout 64 MB."
+        "sk" -> "Súbor PDF nesmie presiahnuť 64 MB."
+        "hu" -> "A PDF legfeljebb 64 MB lehet."
+        "ro" -> "Fișierul PDF nu poate depăși 64 MB."
+        "bg" -> "PDF файлът не трябва да надвишава 64 MB."
+        "hr" -> "PDF datoteka ne smije biti veća od 64 MB."
+        "sl" -> "Datoteka PDF ne sme biti večja od 64 MB."
+        "el" -> "Το PDF δεν πρέπει να υπερβαίνει τα 64 MB."
+        "uk" -> "Розмір PDF не має перевищувати 64 МБ."
         else -> "The PDF must be 64 MB or smaller."
     }
 

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trial_start">Start 7 gratis dagen</string>
+    <string name="trial_description">Gebruik de app 7 dagen zonder advertenties, account of automatische afschrijving. Voor Google Drive-synchronisatie zijn een betaald abonnement en een account nodig.</string>
+    <string name="trial_active_days">Premium-proefperiode: nog %1$d dagen</string>
+    <string name="trial_expired">Uw proefperiode van 7 dagen is afgelopen</string>
+    <string name="trial_end_explanation">Er is niets afgeschreven. Koop Premium en registreer u, of ga gratis verder met advertenties. Uw lokale gegevens blijven op dit apparaat.</string>
+    <string name="trial_buy">Premium kopen</string>
+    <string name="trial_continue_free">Gratis doorgaan met advertenties</string>
+    <string name="trial_start_failed">De proefperiode kon niet worden gestart.</string>
+    <string name="trial_checkout_explanation">Koop via Google Play. Registreren kan nadat de betaling is gecontroleerd.</string>
+    <string name="trial_check_payment">Betaling controleren</string>
+</resources>

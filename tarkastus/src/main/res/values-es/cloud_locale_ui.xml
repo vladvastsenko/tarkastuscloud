@@ -1,0 +1,4 @@
+<resources>
+    <string name="signature_draw_hint">Dibuje su firma con el dedo en el campo superior.</string>
+    <string name="signature_clear">Borrar firma</string>
+</resources>

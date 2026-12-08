@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trial_start">Kezdje el a 7 ingyenes napot</string>
+    <string name="trial_description">Használja az alkalmazást 7 napig reklámok, fiók és automatikus terhelés nélkül. A Google Drive-szinkronizáláshoz fizetős előfizetés és fiók szükséges.</string>
+    <string name="trial_active_days">Premium próbaidőszak: %1$d nap van hátra</string>
+    <string name="trial_expired">A 7 napos próbaidőszak lejárt</string>
+    <string name="trial_end_explanation">Nem történt terhelés. Vásároljon Premium-előfizetést és regisztráljon, vagy folytassa ingyen reklámokkal. A helyi adatok ezen a készüléken maradnak.</string>
+    <string name="trial_buy">Premium vásárlása</string>
+    <string name="trial_continue_free">Folytatás ingyen, reklámokkal</string>
+    <string name="trial_start_failed">A próbaidőszak nem indítható el.</string>
+    <string name="trial_checkout_explanation">Vásárolj a Google Playen. Regisztrálni a fizetés ellenőrzése után lehet.</string>
+    <string name="trial_check_payment">Fizetés ellenőrzése</string>
+</resources>

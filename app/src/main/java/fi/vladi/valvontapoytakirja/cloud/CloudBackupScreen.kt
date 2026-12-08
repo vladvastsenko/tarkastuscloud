@@ -95,6 +95,17 @@ fun CloudBackupScreen(onBack: () -> Unit) {
         "it" -> listOf("Backup personali")
         "de" -> listOf("Persönliche Sicherungen")
         "pl" -> listOf("Osobiste kopie zapasowe")
+        "nl" -> listOf("Persoonlijke back-ups")
+        "pt" -> listOf("Cópias de segurança pessoais")
+        "cs" -> listOf("Osobní zálohy")
+        "sk" -> listOf("Osobné zálohy")
+        "hu" -> listOf("Személyes biztonsági mentések")
+        "ro" -> listOf("Copii de rezervă personale")
+        "bg" -> listOf("Лични резервни копия")
+        "hr" -> listOf("Osobne sigurnosne kopije")
+        "sl" -> listOf("Osebne varnostne kopije")
+        "el" -> listOf("Προσωπικά αντίγραφα ασφαλείας")
+        "uk" -> listOf("Особисті резервні копії")
         else -> listOf("Personal backups")
     }
     var syncStatus by remember(uid, folderUri) { mutableStateOf("") }
@@ -191,6 +202,17 @@ fun CloudBackupScreen(onBack: () -> Unit) {
         "it" -> "Apri cartella PDF condivisa"
         "de" -> "Gemeinsamen PDF-Ordner öffnen"
         "pl" -> "Otwórz wspólny folder PDF"
+        "nl" -> "Gedeelde PDF-map openen"
+        "pt" -> "Abrir pasta de PDF partilhada"
+        "cs" -> "Otevřít sdílenou složku PDF"
+        "sk" -> "Otvoriť zdieľaný priečinok PDF"
+        "hu" -> "Megosztott PDF-mappa megnyitása"
+        "ro" -> "Deschide dosarul PDF partajat"
+        "bg" -> "Отваряне на споделената папка с PDF"
+        "hr" -> "Otvori dijeljenu mapu PDF-ova"
+        "sl" -> "Odpri skupno mapo PDF"
+        "el" -> "Άνοιγμα κοινόχρηστου φακέλου PDF"
+        "uk" -> "Відкрити спільну папку PDF"
         else -> "Open shared PDF folder"
     }
     var showPdfBrowser by remember(folderUri) { mutableStateOf(false) }
@@ -339,6 +361,17 @@ private fun sharedPdfFolderWords(language: String): Pair<String, String> = when 
     "it" -> "Carica il PDF definitivo manualmente nell’app Google Drive. In Tarkastus seleziona la cartella e tocca «Apri cartella PDF condivisa». L’app non carica rapporti originali, foto, impostazioni o backup nella cartella condivisa." to "Impossibile leggere la cartella. Selezionala di nuovo e consenti la lettura."
     "de" -> "Lade fertige PDFs manuell in der Google-Drive-App hoch. Wähle den Ordner in Tarkastus und tippe auf „Gemeinsamen PDF-Ordner öffnen“. Die App lädt keine Originalberichte, Fotos, Einstellungen oder Sicherungen in den gemeinsamen Ordner hoch." to "Ordner konnte nicht gelesen werden. Wähle ihn erneut und erlaube den Lesezugriff."
     "pl" -> "Prześlij gotowy PDF ręcznie w aplikacji Dysk Google. W Tarkastus wybierz folder i dotknij „Otwórz wspólny folder PDF”. Aplikacja nie wysyła do wspólnego folderu oryginalnych raportów, zdjęć, ustawień ani kopii zapasowych." to "Nie można odczytać folderu. Wybierz go ponownie i zezwól na odczyt."
+    "nl" -> "Upload de voltooide PDF handmatig via de Google Drive-app. Kies de map in Tarkastus en tik op „Gedeelde PDF-map openen”. De app uploadt geen oorspronkelijke rapporten, foto’s, instellingen of back-ups naar de gedeelde map." to "Kan de map niet lezen. Selecteer de map opnieuw en geef leestoegang."
+    "pt" -> "Carregue manualmente o PDF finalizado na aplicação Google Drive. No Tarkastus, selecione a pasta e toque em «Abrir pasta de PDF partilhada». A aplicação não carrega relatórios originais, fotografias, definições nem cópias de segurança para a pasta partilhada." to "Não foi possível ler a pasta. Selecione-a novamente e conceda permissões de leitura."
+    "cs" -> "Hotové PDF nahrajte ručně v aplikaci Disk Google. V Tarkastus vyberte složku a klepněte na „Otevřít sdílenou složku PDF“. Do sdílené složky aplikace nenahrává původní protokoly, fotografie, nastavení ani zálohy." to "Složku nelze přečíst. Vyberte ji znovu a povolte čtení."
+    "sk" -> "Hotové PDF nahrajte ručne v aplikácii Disk Google. V Tarkastus vyberte priečinok a ťuknite na „Otvoriť zdieľaný priečinok PDF“. Aplikácia do zdieľaného priečinka nenahráva pôvodné protokoly, fotografie, nastavenia ani zálohy." to "Priečinok sa nedá načítať. Vyberte ho znova a povoľte čítanie."
+    "hu" -> "A kész PDF-et kézzel töltse fel a Google Drive alkalmazásban. A Tarkastusban válassza ki a mappát, majd koppintson a „Megosztott PDF-mappa megnyitása” gombra. Az alkalmazás nem tölti fel a megosztott mappába az eredeti jelentéseket, fényképeket, beállításokat vagy biztonsági mentéseket." to "A mappa nem olvasható. Válassza ki újra, és adjon olvasási jogosultságot."
+    "ro" -> "Încarcă manual PDF-ul finalizat în aplicația Google Drive. În Tarkastus, alege dosarul și apasă „Deschide dosarul PDF partajat”. Aplicația nu încarcă rapoarte originale, fotografii, setări sau copii de rezervă în dosarul partajat." to "Dosarul nu a putut fi citit. Selectează-l din nou și acordă permisiunea de citire."
+    "bg" -> "Качете готовия PDF ръчно в приложението Google Drive. В Tarkastus изберете папката и докоснете „Отваряне на споделената папка с PDF“. Приложението не качва оригинални доклади, снимки, настройки или резервни копия в споделената папка." to "Папката не може да бъде прочетена. Изберете я отново и разрешете четенето."
+    "hr" -> "Ručno prenesi dovršeni PDF u aplikaciji Google disk. U Tarkastusu odaberi mapu i dodirni „Otvori dijeljenu mapu PDF-ova”. Aplikacija ne prenosi izvorne izvještaje, fotografije, postavke ni sigurnosne kopije u dijeljenu mapu." to "Mapu nije moguće pročitati. Ponovno je odaberi i dopusti čitanje."
+    "sl" -> "Končani PDF ročno naloži v aplikaciji Google Drive. V Tarkastusu izberi mapo in tapni »Odpri skupno mapo PDF«. Aplikacija v skupno mapo ne nalaga izvornih poročil, fotografij, nastavitev ali varnostnih kopij." to "Mape ni mogoče prebrati. Ponovno jo izberi in dovoli branje."
+    "el" -> "Μεταφορτώστε χειροκίνητα το ολοκληρωμένο PDF στην εφαρμογή Google Drive. Στο Tarkastus επιλέξτε τον φάκελο και πατήστε «Άνοιγμα κοινόχρηστου φακέλου PDF». Η εφαρμογή δεν μεταφορτώνει πρωτότυπες αναφορές, φωτογραφίες, ρυθμίσεις ή αντίγραφα ασφαλείας στον κοινόχρηστο φάκελο." to "Δεν ήταν δυνατή η ανάγνωση του φακέλου. Επιλέξτε τον ξανά και παραχωρήστε δικαίωμα ανάγνωσης."
+    "uk" -> "Завантажте готовий PDF вручну через застосунок Google Диск. У Tarkastus виберіть папку й натисніть «Відкрити спільну папку PDF». Застосунок не завантажує оригінали звітів, фотографії, налаштування чи резервні копії до спільної папки." to "Не вдалося прочитати папку. Виберіть її знову й надайте доступ на читання."
     else -> "Upload the finished PDF manually in the Google Drive app. In Tarkastus, choose the folder and tap “Open shared PDF folder”. The app does not upload original reports, photos, settings or backups to the shared folder." to "Unable to read the folder. Select it again and grant read access."
 }
 

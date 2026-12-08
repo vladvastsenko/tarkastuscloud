@@ -109,21 +109,24 @@ def main(require_all):
     active = set(codes)
     check(len(codes) == len(active) and CURRENT <= active <= TARGET, f"invalid active locale registry: {codes}")
     check(not require_all or active == TARGET, f"activation incomplete: {sorted(TARGET - active)}")
+    invariant_strings = {"app_name", "pro", "settings_logo", "report_inspector_title", "inspector_heading_localized"}
     for module in MODULES:
         root = ROOT / module / "src/main/res"
-        base = read_xml(root / "values/strings.xml")
-        staged = 0
-        for language in sorted(TARGET - {"fi"}):
-            packaged = root / f"values-{language}/strings.xml"
-            draft = ROOT / f"localization/staged/{language}/{module}/strings.xml"
-            # Android may expose packaged resources independently of our picker.
-            check(packaged.is_file() == (language in active), f"{packaged}: packaging disagrees with locale registry")
-            if language in active:
-                compare(base, read_xml(packaged), packaged)
-            if draft.is_file():
-                compare(base, read_xml(draft), draft)
-                staged += 1
-        print(f"{module}: {len(base)} base keys, {len(active)} packaged locales, {staged} validated drafts")
+        names = ("strings.xml", "cloud_locale_ui.xml", "trial_strings.xml") if module == "app" else ("strings.xml", "cloud_locale_ui.xml")
+        for filename in names:
+            base = read_xml(root / "values" / filename)
+            english = read_xml(root / "values-en" / filename)
+            for language in sorted(TARGET - {"fi"}):
+                packaged = root / f"values-{language}" / filename
+                check(packaged.is_file() == (language in active), f"{packaged}: packaging disagrees with locale registry")
+                if language in active:
+                    values = read_xml(packaged)
+                    compare(base, values, packaged)
+                    if language in ADDITIONAL:
+                        unchanged = [key for key, value in values.items()
+                                     if key[0] == "string" and key[1] not in invariant_strings and value == english.get(key)]
+                        check(not unchanged, f"{packaged}: unexpected unchanged English strings: {unchanged}")
+            print(f"{module}/{filename}: {len(base)} base keys, {len(active)} packaged locales")
     base = ROOT / "app/src/main/java/fi/vladi/valvontapoytakirja"
     dictionaries = (("CustomReportLabels.kt", 36), ("CustomPhotoLayout.kt", 4), ("CustomTemplateTransfer.kt", 3))
     for filename, count in dictionaries:
@@ -143,7 +146,7 @@ def main(require_all):
     for language, data in rows:
         names = re.findall(r'^            "([^"]+)" to "[^"]+",$', data, re.M)
         check(set(names) == keys and len(names) == len(keys), f"PDF captions for {language} incomplete")
-    print(f"Standard PDF: {len(keys)} captions staged for {len(rows)} additional locales")
+    print(f"Standard PDF: {len(keys)} captions available for {len(rows)} additional locales")
     shared = pdf_dir.parent
     bundle = (shared / "ReportCollectionLabels.kt").read_text(encoding="utf-8")
     bundle_rows = re.findall(r'^    "([a-z]{2})" to "([^"]+)",?$', bundle, re.M)
@@ -163,7 +166,7 @@ def main(require_all):
               f"{mapper}: incomplete locale coverage")
         check(all(len(re.findall(r'"[^"]+"', fields)) == size for _, fields in rows),
               f"{mapper}: wrong field count")
-    print("Combined PDF and plan labels staged for all 25 locales")
+    print("Combined PDF and plan labels available for all 25 locales")
     check_play_drafts()
     print("Static locale checks passed; semantic review and native PDF/device rendering are separate.")
 

@@ -1,0 +1,4 @@
+<resources>
+  <string name="signature_draw_hint">Нарисувайте подписа си с пръст в полето по-горе.</string>
+  <string name="signature_clear">Изчистване на подписа</string>
+</resources>

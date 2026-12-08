@@ -1,0 +1,4 @@
+<resources>
+    <string name="signature_draw_hint">Joonista allkiri sõrmega ülalolevasse lahtrisse.</string>
+    <string name="signature_clear">Kustuta allkiri</string>
+</resources>

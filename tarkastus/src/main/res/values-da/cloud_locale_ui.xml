@@ -1,0 +1,4 @@
+<resources>
+    <string name="signature_draw_hint">Tegn din underskrift med fingeren i feltet ovenfor.</string>
+    <string name="signature_clear">Ryd underskrift</string>
+</resources>

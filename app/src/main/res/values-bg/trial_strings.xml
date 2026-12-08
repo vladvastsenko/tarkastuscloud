@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trial_start">Започнете 7 безплатни дни</string>
+    <string name="trial_description">Използвайте приложението 7 дни без реклами, профил или автоматично таксуване. Синхронизирането с Google Drive изисква платен абонамент и профил.</string>
+    <string name="trial_active_days">Пробен период Premium: остават %1$d дни</string>
+    <string name="trial_expired">Вашият 7-дневен пробен период приключи</string>
+    <string name="trial_end_explanation">Не е начислена такса. Купете Premium и се регистрирайте или продължете безплатно с реклами. Локалните ви данни остават на това устройство.</string>
+    <string name="trial_buy">Купете Premium</string>
+    <string name="trial_continue_free">Продължете безплатно с реклами</string>
+    <string name="trial_start_failed">Пробният период не можа да стартира.</string>
+    <string name="trial_checkout_explanation">Купете през Google Play. Регистрацията става достъпна след потвърждение на плащането.</string>
+    <string name="trial_check_payment">Проверете плащането</string>
+</resources>

@@ -193,6 +193,7 @@ private fun CloudWelcomeTheme(content: @Composable () -> Unit) = MaterialTheme(
 @Composable
 private fun FirstLaunchLanguageScreen(onContinue: (String) -> Unit) {
     val languages = AppLanguage.options
+    val context = LocalContext.current
     var selected by remember { mutableStateOf("en") }
     var expanded by remember { mutableStateOf(false) }
     androidx.compose.foundation.layout.BoxWithConstraints(
@@ -234,7 +235,7 @@ private fun FirstLaunchLanguageScreen(onContinue: (String) -> Unit) {
                     }
                 }
                 androidx.compose.material3.Button(onClick = { onContinue(selected) }, modifier = Modifier.fillMaxWidth()) {
-                    Text("START")
+                    Text(remember(context, selected) { AppLanguage.wrap(context, selected).getString(R.string.cloud_welcome_start) })
                 }
             }
         }

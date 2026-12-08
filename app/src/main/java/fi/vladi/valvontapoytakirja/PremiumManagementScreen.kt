@@ -29,6 +29,17 @@ private fun labels(language: String): List<String> = when(language) {
     "it" -> listOf("Abbonati", "Ripristina abbonamento", "Pagamento non disponibile", "Verifica…")
     "de" -> listOf("Abonnieren", "Abo wiederherstellen", "Zahlung nicht verfügbar", "Wird geprüft…")
     "pl" -> listOf("Subskrybuj", "Przywróć subskrypcję", "Płatność niedostępna", "Sprawdzanie…")
+    "nl" -> listOf("Abonneren", "Abonnement herstellen", "Betaling niet beschikbaar", "Controleren…")
+    "pt" -> listOf("Subscrever", "Restaurar subscrição", "Pagamento indisponível", "A verificar…")
+    "cs" -> listOf("Předplatit", "Obnovit předplatné", "Platba není dostupná", "Ověřování…")
+    "sk" -> listOf("Predplatiť", "Obnoviť predplatné", "Platba nie je dostupná", "Overuje sa…")
+    "hu" -> listOf("Előfizetés", "Előfizetés visszaállítása", "A fizetés nem érhető el", "Ellenőrzés…")
+    "ro" -> listOf("Abonează-te", "Restabilește abonamentul", "Plata nu este disponibilă", "Se verifică…")
+    "bg" -> listOf("Абониране", "Възстановяване на абонамента", "Плащането не е достъпно", "Проверява се…")
+    "hr" -> listOf("Pretplati se", "Vrati pretplatu", "Plaćanje nije dostupno", "Provjera…")
+    "sl" -> listOf("Naroči se", "Obnovi naročnino", "Plačilo ni na voljo", "Preverjanje…")
+    "el" -> listOf("Εγγραφή στη συνδρομή", "Επαναφορά συνδρομής", "Η πληρωμή δεν είναι διαθέσιμη", "Έλεγχος…")
+    "uk" -> listOf("Оформити підписку", "Відновити підписку", "Оплата недоступна", "Перевірка…")
     else -> listOf("Subscribe", "Restore subscription", "Payment unavailable", "Checking…")
 }
 @Composable

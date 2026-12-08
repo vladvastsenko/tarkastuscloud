@@ -650,7 +650,7 @@ private fun EditorScreen(
         val freeform = report.reportType == "freeform"
         if (freeform) {
             val settingsLabel = when (AppLanguage.selected(pdfContext)) {
-                "ru" -> "Использовать настройки"; "fi" -> "Käytä asetuksia"; "sv" -> "Använd inställningar"; "nb" -> "Bruk innstillinger"; "da" -> "Brug indstillinger"; "et" -> "Kasuta seadeid"; "lv" -> "Izmantot iestatījumus"; "lt" -> "Naudoti nustatymus"; "fr" -> "Utiliser les paramètres"; "es" -> "Usar ajustes"; "it" -> "Usa impostazioni"; "de" -> "Einstellungen verwenden"; "pl" -> "Użyj ustawień"; else -> "Use settings"
+                "ru" -> "Использовать настройки"; "fi" -> "Käytä asetuksia"; "sv" -> "Använd inställningar"; "nb" -> "Bruk innstillinger"; "da" -> "Brug indstillinger"; "et" -> "Kasuta seadeid"; "lv" -> "Izmantot iestatījumus"; "lt" -> "Naudoti nustatymus"; "fr" -> "Utiliser les paramètres"; "es" -> "Usar ajustes"; "it" -> "Usa impostazioni"; "de" -> "Einstellungen verwenden"; "pl" -> "Użyj ustawień"; "nl" -> "Instellingen gebruiken"; "pt" -> "Usar definições"; "cs" -> "Použít nastavení"; "sk" -> "Použiť nastavenia"; "hu" -> "Beállítások használata"; "ro" -> "Folosește setările"; "bg" -> "Използване на настройките"; "hr" -> "Koristi postavke"; "sl" -> "Uporabi nastavitve"; "el" -> "Χρήση ρυθμίσεων"; "uk" -> "Використовувати налаштування"; else -> "Use settings"
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(settingsLabel, Modifier.weight(1f))
@@ -1437,6 +1437,17 @@ private fun PdfPhotoCountChoice(count: Int, onChange: (Int) -> Unit) {
         "it" -> "Foto per pagina PDF"
         "de" -> "Fotos pro PDF-Seite"
         "pl" -> "Zdjęcia na stronie PDF"
+        "nl" -> "Foto’s per PDF-pagina"
+        "pt" -> "Fotografias por página do PDF"
+        "cs" -> "Fotografie na stránku PDF"
+        "sk" -> "Fotografie na stranu PDF"
+        "hu" -> "Fényképek PDF-oldalanként"
+        "ro" -> "Fotografii pe pagină PDF"
+        "bg" -> "Снимки на страница в PDF"
+        "hr" -> "Fotografije po stranici PDF-a"
+        "sl" -> "Fotografije na stran PDF-ja"
+        "el" -> "Φωτογραφίες ανά σελίδα PDF"
+        "uk" -> "Фотографій на сторінці PDF"
         else -> "Photos per PDF page"
     }
     val options = fi.vladi.tarkastuspoytakirja.model.PdfPhotoLayout.choices

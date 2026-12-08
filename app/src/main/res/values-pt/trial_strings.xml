@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trial_start">Começar 7 dias gratuitos</string>
+    <string name="trial_description">Utilize a aplicação sem publicidade durante 7 dias, sem conta nem cobranças automáticas. A sincronização com o Google Drive requer uma subscrição paga e uma conta.</string>
+    <string name="trial_active_days">Período experimental Premium: restam %1$d dias</string>
+    <string name="trial_expired">O seu período experimental de 7 dias terminou</string>
+    <string name="trial_end_explanation">Não foi cobrado nenhum valor. Compre Premium e registe-se, ou continue gratuitamente com publicidade. Os seus dados locais permanecem neste dispositivo.</string>
+    <string name="trial_buy">Comprar Premium</string>
+    <string name="trial_continue_free">Continuar gratuitamente com anúncios</string>
+    <string name="trial_start_failed">Não foi possível iniciar o teste.</string>
+    <string name="trial_checkout_explanation">Compre no Google Play. O registo fica disponível após a confirmação do pagamento.</string>
+    <string name="trial_check_payment">Verificar pagamento</string>
+</resources>
