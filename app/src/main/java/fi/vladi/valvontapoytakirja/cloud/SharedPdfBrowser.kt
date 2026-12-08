@@ -32,6 +32,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.File
 
 internal data class SharedPdfEntry(val uri: Uri, val name: String, val mime: String?) {
     val directory: Boolean get() = mime == DocumentsContract.Document.MIME_TYPE_DIR
@@ -67,7 +68,7 @@ private suspend fun readSharedPdfChildren(resolver: ContentResolver, tree: Uri, 
             val mimeIndex = cursor.getColumnIndexOrThrow(columns[2])
             while (cursor.moveToNext()) {
                 val id = cursor.getString(idIndex)?.takeIf(String::isNotBlank) ?: continue
-                val name = cursor.getString(nameIndex)?.takeIf(String::isNotBlank) ?: continue
+                val name = cursor.getString(nameIndex).orEmpty()
                 rows += SharedPdfEntry(DocumentsContract.buildDocumentUriUsingTree(tree, id), name, cursor.getString(mimeIndex))
             }
             if (cursor.extras.getBoolean(DocumentsContract.EXTRA_LOADING, false)) null else rows
@@ -89,10 +90,35 @@ private suspend fun publishPickedPdf(context: Context, tree: Uri, source: Uri, i
         authorizeSharedPdf(context, tree, true, isCurrent)
     }
     authorize()
-    val label = resolver.query(source, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
-        if (it.moveToFirst()) it.getString(0) else null
-    }.orEmpty()
-    val name = publishedPdfName(label)
+    val sourceInfo = resolver.query(source, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use {
+        if (it.moveToFirst()) {
+            val nameColumn = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            val sizeColumn = it.getColumnIndex(OpenableColumns.SIZE)
+            (if (nameColumn >= 0) it.getString(nameColumn).orEmpty() else "") to
+                (if (sizeColumn >= 0 && !it.isNull(sizeColumn)) it.getLong(sizeColumn) else null)
+        } else "" to null
+    } ?: ("" to null)
+    if ((sourceInfo.second ?: 0L) > COMMON_PDF_MAX_BYTES) throw SharedPdfTooLarge()
+    val name = publishedPdfName(sourceInfo.first)
+    // Android providers may not advertise source size. Read bounded content before creating a Drive item.
+    val staging = File.createTempFile("shared-pdf-publish-", ".pdf", context.cacheDir)
+    try {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        checkNotNull(resolver.openInputStream(source)).use { input ->
+            java.security.DigestOutputStream(staging.outputStream(), digest).use { output ->
+                copySharedPdf(input, output, authorize)
+            }
+        }
+        publishStagedPdf(resolver, tree, root, staging, name, digest.digest(), authorize) {
+            authorizeSharedPdf(context, tree, true, isCurrent)
+        }
+    } finally { staging.delete() }
+}
+
+private suspend fun publishStagedPdf(
+    resolver: ContentResolver, tree: Uri, root: Uri, staging: File, name: String, expectedDigest: ByteArray,
+    authorize: suspend () -> Unit, authorizeCleanup: () -> Unit
+) {
     val existing = readSharedPdfChildren(resolver, tree, root, authorize)
     val folder = resolveCommonPdfFolder(
         children = { existing.map { SharedPdfChild(it.uri, it.name, it.directory) } },
@@ -103,10 +129,18 @@ private suspend fun publishPickedPdf(context: Context, tree: Uri, source: Uri, i
             check(created.authority == tree.authority)
             DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getDocumentId(created))
         },
-        reload = { readSharedPdfChildren(resolver, tree, root, authorize).map { SharedPdfChild(it.uri, it.name, it.directory) } }
+        reload = {
+            var rows = emptyList<SharedPdfEntry>()
+            for (attempt in 0..4) {
+                rows = readSharedPdfChildren(resolver, tree, root, authorize)
+                if (rows.any { it.name == COMMON_PDF_FOLDER }) break
+                if (attempt < 4) delay(700)
+            }
+            rows.map { SharedPdfChild(it.uri, it.name, it.directory) }
+        }
     )
     val previous = readSharedPdfChildren(resolver, tree, folder, authorize).map { DocumentsContract.getDocumentId(it.uri) }.toSet()
-    checkNotNull(resolver.openInputStream(source)).use { input ->
+    staging.inputStream().use { input ->
         publishSharedPdf(name, previous, input, authorize,
             create = { display ->
                 val result = checkNotNull(DocumentsContract.createDocument(resolver, folder, SHARED_PDF_TYPE, display))
@@ -116,8 +150,25 @@ private suspend fun publishPickedPdf(context: Context, tree: Uri, source: Uri, i
             open = { id -> checkNotNull(resolver.openOutputStream(DocumentsContract.buildDocumentUriUsingTree(tree, id), "w")) },
             removePartial = { id ->
                 // Recheck identity/grant even during cleanup; never remove a predecessor on failure.
-                authorizeSharedPdf(context, tree, true, isCurrent)
+                authorizeCleanup()
                 DocumentsContract.deleteDocument(resolver, DocumentsContract.buildDocumentUriUsingTree(tree, id))
+            },
+            verify = { id ->
+                val document = DocumentsContract.buildDocumentUriUsingTree(tree, id)
+                var confirmed = false
+                for (attempt in 0..3) {
+                    authorize()
+                    val match = try {
+                        resolver.openInputStream(document)?.use {
+                            sharedPdfDigest(it, authorize).contentEquals(expectedDigest)
+                        } == true
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: java.io.IOException) { false }
+                    if (match) { confirmed = true; break }
+                    if (attempt < 3) delay(700)
+                }
+                check(confirmed) { "Published PDF could not be verified" }
             })
     }
 }
@@ -164,6 +215,22 @@ internal fun SharedPdfBrowser(tree: Uri, isCurrent: () -> Boolean, onDismiss: ()
     val language = AppLanguage.selected(context)
     val labels = browserLabels(language).let { listOf(it[0].substringBefore(". ") + ".", it[1], it[2]) }
     val actions = pdfActions(language)
+    val tooLarge = when (language.substringBefore('-')) {
+        "ru" -> "PDF должен быть не больше 64 МБ."
+        "fi" -> "PDF-tiedoston enimmäiskoko on 64 Mt."
+        "sv" -> "PDF-filen får vara högst 64 MB."
+        "nb", "no" -> "PDF-filen kan ikke være større enn 64 MB."
+        "da" -> "PDF-filen må højst være 64 MB."
+        "et" -> "PDF-fail võib olla kuni 64 MB."
+        "lv" -> "PDF fails nedrīkst pārsniegt 64 MB."
+        "lt" -> "PDF failas negali būti didesnis nei 64 MB."
+        "fr" -> "Le PDF ne doit pas dépasser 64 Mo."
+        "es" -> "El PDF no puede superar los 64 MB."
+        "it" -> "Il PDF non può superare 64 MB."
+        "de" -> "Die PDF-Datei darf höchstens 64 MB groß sein."
+        "pl" -> "Plik PDF nie może przekraczać 64 MB."
+        else -> "The PDF must be 64 MB or smaller."
+    }
     var trail by remember(tree) { mutableStateOf<List<SharedPdfEntry>>(emptyList()) }
     var entries by remember(tree) { mutableStateOf<List<SharedPdfEntry>>(emptyList()) }
     var selected by remember(tree) { mutableStateOf<SharedPdfEntry?>(null) }
@@ -187,6 +254,8 @@ internal fun SharedPdfBrowser(tree: Uri, isCurrent: () -> Boolean, onDismiss: ()
                 refresh++
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } catch (_: SharedPdfTooLarge) {
+                actionStatus = tooLarge
             } catch (_: Exception) {
                 actionStatus = labels[2]
             } finally { busy = false }
@@ -223,7 +292,7 @@ internal fun SharedPdfBrowser(tree: Uri, isCurrent: () -> Boolean, onDismiss: ()
             val rootLevel = trail.isEmpty()
             entries = withContext(Dispatchers.IO) {
                 readSharedPdfChildren(context.contentResolver, tree, trail.lastOrNull()?.uri ?: selectedRoot(tree)) { authorize() }
-                    .filter { if (it.directory) showSharedPdfFolder(it.name, rootLevel) else isSharedPdf(it.name, it.mime) }
+                    .filter { it.name.isNotBlank() && if (it.directory) showSharedPdfFolder(it.name, rootLevel) else isSharedPdf(it.name, it.mime) }
                     .sortedWith(compareBy<SharedPdfEntry> { !it.directory }.thenBy { it.name.lowercase(java.util.Locale.ROOT) })
             }
         } catch (cancelled: CancellationException) {

@@ -15,6 +15,8 @@ class CommonPdfExchangeTest {
             SharedPdfChild("legacy", "TarkastusPro_PDF", true),
             SharedPdfChild("oldData", "TarkastusCloud_Sync", true))
         assertTrue(isSharedPdf(root[0].name, null))
+        assertFalse(isSharedPdf(".suite-in-progress.part.pdf", SHARED_PDF_TYPE))
+        assertFalse(isSharedPdf("unfinished.part", SHARED_PDF_TYPE))
         assertTrue(showSharedPdfFolder(root[1].name, true))
         assertFalse(showSharedPdfFolder(root[2].name, true))
         assertTrue(showSharedPdfFolder("Tarkastus_PDF", true))
@@ -65,5 +67,23 @@ class CommonPdfExchangeTest {
                 { fail("must not delete") })
         }
         assertTrue(failure.isFailure)
+    }
+
+    @Test fun readbackMismatchDeletesOnlyUnverifiedNewFile() = runBlocking {
+        val output = ByteArrayOutputStream()
+        val removed = mutableListOf<String>()
+        val failed = runCatching {
+            publishSharedPdf("Report - abc.pdf", setOf("older"), pdf.inputStream(), {},
+                { "fresh" }, { output }, { removed += it },
+                verify = { id ->
+                    assertEquals("fresh", id)
+                    assertArrayEquals(pdf, output.toByteArray())
+                    val want = sharedPdfDigest(pdf.inputStream()) {}
+                    val remote = sharedPdfDigest("incomplete".byteInputStream()) {}
+                    check(want.contentEquals(remote))
+                })
+        }
+        assertTrue(failed.isFailure)
+        assertEquals(listOf("fresh"), removed)
     }
 }

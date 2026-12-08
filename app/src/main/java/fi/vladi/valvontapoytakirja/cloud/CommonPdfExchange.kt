@@ -6,10 +6,13 @@ import java.util.UUID
 
 internal const val COMMON_PDF_FOLDER = "Tarkastus_PDF"
 internal const val SHARED_PDF_TYPE = "application/pdf"
-private const val PDF_MAX_BYTES = 128L * 1024 * 1024
+internal const val COMMON_PDF_MAX_BYTES = 64L * 1024 * 1024
+
+internal class SharedPdfTooLarge : java.io.IOException()
 
 internal fun isSharedPdf(name: String, mime: String?): Boolean =
-    mime.equals(SHARED_PDF_TYPE, true) || name.endsWith(".pdf", true)
+    !name.startsWith(".suite-", true) && !name.endsWith(".part", true) &&
+        (mime.equals(SHARED_PDF_TYPE, true) || name.endsWith(".pdf", true))
 
 internal fun showSharedPdfFolder(name: String, root: Boolean): Boolean {
     if (name.startsWith("_") || name.endsWith("_Sync", true) ||
@@ -44,7 +47,7 @@ internal suspend fun copySharedPdf(input: InputStream, output: OutputStream, aut
         val n = input.read(buffer)
         if (n < 0) break
         size += n
-        check(size <= PDF_MAX_BYTES) { "PDF too large" }
+        if (size > COMMON_PDF_MAX_BYTES) throw SharedPdfTooLarge()
         authorize()
         output.write(buffer, 0, n)
     }
@@ -60,7 +63,8 @@ internal suspend fun <T> publishSharedPdf(
     authorize: suspend () -> Unit,
     create: suspend (String) -> T,
     open: suspend (T) -> OutputStream,
-    removePartial: suspend (T) -> Unit
+    removePartial: suspend (T) -> Unit,
+    verify: suspend (T) -> Unit = {}
 ): T {
     authorize()
     val item = create(name)
@@ -69,6 +73,7 @@ internal suspend fun <T> publishSharedPdf(
         authorize()
         open(item).use { copySharedPdf(source, it, authorize) }
         authorize()
+        verify(item)
         return item
     } catch (failure: Exception) {
         runCatching { removePartial(item) }
@@ -94,4 +99,19 @@ internal suspend fun <T> resolveCommonPdfFolder(
         "Common folder not ready"
     }
     return created
+}
+
+internal suspend fun sharedPdfDigest(input: InputStream, authorize: suspend () -> Unit): ByteArray {
+    val digest = java.security.MessageDigest.getInstance("SHA-256")
+    val bytes = ByteArray(64 * 1024)
+    var size = 0L
+    while (true) {
+        authorize()
+        val count = input.read(bytes)
+        if (count < 0) break
+        size += count
+        if (size > COMMON_PDF_MAX_BYTES) throw SharedPdfTooLarge()
+        digest.update(bytes, 0, count)
+    }
+    return digest.digest()
 }
