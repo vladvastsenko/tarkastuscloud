@@ -88,7 +88,7 @@ internal suspend fun <T> resolveCommonPdfFolder(
     createFolder: suspend (String) -> T,
     reload: suspend () -> List<SharedPdfChild<T>>
 ): T {
-    val entries = children()
+    val entries = children().toList()
     val same = entries.filter { it.name == COMMON_PDF_FOLDER }
     check(same.size <= 1 && same.all { it.directory }) { "Ambiguous common PDF folder" }
     same.singleOrNull()?.let { return it.id }
