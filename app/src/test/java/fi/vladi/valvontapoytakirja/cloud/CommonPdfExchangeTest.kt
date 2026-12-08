@@ -16,6 +16,7 @@ class CommonPdfExchangeTest {
             SharedPdfChild("oldData", "TarkastusCloud_Sync", true))
         assertTrue(isSharedPdf(root[0].name, null))
         assertFalse(isSharedPdf(".suite-in-progress.part.pdf", SHARED_PDF_TYPE))
+        assertFalse(isSharedPdf("tarkastus-pdf-upload-stale.pdf", SHARED_PDF_TYPE))
         assertFalse(isSharedPdf("unfinished.part", SHARED_PDF_TYPE))
         assertTrue(showSharedPdfFolder(root[1].name, true))
         assertFalse(showSharedPdfFolder(root[2].name, true))

@@ -11,7 +11,8 @@ internal const val COMMON_PDF_MAX_BYTES = 64L * 1024 * 1024
 internal class SharedPdfTooLarge : java.io.IOException()
 
 internal fun isSharedPdf(name: String, mime: String?): Boolean =
-    !name.startsWith(".suite-", true) && !name.endsWith(".part", true) &&
+    !name.startsWith(".suite-", true) && !name.startsWith("tarkastus-pdf-upload-", true) &&
+        !name.endsWith(".part", true) &&
         (mime.equals(SHARED_PDF_TYPE, true) || name.endsWith(".pdf", true))
 
 internal fun showSharedPdfFolder(name: String, root: Boolean): Boolean {
