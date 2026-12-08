@@ -72,16 +72,29 @@ class PdfPhotoQualityAndroidTest {
             assertArrayEquals(originalBytes, originalSource.readBytes())
             assertArrayEquals(markedBytes, markedSource.readBytes())
 
+            // Use independently identifiable images here: PdfRenderer can join/split text
+            // extraction differently around page footers in the one-photo layout.
+            val colors = listOf(Color.RED, Color.GREEN, Color.BLUE, Color.YELLOW, Color.CYAN)
+            val layoutPhotos = colors.mapIndexed { index, color ->
+                val source = File(directory, "layout-$index.jpg")
+                val bitmap = Bitmap.createBitmap(1272, 848, Bitmap.Config.ARGB_8888)
+                try {
+                    bitmap.eraseColor(color)
+                    source.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.JPEG, 92, it)) }
+                } finally { bitmap.recycle() }
+                ReportPhoto(filePath = source.path, caption = "Layout photo ${index + 1}")
+            }
             for (capacity in listOf(1, 4)) {
                 val fewer = report.copy(photosPerPdfPage = capacity,
-                    observations = listOf(report.observations.first().copy(photos = photos.take(5))))
+                    observations = listOf(report.observations.first().copy(photos = layoutPhotos)))
                 val a = withQuality(PdfPhotoQuality.ORDINARY) { ReportPdfGenerator.generate(context, fewer) }.also(outputs::add)
                 val b = withQuality(PdfPhotoQuality.HIGH) { ReportPdfGenerator.generate(context, fewer) }.also(outputs::add)
-                Log.i("CloudPdfQuality", "5 photos at ${capacity}/page: Standard=${a.length()} bytes High=${b.length()} bytes")
-                val aPages = examine(a)
-                assertEquals(examine(b).map { it.text }, aPages.map { it.text })
-                assertTrue(aPages.all { Regex("CloudPhoto[0-9]{2}").findAll(it.text).count() <= capacity })
-                assertEquals(5, aPages.sumOf { Regex("CloudPhoto[0-9]{2}").findAll(it.text).count() })
+                val aPages = examine(a, colors)
+                val bPages = examine(b, colors)
+                assertEquals(bPages.map { it.text }, aPages.map { it.text })
+                assertEquals(bPages.map { it.colors }, aPages.map { it.colors })
+                assertTrue(aPages.all { it.colors.size <= capacity })
+                assertEquals(colors, aPages.flatMap { it.colors })
             }
             val first = report.copy(siteId = "quality-site", customerId = "quality-client",
                 observations = listOf(report.observations.first().copy(photos = photos.take(9))))
@@ -102,9 +115,9 @@ class PdfPhotoQualityAndroidTest {
         }
     }
 
-    private data class PageProbe(val text: String, val markPixels: Int, val photoPixels: Int)
+    private data class PageProbe(val text: String, val markPixels: Int, val photoPixels: Int, val colors: List<Int>)
 
-    private fun examine(file: File): List<PageProbe> =
+    private fun examine(file: File, expectedColors: List<Int> = emptyList()): List<PageProbe> =
         PdfRenderer(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)).use { renderer ->
             (0 until renderer.pageCount).map { n ->
                 renderer.openPage(n).use { page ->
@@ -118,14 +131,21 @@ class PdfPhotoQualityAndroidTest {
                         bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
                         var markPixels = 0
                         var photoPixels = 0
+                        val colorCounts = IntArray(expectedColors.size)
                         for (pixel in pixels) {
                             val red = Color.red(pixel)
                             val green = Color.green(pixel)
                             val blue = Color.blue(pixel)
                             if (red > 200 && blue > 160 && green < 70) markPixels++
                             if (blue > 110 && blue - red > 25) photoPixels++
+                            expectedColors.forEachIndexed { index, color ->
+                                if (kotlin.math.abs(red - Color.red(color)) < 24 &&
+                                    kotlin.math.abs(green - Color.green(color)) < 24 &&
+                                    kotlin.math.abs(blue - Color.blue(color)) < 24) colorCounts[index]++
+                            }
                         }
-                        PageProbe(page.textContents.joinToString(" ") { it.text }, markPixels, photoPixels)
+                        PageProbe(page.textContents.joinToString(" ") { it.text }, markPixels, photoPixels,
+                            expectedColors.filterIndexed { index, _ -> colorCounts[index] > 200 })
                     } finally { bitmap.recycle() }
                 }
             }
