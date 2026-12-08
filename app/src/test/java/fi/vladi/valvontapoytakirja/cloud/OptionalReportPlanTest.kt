@@ -37,9 +37,10 @@ class OptionalReportPlanTest {
     }
 
     @Test fun planCardLabelsCoverAllLanguages() {
-        val languages = listOf("en","fi","sv","nb","da","et","lv","lt","ru","fr","es","it","de","pl")
+        val languages = fi.vladi.tarkastuspoytakirja.AppLanguage.supported
         val labels = languages.map { fi.vladi.tarkastuspoytakirja.plans.planCardLabels(it) }
-        assertEquals(14, labels.distinct().size)
+        assertEquals(25, labels.size)
+        assertEquals(labels.size, labels.distinct().size)
         assertTrue(labels.all { it.edit.isNotBlank() && it.commentField.isNotBlank() && it.open.isNotBlank() })
     }
 

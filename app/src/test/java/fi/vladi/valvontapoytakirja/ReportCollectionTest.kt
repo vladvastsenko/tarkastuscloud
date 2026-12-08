@@ -85,7 +85,8 @@ class ReportCollectionTest {
     }
     @Test fun allUiLanguagesHaveCollectionLabels() {
         val values = AppLanguage.supported.map { reportCollectionLabels(it) }
-        assertEquals(14, values.toSet().size)
+        assertEquals(25, values.size)
+        assertEquals(values.size, values.toSet().size)
         assertTrue(values.all { it.search.isNotBlank() && it.create.isNotBlank() && it.currentData.isNotBlank() })
     }
 

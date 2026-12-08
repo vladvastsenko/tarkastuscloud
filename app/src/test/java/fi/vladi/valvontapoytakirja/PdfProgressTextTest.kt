@@ -8,8 +8,8 @@ import org.junit.Test
 class PdfProgressTextTest {
     @Test fun allSupportedUiLanguagesHaveDistinctCompleteMessages() {
         val messages = AppLanguage.supported.map { pdfProgressText(it) }
-        assertEquals(14, messages.size)
-        assertEquals(14, messages.toSet().size)
+        assertEquals(25, messages.size)
+        assertEquals(messages.size, messages.toSet().size)
         messages.forEach {
             assertTrue(it.title.isNotBlank())
             assertTrue(it.detail.isNotBlank())
