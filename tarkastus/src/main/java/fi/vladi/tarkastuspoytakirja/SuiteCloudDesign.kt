@@ -64,6 +64,22 @@ private val suiteShapes = Shapes(
 fun SuiteCloudTheme(content: @Composable () -> Unit) =
     MaterialTheme(colorScheme = SuiteCloudColors, typography = compactTypography, shapes = suiteShapes, content = content)
 
+/** Dark system icons only while a light Suite surface is on screen, never during welcome. */
+@Composable
+fun SuiteCloudSystemBars(window: android.view.Window) {
+    androidx.compose.runtime.DisposableEffect(window) {
+        val bars = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+        val oldStatusAppearance = bars.isAppearanceLightStatusBars
+        val oldNavigationAppearance = bars.isAppearanceLightNavigationBars
+        bars.isAppearanceLightStatusBars = true
+        bars.isAppearanceLightNavigationBars = true
+        onDispose {
+            bars.isAppearanceLightStatusBars = oldStatusAppearance
+            bars.isAppearanceLightNavigationBars = oldNavigationAppearance
+        }
+    }
+}
+
 /** Keep short rows and readable line lengths on tablets without constraining media dialogs. */
 @Composable
 fun SuiteCloudContent(content: @Composable () -> Unit) {

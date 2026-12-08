@@ -118,6 +118,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             SuiteCloudTheme {
+                SuiteCloudSystemBars(window)
                 Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), color = MaterialTheme.colorScheme.background) {
                     SuiteCloudContent { TarkastusApp() }
                 }

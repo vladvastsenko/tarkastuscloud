@@ -45,6 +45,14 @@ class CloudSuiteDesignAndroidTest {
                     compose.onAllNodesWithTag("suite-management").fetchSemanticsNodes().isNotEmpty()
                 }
                 home()
+                fun assertSystemBarContrast() {
+                    scenario.onActivity { activity ->
+                        val bars = androidx.core.view.WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+                        assertTrue("Dark status icons on light Suite canvas", bars.isAppearanceLightStatusBars)
+                        assertTrue("Dark navigation indicators on light Suite canvas", bars.isAppearanceLightNavigationBars)
+                    }
+                }
+                assertSystemBarContrast()
                 var newReport = ""
                 var settings = ""
                 scenario.onActivity { activity ->
@@ -82,6 +90,7 @@ class CloudSuiteDesignAndroidTest {
                 }
                 if (compose.onAllNodesWithTag("suite-management").fetchSemanticsNodes().isNotEmpty()) openReport()
                 compose.onNodeWithTag("report-work-title").performScrollTo().assertIsDisplayed()
+                assertSystemBarContrast()
                 screenshot("landscape")
             }
         } finally {

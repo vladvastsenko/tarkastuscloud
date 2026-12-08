@@ -1,6 +1,7 @@
 package fi.vladi.valvontapoytakirja
 
 import fi.vladi.tarkastuspoytakirja.SuiteCloudTheme
+import fi.vladi.tarkastuspoytakirja.SuiteCloudSystemBars
 import fi.vladi.tarkastuspoytakirja.SuiteCloudContent
 import fi.vladi.tarkastuspoytakirja.SuiteCloudMenuCard
 import fi.vladi.tarkastuspoytakirja.SuiteCloudSymbol
@@ -106,7 +107,14 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             fi.vladi.valvontapoytakirja.cloud.recoverInterruptedRestore(java.io.File(applicationInfo.dataDir, "files"))
         }
         if (recovery.isFailure) {
-            setContent { SuiteCloudTheme { Box(Modifier.fillMaxSize().safeDrawingPadding()) { SuiteCloudContent { RecoveryScreen(File(applicationInfo.dataDir, "files")) { recreate() } } } } }
+            setContent {
+                SuiteCloudTheme {
+                    SuiteCloudSystemBars(window)
+                    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+                        SuiteCloudContent { RecoveryScreen(File(applicationInfo.dataDir, "files")) { recreate() } }
+                    }
+                }
+            }
             return
         }
         val languageChosen = AppLanguage.hasSelection(this)
@@ -150,6 +158,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                             }
                         }
                     } else {
+                        SuiteCloudSystemBars(window)
                         SuiteCloudContent {
                             // Show after language selection and before auth or advertising UI.
                             // Continue closes it for this session; the opt-out persists across launches.
