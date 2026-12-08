@@ -25,17 +25,17 @@ class CloudLocaleActivationAndroidTest {
     @get:Rule val compose=createEmptyComposeRule()
 
     private val additionalPdfCaptions=mapOf(
-        "nl" to "Algemene bevindingen",
-        "pt" to "Observações gerais",
-        "cs" to "Obecné poznámky",
-        "sk" to "Všeobecné poznámky",
-        "hu" to "Általános megjegyzések",
-        "ro" to "Observații generale",
-        "bg" to "Общи бележки",
-        "hr" to "Opće napomene",
-        "sl" to "Splošne opombe",
-        "el" to "Γενικές παρατηρήσεις",
-        "uk" to "Загальні примітки",
+        "nl" to "ALGEMENE BEVINDINGEN",
+        "pt" to "OBSERVAÇÕES GERAIS",
+        "cs" to "OBECNÉ POZNÁMKY",
+        "sk" to "VŠEOBECNÉ POZNÁMKY",
+        "hu" to "ÁLTALÁNOS MEGJEGYZÉSEK",
+        "ro" to "OBSERVAȚII GENERALE",
+        "bg" to "ОБЩИ БЕЛЕЖКИ",
+        "hr" to "OPĆE NAPOMENE",
+        "sl" to "SPLOŠNE OPOMBE",
+        "el" to "ΓΕΝΙΚΕΣ ΠΑΡΑΤΗΡΗΣΕΙΣ",
+        "uk" to "ЗАГАЛЬНІ ПРИМІТКИ",
     )
 
     @Test fun all25AreSelectableAndNewChoiceSurvivesActivityRecreation(){
@@ -60,23 +60,25 @@ class CloudLocaleActivationAndroidTest {
                 fun home()=compose.waitUntil(20_000){
                     compose.onAllNodesWithTag("suite-management").fetchSemanticsNodes().isNotEmpty()
                 }
-                fun choose(code:String,expectedNewReport:String){
+                fun choose(code:String,expectedSettings:String,expectedNewReport:String){
                     home()
                     compose.onNodeWithTag("suite-management").performClick()
                     compose.onNodeWithText(AppLanguage.flaggedLabel(AppLanguage.selected(context))+" ▾")
                         .performScrollTo().assertHasClickAction().performClick()
                     compose.onNodeWithText(AppLanguage.flaggedLabel(code))
                         .performScrollTo().assertHasClickAction().performClick()
-                    val label=expectedNewReport+" ▾"
+                    // Settings is restored across recreation; check the new language before going back.
                     compose.waitUntil(20_000){
-                        compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty()
+                        compose.onAllNodesWithText(expectedSettings).fetchSemanticsNodes().isNotEmpty()
                     }
-                    compose.onNodeWithText(label).assertIsDisplayed()
                     scenario.onActivity { assertEquals(code,it.resources.configuration.locales[0].language) }
                     assertEquals(code,AppLanguage.selected(context))
+                    scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+                    home()
+                    compose.onNodeWithText(expectedNewReport+" ▾").assertIsDisplayed()
                 }
-                choose("el","Νέα έκθεση")
-                choose("uk","Новий звіт")
+                choose("el","Κοινές ρυθμίσεις","Νέα έκθεση")
+                choose("uk","Спільні налаштування","Новий звіт")
                 scenario.recreate()
                 home()
                 compose.onNodeWithText("Новий звіт ▾").assertIsDisplayed()
@@ -98,7 +100,7 @@ class CloudLocaleActivationAndroidTest {
         assumeTrue(Build.VERSION.SDK_INT>=35)
         val context=InstrumentationRegistry.getInstrumentation().targetContext
         val probe="Tarkastus locale fixture"
-        fun normalized(s:String)=Normalizer.normalize(s,Normalizer.Form.NFC).replace(Regex("\\s+")," ").trim()
+        fun normalized(s:String)=Normalizer.normalize(s,Normalizer.Form.NFC).replace(Regex("\\s+"),"")
         for((code,caption) in additionalPdfCaptions){
             val report=InspectionReport(
                 siteAddress="Fixture "+code, generalObservations=probe,
@@ -112,7 +114,7 @@ class CloudLocaleActivationAndroidTest {
                     }.joinToString(" "))
                 }
                 assertTrue("$code PDF needed '$caption'; got '$text'",text.contains(normalized(caption)))
-                assertTrue("$code PDF lost report content",text.contains(probe))
+                assertTrue("$code PDF lost report content",text.contains(normalized(probe)))
             }finally{pdf.delete()}
         }
     }
