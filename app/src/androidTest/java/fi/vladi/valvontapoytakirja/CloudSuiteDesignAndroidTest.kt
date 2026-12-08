@@ -52,7 +52,11 @@ class CloudSuiteDesignAndroidTest {
                         assertTrue("Dark navigation indicators on light Suite canvas", bars.isAppearanceLightNavigationBars)
                     }
                 }
+                fun assertBrandBar() {
+                    compose.onNodeWithTag("suite-cloud-brand").assertTextEquals("Tarkastus Cloud").assertIsDisplayed()
+                }
                 assertSystemBarContrast()
+                assertBrandBar()
                 var newReport = ""
                 var settings = ""
                 scenario.onActivity { activity ->
@@ -64,6 +68,7 @@ class CloudSuiteDesignAndroidTest {
                 screenshot("home")
                 compose.onNodeWithTag("suite-management").performClick()
                 compose.onAllNodesWithText(settings).onFirst().assertIsDisplayed()
+                assertBrandBar()
                 screenshot("settings")
                 scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
                 home()
@@ -74,6 +79,7 @@ class CloudSuiteDesignAndroidTest {
                 }
                 openReport()
                 // Capture the top of the editor first; retain the field for navigation checks.
+                assertBrandBar()
                 screenshot("editor")
                 scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
                 var landscape = false
@@ -91,6 +97,7 @@ class CloudSuiteDesignAndroidTest {
                 if (compose.onAllNodesWithTag("suite-management").fetchSemanticsNodes().isNotEmpty()) openReport()
                 compose.onNodeWithTag("report-work-title").performScrollTo().assertIsDisplayed()
                 assertSystemBarContrast()
+                assertBrandBar()
                 screenshot("landscape")
             }
         } finally {

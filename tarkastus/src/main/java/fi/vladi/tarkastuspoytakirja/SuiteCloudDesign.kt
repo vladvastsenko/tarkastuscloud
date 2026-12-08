@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -22,6 +24,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.PI
@@ -87,6 +90,42 @@ fun SuiteCloudContent(content: @Composable () -> Unit) {
         Surface(Modifier.widthIn(max = SuiteCloudLayout.contentWidth).fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             content()
         }
+    }
+}
+
+/** The product name remains visible while long reports and settings scroll. */
+@Composable
+fun SuiteCloudPage(
+    spacing: Dp = SuiteCloudLayout.gap,
+    largeBrand: Boolean = false,
+    brandActions: @Composable RowScope.() -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(Modifier.fillMaxSize()) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.primary,
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = SuiteCloudLayout.gutter, vertical = SuiteCloudLayout.gap),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(SuiteCloudLayout.gap),
+            ) {
+                Text(
+                    text = "Tarkastus Cloud",
+                    modifier = Modifier.weight(1f).testTag("suite-cloud-brand"),
+                    style = if (largeBrand) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.labelLarge,
+                    fontWeight = if (largeBrand) FontWeight.Bold else FontWeight.SemiBold,
+                )
+                brandActions()
+            }
+        }
+        Column(
+            modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(SuiteCloudLayout.gutter),
+            verticalArrangement = Arrangement.spacedBy(spacing),
+            content = content,
+        )
     }
 }
 

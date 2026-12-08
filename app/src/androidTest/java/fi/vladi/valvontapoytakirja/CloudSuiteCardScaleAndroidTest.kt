@@ -12,6 +12,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fi.vladi.tarkastuspoytakirja.SuiteCloudMenuCard
+import fi.vladi.tarkastuspoytakirja.SuiteCloudPage
+import fi.vladi.tarkastuspoytakirja.SuiteSettingsButton
 import fi.vladi.tarkastuspoytakirja.SuiteCloudSymbol
 import fi.vladi.tarkastuspoytakirja.SuiteCloudTheme
 import org.junit.Assert.*
@@ -25,13 +27,16 @@ class CloudSuiteCardScaleAndroidTest {
 
     @Test fun narrowLargeTextCardCanGrowAndKeepsItsClickTarget() {
         var selected = false
+        var settings = false
         val label = "Benutzerdefinierte technische Unterlagen und erweiterte Zusammenstellung der vollständigen Baustellenprüfberichte"
         compose.setContent {
             val current = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(current.density, fontScale = 1.5f)) {
                 SuiteCloudTheme {
                     Box(Modifier.width(320.dp)) {
-                        SuiteCloudMenuCard(label, SuiteCloudSymbol.Collection, onClick = { selected = true })
+                        SuiteCloudPage(largeBrand = true, brandActions = { SuiteSettingsButton("Einstellungen") { settings = true } }) {
+                            SuiteCloudMenuCard(label, SuiteCloudSymbol.Collection, onClick = { selected = true })
+                        }
                     }
                 }
             }
@@ -39,6 +44,11 @@ class CloudSuiteCardScaleAndroidTest {
         val row = compose.onNodeWithText(label).assertHasClickAction().assertIsDisplayed()
         row.assertHeightIsAtLeast(88.dp)
         row.performClick()
-        compose.runOnIdle { assertTrue(selected) }
+        compose.onNodeWithTag("suite-cloud-brand").assertTextEquals("Tarkastus Cloud").assertIsDisplayed()
+        compose.onNodeWithTag("suite-management").assertHasClickAction().assertHeightIsAtLeast(48.dp).performClick()
+        compose.runOnIdle {
+            assertTrue(selected)
+            assertTrue(settings)
+        }
     }
 }

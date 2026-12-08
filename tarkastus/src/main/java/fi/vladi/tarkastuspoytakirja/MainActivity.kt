@@ -41,9 +41,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -459,19 +457,18 @@ private fun HomeScreen(
     onManagement: (() -> Unit)? = null,
     homeFooter: @Composable () -> Unit = {}
 ) {
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        if (onManagement != null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Tarkastus Cloud", Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+    SuiteCloudPage(
+        largeBrand = true,
+        brandActions = {
+            if (onManagement != null) {
                 SuiteSettingsButton(stringResource(R.string.settings_settings), onManagement)
             }
-        } else {
-        Text(stringResource(R.string.report_title_localized), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        Text(stringResource(R.string.loc3_general_intro))
-        OutlinedButton(onClick = onBackToDocumentSelection) { Text(stringResource(R.string.ui_back_reports)) }
+        },
+    ) {
+        if (onManagement == null) {
+            Text(stringResource(R.string.report_title_localized), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.loc3_general_intro))
+            OutlinedButton(onClick = onBackToDocumentSelection) { Text(stringResource(R.string.ui_back_reports)) }
         }
         var typeMenu by remember { mutableStateOf(false) }
         val language = AppLanguage.selected(LocalContext.current)
@@ -591,10 +588,7 @@ private fun EditorScreen(
         return
     }
     val defaultTemplateName = stringResource(R.string.new_template_fallback)
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
+    SuiteCloudPage(spacing = 10.dp) {
         var reportLanguageMenu by remember(report.id) { mutableStateOf(false) }
         val pdfContext = LocalContext.current
         val reportLanguage = report.pdfLanguage.ifBlank {

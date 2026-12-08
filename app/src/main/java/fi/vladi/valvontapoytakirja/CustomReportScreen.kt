@@ -1,5 +1,6 @@
 package fi.vladi.valvontapoytakirja
 
+import fi.vladi.tarkastuspoytakirja.SuiteCloudPage
 import fi.vladi.tarkastuspoytakirja.SuiteCard as Card
 import fi.vladi.tarkastuspoytakirja.SuiteOutlinedButton as OutlinedButton
 import fi.vladi.tarkastuspoytakirja.SuiteButton as Button
@@ -12,8 +13,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -145,7 +144,7 @@ internal fun CustomReportScreen(onBack: () -> Unit) {
     }
     BackHandler { back() }
     if (busy) fi.vladi.tarkastuspoytakirja.PdfProgressDialog()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    SuiteCloudPage {
         Text(l[0], style = MaterialTheme.typography.headlineSmall)
         OutlinedButton(enabled = !busy && imports == 0 && pendingWrites == 0, onClick = { back() }) { Text(l[16]) }
         if (message.isNotBlank()) Text(message)

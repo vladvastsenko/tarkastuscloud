@@ -3,6 +3,7 @@ package fi.vladi.valvontapoytakirja
 import fi.vladi.tarkastuspoytakirja.SuiteCloudTheme
 import fi.vladi.tarkastuspoytakirja.SuiteCloudSystemBars
 import fi.vladi.tarkastuspoytakirja.SuiteCloudContent
+import fi.vladi.tarkastuspoytakirja.SuiteCloudPage
 import fi.vladi.tarkastuspoytakirja.SuiteCloudMenuCard
 import fi.vladi.tarkastuspoytakirja.SuiteCloudSymbol
 import fi.vladi.tarkastuspoytakirja.SuiteOutlinedButton as OutlinedButton
@@ -30,9 +31,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -457,10 +456,7 @@ private fun ManagementScreen(
             dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text(stringResource(R.string.cancel)) } }
         )
     }
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
+    SuiteCloudPage {
         Text(stringResource(R.string.shared_settings), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text(stringResource(R.string.language), fontWeight = FontWeight.Bold)
         Box {
