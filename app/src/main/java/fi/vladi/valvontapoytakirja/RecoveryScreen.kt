@@ -1,4 +1,5 @@
 package fi.vladi.valvontapoytakirja
+import fi.vladi.tarkastuspoytakirja.SuiteOutlinedButton as OutlinedButton
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*

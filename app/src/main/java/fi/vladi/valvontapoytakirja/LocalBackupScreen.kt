@@ -1,4 +1,6 @@
 package fi.vladi.valvontapoytakirja
+import fi.vladi.tarkastuspoytakirja.SuiteOutlinedButton as OutlinedButton
+import fi.vladi.tarkastuspoytakirja.SuiteButton as Button
 import android.net.Uri
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -67,7 +69,7 @@ internal fun LocalBackupScreen(onBack: () -> Unit) {
     }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> restore = uri }
     BackHandler { if (!busy) onBack() }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(l[0], style = MaterialTheme.typography.headlineMedium)
         Button(onClick = { if (requestWork()) save.launch("TarkastusCloud_backup_${System.currentTimeMillis()}.zip") }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(l[1]) }
         OutlinedButton(onClick = { if (requestWork()) open.launch(arrayOf("application/zip","application/octet-stream")) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(l[2]) }

@@ -1,5 +1,11 @@
 package fi.vladi.valvontapoytakirja
 
+import fi.vladi.tarkastuspoytakirja.SuiteCloudTheme
+import fi.vladi.tarkastuspoytakirja.SuiteCloudContent
+import fi.vladi.tarkastuspoytakirja.SuiteCloudMenuCard
+import fi.vladi.tarkastuspoytakirja.SuiteCloudSymbol
+import fi.vladi.tarkastuspoytakirja.SuiteOutlinedButton as OutlinedButton
+import fi.vladi.tarkastuspoytakirja.SuiteButton as Button
 import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
@@ -26,7 +32,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -38,7 +43,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -102,12 +106,12 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             fi.vladi.valvontapoytakirja.cloud.recoverInterruptedRestore(java.io.File(applicationInfo.dataDir, "files"))
         }
         if (recovery.isFailure) {
-            setContent { MaterialTheme { Box(Modifier.fillMaxSize().safeDrawingPadding()) { RecoveryScreen(File(applicationInfo.dataDir, "files")) { recreate() } } } }
+            setContent { SuiteCloudTheme { Box(Modifier.fillMaxSize().safeDrawingPadding()) { SuiteCloudContent { RecoveryScreen(File(applicationInfo.dataDir, "files")) { recreate() } } } } }
             return
         }
         val languageChosen = AppLanguage.hasSelection(this)
         setContent {
-            MaterialTheme(colorScheme = fi.vladi.tarkastuspoytakirja.TarkastusBlueColors) {
+            SuiteCloudTheme {
                 var greetingDeadline by rememberSaveable {
                     mutableStateOf(CloudLaunchGreeting.deadline(
                         languageChosen, savedInstanceState != null, android.os.SystemClock.elapsedRealtime()
@@ -126,30 +130,36 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                             bars.systemBarsBehavior = originalBehavior
                         }
                     }
-                    CloudLaunchGreetingScreen(AppLanguage.selected(this@MainActivity))
+                    MaterialTheme(colorScheme = fi.vladi.tarkastuspoytakirja.TarkastusBlueColors) {
+                        CloudLaunchGreetingScreen(AppLanguage.selected(this@MainActivity))
+                    }
                     LaunchedEffect(greetingDeadline) {
                         delay(CloudLaunchGreeting.remaining(greetingDeadline, android.os.SystemClock.elapsedRealtime()))
                         greetingDeadline = 0L
                     }
                 } else Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), color = MaterialTheme.colorScheme.background) {
-                    if (!languageChosen) {
-                        FirstLaunchLanguageScreen { language ->
-                            AppLanguage.save(this@MainActivity, language)
-                            recreate()
-                        }
-                    } else {
-                        // Show after language selection and before auth or advertising UI.
-                        // Continue closes it for this session; the opt-out persists across launches.
-                        var guideContinued by rememberSaveable { mutableStateOf(false) }
-                        val guideAcknowledged = remember { GuideReminderPreferences.isAcknowledged(this@MainActivity) }
-                        if (!guideContinued && !guideAcknowledged) {
-                            FirstLaunchGuideDialog(onContinue = { guideContinued = true })
+                    SuiteCloudContent {
+                        if (!languageChosen) {
+                            MaterialTheme(colorScheme = fi.vladi.tarkastuspoytakirja.TarkastusBlueColors) {
+                                FirstLaunchLanguageScreen { language ->
+                                    AppLanguage.save(this@MainActivity, language)
+                                    recreate()
+                                }
+                            }
                         } else {
-                            val consent = remember { if (BuildConfig.OFFLINE_PREVIEW) null else AdConsentManager(this@MainActivity) }
-                            if (BuildConfig.OFFLINE_PREVIEW) UnifiedLauncher(onSignOut = {}, consent = consent)
-                            else CloudAuthGate { signOut, purchase, startTrialAccount, checkout, finished, declined ->
-                                UnifiedLauncher(onSignOut = signOut, onGuestPurchase = purchase, onGuestTrial = startTrialAccount, registrationCheckout = checkout,
-                                    onCheckoutFinished = finished, onCheckoutDeclined = declined, consent = consent)
+                            // Show after language selection and before auth or advertising UI.
+                            // Continue closes it for this session; the opt-out persists across launches.
+                            var guideContinued by rememberSaveable { mutableStateOf(false) }
+                            val guideAcknowledged = remember { GuideReminderPreferences.isAcknowledged(this@MainActivity) }
+                            if (!guideContinued && !guideAcknowledged) {
+                                FirstLaunchGuideDialog(onContinue = { guideContinued = true })
+                            } else {
+                                val consent = remember { if (BuildConfig.OFFLINE_PREVIEW) null else AdConsentManager(this@MainActivity) }
+                                if (BuildConfig.OFFLINE_PREVIEW) UnifiedLauncher(onSignOut = {}, consent = consent)
+                                else CloudAuthGate { signOut, purchase, startTrialAccount, checkout, finished, declined ->
+                                    UnifiedLauncher(onSignOut = signOut, onGuestPurchase = purchase, onGuestTrial = startTrialAccount, registrationCheckout = checkout,
+                                        onCheckoutFinished = finished, onCheckoutDeclined = declined, consent = consent)
+                                }
                             }
                         }
                     }
@@ -184,7 +194,7 @@ private fun FirstLaunchLanguageScreen(onContinue: (String) -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Box {
-                    OutlinedButton(
+                    androidx.compose.material3.OutlinedButton(
                         onClick = { expanded = true },
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.outlinedButtonColors(
@@ -202,7 +212,7 @@ private fun FirstLaunchLanguageScreen(onContinue: (String) -> Unit) {
                         }
                     }
                 }
-                Button(onClick = { onContinue(selected) }, modifier = Modifier.fillMaxWidth()) {
+                androidx.compose.material3.Button(onClick = { onContinue(selected) }, modifier = Modifier.fillMaxWidth()) {
                     Text("START")
                 }
             }
@@ -426,15 +436,13 @@ private fun ManagementScreen(
         )
     }
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(stringResource(R.string.shared_settings), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text(stringResource(R.string.language), fontWeight = FontWeight.Bold)
         Box {
-            OutlinedButton(onClick = { languageMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                Text(AppLanguage.flaggedLabel(AppLanguage.selected(context)) + " ▾")
-            }
+            SuiteCloudMenuCard(AppLanguage.flaggedLabel(AppLanguage.selected(context)) + " ▾", SuiteCloudSymbol.Language, { languageMenu = true })
             DropdownMenu(expanded = languageMenu, onDismissRequest = { languageMenu = false }) {
                 AppLanguage.options.forEach { (code, label) ->
                     DropdownMenuItem(text = { Text(AppLanguage.flaggedLabel(code)) }, onClick = {
@@ -447,27 +455,21 @@ private fun ManagementScreen(
                 }
             }
         }
-        OutlinedButton(onClick = onLocalBackup, modifier = Modifier.fillMaxWidth()) { Text(localBackupLabels(AppLanguage.selected(context))[0]) }
-        OutlinedButton(onClick = onPremium, modifier = Modifier.fillMaxWidth()) { Text("Premium") }
+        SuiteCloudMenuCard(localBackupLabels(AppLanguage.selected(context))[0], SuiteCloudSymbol.Backup, onLocalBackup)
+        SuiteCloudMenuCard("Premium", SuiteCloudSymbol.Premium, onPremium)
         if (!guestMode) BiometricSettingsControl()
         else {
             Text(stringResource(R.string.bio_title))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.bio_disabled))
+                Text(stringResource(R.string.bio_disabled), Modifier.weight(1f).padding(end = 8.dp))
                 Switch(checked = false, onCheckedChange = {}, enabled = false)
             }
         }
-        Button(onClick = onSettings, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.shared_settings))
-        }
-        OutlinedButton(onClick = onUserGuide, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.user_guide_title))
-        }
-        Button(onClick = { if (guestMode) onSignOut() else onCloudBackup() },
-            enabled = !BuildConfig.OFFLINE_PREVIEW, modifier = Modifier.fillMaxWidth()) {
-            Text("Google Drive · PDF")
-        }
+        SuiteCloudMenuCard(stringResource(R.string.shared_settings), SuiteCloudSymbol.Settings, onSettings)
+        SuiteCloudMenuCard(stringResource(R.string.user_guide_title), SuiteCloudSymbol.Guide, onUserGuide)
+        SuiteCloudMenuCard("Google Drive · PDF", SuiteCloudSymbol.Drive,
+            onClick = { if (guestMode) onSignOut() else onCloudBackup() }, enabled = !BuildConfig.OFFLINE_PREVIEW)
         if (guestMode) Text(stringResource(R.string.guest_local_notice))
         OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
             Text("← " + stringResource(R.string.back))

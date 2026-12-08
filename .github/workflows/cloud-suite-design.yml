@@ -1,0 +1,64 @@
+name: Cloud Suite design
+on:
+  pull_request:
+    branches: [feature/cloud-pdf-only-project-folders]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Check server source and Premium policy
+        run: |
+          node --check premium-server/index.js
+          node --check premium-server/trial-policy.js
+          node --test premium-server/*.test.js
+      - name: Validate active and staged locales
+        run: python3 scripts/check-cloud-locales.py
+      - name: Compile app and library, run JVM policy tests
+        run: gradle :app:compileDebugKotlin :tarkastus:compileDebugKotlin :app:testDebugUnitTest :tarkastus:testDebugUnitTest --no-daemon -PofflinePreview=true -PpremiumCheckout=false -PproductionAds=false
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Check editor pause and paid proof on Android 16
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          arch: x86_64
+          target: google_apis
+          script: |
+            gradle :app:connectedDebugAndroidTest --no-daemon -PofflinePreview=true -PpremiumCheckout=false -PproductionAds=false -Pandroid.testInstrumentationRunnerArguments.class=fi.vladi.valvontapoytakirja.OfflineWorkFlowTest,fi.vladi.valvontapoytakirja.PremiumTrialFlowTest,fi.vladi.valvontapoytakirja.GuideReminderFlowTest,fi.vladi.valvontapoytakirja.CloudSuiteDesignAndroidTest,fi.vladi.valvontapoytakirja.CloudSuiteCardScaleAndroidTest,fi.vladi.valvontapoytakirja.ReportCollectionFlowTest,fi.vladi.valvontapoytakirja.CustomPdfExportTest
+            mkdir -p suite-cloud-screenshots
+            for screen in home settings editor landscape; do adb exec-out run-as fi.vladi.tarkastuscloud cat "files/suite-cloud-$screen.png" > "suite-cloud-screenshots/$screen.png" && test -s "suite-cloud-screenshots/$screen.png" || exit 1; done
+      - name: Upload emulator screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloud-suite-screenshots
+          path: suite-cloud-screenshots/*.png
+          if-no-files-found: error
+      - name: Publish test reports only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloud-suite-design-test-results
+          path: |
+            app/build/test-results/testDebugUnitTest/
+            tarkastus/build/test-results/testDebugUnitTest/
+            app/build/outputs/androidTest-results/
+          if-no-files-found: warn

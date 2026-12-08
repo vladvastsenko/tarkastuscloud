@@ -1,5 +1,7 @@
 package fi.vladi.valvontapoytakirja
 
+import fi.vladi.tarkastuspoytakirja.SuiteOutlinedButton as OutlinedButton
+import fi.vladi.tarkastuspoytakirja.SuiteButton as Button
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.*
@@ -38,7 +40,7 @@ internal fun PremiumManagementScreen(controller: PremiumController, onBack: () -
     val trialWords = trialFullWords(lang)
     var startFailed by remember { mutableStateOf(false) }
     var manageFailed by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Tarkastus Cloud Premium", style = MaterialTheme.typography.headlineMedium)
         Text(when {
             controller.active || controller.offlineActive -> "Premium"
@@ -114,7 +116,7 @@ internal fun PremiumManagementScreen(controller: PremiumController, onBack: () -
         if (!BuildConfig.PREMIUM_CHECKOUT_ENABLED || !controller.ready) Text(l[2])
         if (registrationCheckout && !controller.active) {
             Button(onClick = onBack, enabled = !controller.busy, modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = androidx.compose.ui.graphics.Color(0xFFC8E6C9), contentColor = androidx.compose.ui.graphics.Color(0xFF173D20))) {
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer)) {
                 Text(stringResource(R.string.guest_continue))
             }
         } else OutlinedButton(onClick = onBack) { Text(stringResource(R.string.back)) }

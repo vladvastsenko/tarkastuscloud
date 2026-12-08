@@ -1,5 +1,7 @@
 package fi.vladi.valvontapoytakirja
 
+import fi.vladi.tarkastuspoytakirja.SuiteOutlinedButton as OutlinedButton
+import fi.vladi.tarkastuspoytakirja.SuiteButton as Button
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -34,7 +36,7 @@ internal fun PremiumRegistrationScreen(onContinue: () -> Unit, onBack: () -> Uni
         }
         onDispose { billing.close() }
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Tarkastus Cloud", style = MaterialTheme.typography.headlineLarge)
         Text("Premium", style = MaterialTheme.typography.headlineMedium)
@@ -43,7 +45,7 @@ internal fun PremiumRegistrationScreen(onContinue: () -> Unit, onBack: () -> Uni
         Text(offlineWorkWords(language).note)
         Text(stringResource(R.string.cloud_sync))
         Button(onClick = onContinue, modifier = Modifier.fillMaxWidth()) { Text(terms.second) }
-        Button(onClick = onFree, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC8E6C9), contentColor = Color(0xFF173D20)), modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.guest_continue)) }
+        Button(onClick = onFree, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer), modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.guest_continue)) }
         OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.back)) }
     }
 }

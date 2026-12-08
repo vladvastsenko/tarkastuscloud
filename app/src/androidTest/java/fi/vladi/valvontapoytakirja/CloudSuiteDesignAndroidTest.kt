@@ -1,0 +1,98 @@
+package fi.vladi.valvontapoytakirja
+
+import android.content.Context
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import fi.vladi.tarkastuspoytakirja.AppLanguage
+import fi.vladi.tarkastuspoytakirja.model.ReportTypes
+import java.io.File
+import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class CloudSuiteDesignAndroidTest {
+    @get:Rule val compose = createEmptyComposeRule()
+
+    @Test fun realRussianLauncherSettingsAndReportEditorRemainReachable() {
+        assumeTrue(BuildConfig.OFFLINE_PREVIEW)
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val language = context.getSharedPreferences("tarkastus_cloud_language", Context.MODE_PRIVATE)
+        val guide = context.getSharedPreferences("tarkastus_guide_reminder", Context.MODE_PRIVATE)
+        val previousLanguage = language.getString("ui_language", null)
+        val previousOptOut = guide.all["dont_show_again"] as? Boolean
+        AppLanguage.save(context, "ru")
+        check(guide.edit().putBoolean("dont_show_again", true).commit())
+        fun screenshot(name: String) {
+            compose.waitForIdle()
+            val picture = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+            try {
+                File(context.filesDir, "suite-cloud-$name.png").outputStream().use {
+                    assertTrue(picture.compress(Bitmap.CompressFormat.PNG, 100, it))
+                }
+            } finally { picture.recycle() }
+        }
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                fun home() = compose.waitUntil(20_000) {
+                    compose.onAllNodesWithTag("suite-management").fetchSemanticsNodes().isNotEmpty()
+                }
+                home()
+                var newReport = ""
+                var settings = ""
+                scenario.onActivity { activity ->
+                    newReport = activity.getString(R.string.ui_new_report) + " ▾"
+                    settings = activity.getString(R.string.shared_settings)
+                }
+                compose.onNodeWithTag("suite-management").assertHasClickAction().assertIsDisplayed()
+                compose.onNodeWithText(newReport).assertIsDisplayed()
+                screenshot("home")
+                compose.onNodeWithTag("suite-management").performClick()
+                compose.onAllNodesWithText(settings).onFirst().assertIsDisplayed()
+                screenshot("settings")
+                scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+                home()
+                fun openReport() {
+                    compose.onNodeWithText(newReport).performClick()
+                    compose.onNodeWithText(ReportTypes.title("inspection", "ru")).performClick()
+                    compose.onNodeWithTag("report-work-title").performScrollTo().assertIsDisplayed()
+                }
+                openReport()
+                // Capture the top of the editor first; retain the field for navigation checks.
+                screenshot("editor")
+                scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
+                var landscape = false
+                repeat(40) {
+                    if (!landscape) {
+                        scenario.onActivity { landscape = it.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE }
+                        if (!landscape) Thread.sleep(100)
+                    }
+                }
+                assertTrue("Android did not enter landscape", landscape)
+                compose.waitUntil(20_000) {
+                    compose.onAllNodesWithTag("suite-management").fetchSemanticsNodes().isNotEmpty() ||
+                        compose.onAllNodesWithTag("report-work-title").fetchSemanticsNodes().isNotEmpty()
+                }
+                if (compose.onAllNodesWithTag("suite-management").fetchSemanticsNodes().isNotEmpty()) openReport()
+                compose.onNodeWithTag("report-work-title").performScrollTo().assertIsDisplayed()
+                screenshot("landscape")
+            }
+        } finally {
+            language.edit().apply {
+                if (previousLanguage == null) remove("ui_language") else putString("ui_language", previousLanguage)
+            }.commit()
+            guide.edit().apply {
+                if (previousOptOut == null) remove("dont_show_again") else putBoolean("dont_show_again", previousOptOut)
+            }.commit()
+        }
+    }
+}

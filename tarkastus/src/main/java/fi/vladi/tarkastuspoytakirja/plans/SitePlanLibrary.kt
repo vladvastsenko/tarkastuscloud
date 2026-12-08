@@ -1,5 +1,7 @@
 package fi.vladi.tarkastuspoytakirja.plans
 
+import fi.vladi.tarkastuspoytakirja.SuiteOutlinedButton as OutlinedButton
+import fi.vladi.tarkastuspoytakirja.SuiteButton as Button
 import android.net.Uri
 import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult

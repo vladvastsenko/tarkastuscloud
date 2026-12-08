@@ -36,3 +36,22 @@ val TarkastusBlueColors = lightColorScheme(
     surfaceTint = Color(0xFF0067C8),
     inversePrimary = Color(0xFFA8D0FF)
 )
+
+internal val SuiteCloudColors = lightColorScheme(
+    primary = Color(0xFF1E5B91), onPrimary = Color.White,
+    primaryContainer = Color(0xFFE4EFFA), onPrimaryContainer = Color(0xFF153F67),
+    secondary = Color(0xFF465954), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFE4EFFA), onSecondaryContainer = Color(0xFF1C302C),
+    tertiary = Color(0xFF1E5B91), onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFE4EFFA), onTertiaryContainer = Color(0xFF153F67),
+    background = Color(0xFFF1F5F3), onBackground = Color(0xFF1C302C),
+    surface = Color.White, onSurface = Color(0xFF1C302C),
+    surfaceVariant = Color(0xFFF1F5F3), onSurfaceVariant = Color(0xFF465954),
+    outline = Color(0xFF84958E), outlineVariant = Color(0xFFD8E1DD),
+    error = Color(0xFFA82727), onError = Color.White,
+    errorContainer = Color(0xFFFBE7E5), onErrorContainer = Color(0xFF781818),
+    surfaceDim = Color(0xFFE4EBE8), surfaceBright = Color.White,
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color.White,
+    surfaceContainer = Color(0xFFF1F5F3), surfaceContainerHigh = Color(0xFFE9EFEC),
+    surfaceContainerHighest = Color(0xFFE4EBE8), surfaceTint = Color(0xFF1E5B91),
+)

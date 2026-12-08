@@ -1,5 +1,10 @@
 package fi.vladi.valvontapoytakirja.cloud
 
+import fi.vladi.tarkastuspoytakirja.SuiteCloudMenuCard
+import fi.vladi.tarkastuspoytakirja.SuiteCloudSymbol
+import fi.vladi.tarkastuspoytakirja.SuiteCard as Card
+import fi.vladi.tarkastuspoytakirja.SuiteOutlinedButton as OutlinedButton
+import fi.vladi.tarkastuspoytakirja.SuiteButton as Button
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -11,11 +16,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -194,7 +196,7 @@ fun CloudBackupScreen(onBack: () -> Unit) {
     var showPdfBrowser by remember(folderUri) { mutableStateOf(false) }
     val selectedBackup = backups.firstOrNull { it.uri.toString() == selectedBackupUri }?.takeIf { privateBackupTree != null }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedButton(onClick = onBack, enabled = !busy) { Text(stringResource(R.string.cloud_back)) }
         Text("Google Drive", style = MaterialTheme.typography.headlineMedium)
         Text(if (language == "ru") "Общие PDF" else "PDF · Google Drive",
@@ -345,8 +347,8 @@ internal fun SharedPdfFolderActions(
     chooseLabel: String, openLabel: String, canOpen: Boolean, enabled: Boolean,
     onChoose: () -> Unit, onOpen: () -> Unit
 ) {
-    OutlinedButton(onClick = onChoose, modifier = Modifier.fillMaxWidth(), enabled = enabled) { Text(chooseLabel) }
+    SuiteCloudMenuCard(chooseLabel, SuiteCloudSymbol.Drive, onChoose, enabled = enabled)
     if (canOpen) {
-        OutlinedButton(onClick = onOpen, modifier = Modifier.fillMaxWidth(), enabled = enabled) { Text(openLabel) }
+        SuiteCloudMenuCard(openLabel, SuiteCloudSymbol.Folder, onOpen, enabled = enabled)
     }
 }

@@ -46,7 +46,7 @@ class GuideReminderFlowTest {
                 assertTrue(GuideReminderPreferences.isAcknowledged(context))
             }
             ActivityScenario.launch(MainActivity::class.java).use {
-                compose.waitUntil(15_000) { compose.onAllNodesWithText("⚙").fetchSemanticsNodes().isNotEmpty() }
+                compose.waitUntil(15_000) { compose.onAllNodesWithTag("suite-management").fetchSemanticsNodes().isNotEmpty() }
                 compose.onNodeWithText(checkbox).assertDoesNotExist()
             }
         } finally {
