@@ -296,7 +296,11 @@ fun CloudBackupScreen(onBack: () -> Unit) {
     }
 
     if (showPdfBrowser && selectedTree != null) {
-        SharedPdfBrowser(selectedTree, onDismiss = { showPdfBrowser = false })
+        SharedPdfBrowser(selectedTree, isCurrent = {
+            com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid == uid &&
+                preferences.getString(DRIVE_TREE_URI, null) == selectedTree.toString() &&
+                !foldersOverlap(selectedTree.toString(), preferences.getString(PRIVATE_BACKUP_TREE_URI, null))
+        }, onDismiss = { showPdfBrowser = false })
     }
 
     if (showShareGuide) {
