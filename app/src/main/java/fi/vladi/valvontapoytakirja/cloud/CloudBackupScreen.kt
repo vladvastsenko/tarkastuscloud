@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.content.ActivityNotFoundException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -80,7 +79,6 @@ fun CloudBackupScreen(onBack: () -> Unit) {
     var status by remember { mutableStateOf(context.getString(R.string.cloud_no_backups)) }
     var restoreCompleted by remember { mutableStateOf(false) }
     var showRestoreConfirmation by remember { mutableStateOf(false) }
-    var showShareGuide by remember { mutableStateOf(false) }
     val labels = when (fi.vladi.tarkastuspoytakirja.AppLanguage.selected(context)) {
         "ru" -> listOf("Личные резервные копии")
         "fi" -> listOf("Henkilökohtaiset varmuuskopiot")
@@ -215,14 +213,6 @@ fun CloudBackupScreen(onBack: () -> Unit) {
             onChoose = { if (requireConnection()) folderPicker.launch(null) },
             onOpen = { if (requireConnection()) showPdfBrowser = true }
         )
-        Text(stringResource(R.string.cloud_team_access_title), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.cloud_team_access_hint), style = MaterialTheme.typography.bodySmall)
-        OutlinedButton(
-            onClick = { showShareGuide = true },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !busy
-        ) { Text(stringResource(R.string.cloud_invite_teammate)) }
-        Text(stringResource(R.string.cloud_invite_hint), style = MaterialTheme.typography.bodySmall)
         androidx.compose.material3.HorizontalDivider()
         Text(labels.single(), style = MaterialTheme.typography.titleLarge)
         Text(status, style = MaterialTheme.typography.bodyMedium)
@@ -286,27 +276,6 @@ fun CloudBackupScreen(onBack: () -> Unit) {
                 !foldersOverlap(selectedTree.toString(), preferences.getString(PRIVATE_BACKUP_TREE_URI, null))
         }
         SharedPdfBrowser(selectedTree, stillSelected) { showPdfBrowser = false }
-    }
-
-    if (showShareGuide) {
-        AlertDialog(
-            onDismissRequest = { showShareGuide = false },
-            title = { Text(stringResource(R.string.cloud_share_guide_title)) },
-            text = { Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(stringResource(R.string.cloud_share_guide_steps))
-            } },
-            confirmButton = {
-                TextButton(onClick = {
-                    showShareGuide = false
-                    val driveIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://drive.google.com/drive/my-drive"))
-                    runCatching { context.startActivity(Intent.createChooser(driveIntent, null)) }
-                        .onFailure { syncStatus = context.getString(R.string.cloud_read_error, context.getString(R.string.cloud_unknown_error)); android.util.Log.w("TarkastusSync", "Cannot open Drive", it) }
-                }) { Text(stringResource(R.string.cloud_share_open_drive)) }
-            },
-            dismissButton = { TextButton(onClick = { showShareGuide = false }) {
-                Text(stringResource(R.string.cloud_cancel))
-            } }
-        )
     }
 
     if (showRestoreConfirmation && selectedBackup != null) {

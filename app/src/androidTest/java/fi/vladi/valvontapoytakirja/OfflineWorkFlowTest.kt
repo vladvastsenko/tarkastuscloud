@@ -40,6 +40,7 @@ class OfflineWorkFlowTest {
         compose.onNodeWithText("Choose Google Drive folder").assertIsEnabled().performClick()
         compose.onNodeWithText("Open shared PDF folder").assertIsEnabled().performClick()
         compose.onNodeWithText("Publish PDF").assertDoesNotExist()
+        compose.onNodeWithText("Invite via Google Drive").assertDoesNotExist()
         compose.runOnIdle { assertEquals(1, opens) }
     }
 
