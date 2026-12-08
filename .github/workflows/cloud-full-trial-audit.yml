@@ -1,7 +1,7 @@
 name: Cloud full Premium trial audit
 on:
   push:
-    branches: [feature/cloud-full-premium-trial, fix/cloud-offline-premium-discovery, feature/cloud-common-pdf-exchange]
+    branches: [feature/cloud-full-premium-trial, fix/cloud-offline-premium-discovery, feature/cloud-common-pdf-exchange, feature/cloud-pdf-only-project-folders]
 permissions:
   contents: read
 jobs:

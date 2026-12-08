@@ -87,4 +87,26 @@ class CommonPdfExchangeTest {
         assertTrue(failed.isFailure)
         assertEquals(listOf("fresh"), removed)
     }
+    @Test fun objectFolderUsesNfcAndPortableUnicodeRules() {
+        assertEquals("Café _ Oy — Talo_ A_", commonPdfObjectFolder("  Cafe\u0301\u00a0 / Oy  ", "Talo\t A\u007f"))
+        assertEquals("A_B — Rakennus", commonPdfObjectFolder("A\\B", "Rakennus"))
+        assertEquals("👷".repeat(70) + " — Site", commonPdfObjectFolder("👷".repeat(75), "Site"))
+        assertNull(commonPdfObjectFolder("Customer", " .. "))
+        assertNull(commonPdfObjectFolder(".", "Site"))
+        assertNull(commonPdfObjectFolder(null, "Site"))
+        assertNull(commonPdfObjectFolder("Customer", " \u00a0 "))
+    }
+
+    @Test fun nonemptyCommonParentAcceptsOneObjectFolderWithoutChangingExistingPdf() = runBlocking {
+        val siblings = mutableListOf(SharedPdfChild("existing", "Site report.pdf", false))
+        val folder = checkNotNull(commonPdfObjectFolder("Customer", "Site"))
+        assertEquals("object", resolveCommonPdfFolder({ siblings }, {
+            assertEquals("Customer — Site", it)
+            siblings += SharedPdfChild("object", it, true)
+            "object"
+        }, { siblings }, folder))
+        assertEquals("object", resolveCommonPdfFolder({ siblings }, { error("Do not recreate") }, { siblings }, folder))
+        assertEquals("existing", siblings.first().id)
+        assertNull(commonPdfObjectFolder("Customer", null))
+    }
 }

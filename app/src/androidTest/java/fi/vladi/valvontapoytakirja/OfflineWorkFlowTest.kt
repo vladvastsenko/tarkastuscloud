@@ -23,6 +23,19 @@ import java.io.File
 class OfflineWorkFlowTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
+    @Test fun sharedPdfPublishDestinationCanBeChangedToKnownCustomerAndSite() {
+        val folder = checkNotNull(fi.vladi.valvontapoytakirja.cloud.commonPdfObjectFolder("QA customer", "QA site"))
+        compose.setContent {
+            MaterialTheme {
+                fi.vladi.valvontapoytakirja.cloud.SharedPdfPublishDialog(
+                    android.net.Uri.parse("content://test/tree/selected"),
+                    listOf(folder), isCurrent = { false }, onDismiss = {})
+            }
+        }
+        compose.onNodeWithText(folder).assertIsEnabled().performClick()
+        compose.onNodeWithText("✓ " + folder).assertExists()
+    }
+
     @Test fun offlineNoticeOffersPremiumDiscovery() {
         var opened = false
         val context = InstrumentationRegistry.getInstrumentation().targetContext

@@ -82,7 +82,9 @@ private suspend fun readSharedPdfChildren(resolver: ContentResolver, tree: Uri, 
 
 private val publishMutex = Mutex()
 
-private suspend fun publishPickedPdf(context: Context, tree: Uri, source: Uri, isCurrent: () -> Boolean) = publishMutex.withLock {
+private suspend fun publishPickedPdf(
+    context: Context, tree: Uri, source: Uri, objectFolder: String?, isCurrent: () -> Boolean
+) = publishMutex.withLock {
     val resolver = context.contentResolver
     val root = selectedRoot(tree)
     val authorize: suspend () -> Unit = {
@@ -109,36 +111,41 @@ private suspend fun publishPickedPdf(context: Context, tree: Uri, source: Uri, i
                 copySharedPdf(input, output, authorize)
             }
         }
-        publishStagedPdf(resolver, tree, root, staging, name, digest.digest(), authorize) {
+        publishStagedPdf(resolver, tree, root, objectFolder, staging, name, digest.digest(), authorize) {
             authorizeSharedPdf(context, tree, true, isCurrent)
         }
     } finally { staging.delete() }
 }
 
 private suspend fun publishStagedPdf(
-    resolver: ContentResolver, tree: Uri, root: Uri, staging: File, name: String, expectedDigest: ByteArray,
+    resolver: ContentResolver, tree: Uri, root: Uri, objectFolder: String?, staging: File, name: String, expectedDigest: ByteArray,
     authorize: suspend () -> Unit, authorizeCleanup: () -> Unit
 ) {
-    val existing = readSharedPdfChildren(resolver, tree, root, authorize)
-    val folder = resolveCommonPdfFolder(
-        children = { existing.map { SharedPdfChild(it.uri, it.name, it.directory) } },
-        createFolder = { folderName ->
-            authorize()
-            val created = checkNotNull(DocumentsContract.createDocument(resolver, root,
-                DocumentsContract.Document.MIME_TYPE_DIR, folderName))
-            check(created.authority == tree.authority)
-            DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getDocumentId(created))
-        },
-        reload = {
-            var rows = emptyList<SharedPdfEntry>()
-            for (attempt in 0..4) {
-                rows = readSharedPdfChildren(resolver, tree, root, authorize)
-                if (rows.any { it.name == COMMON_PDF_FOLDER }) break
-                if (attempt < 4) delay(700)
-            }
-            rows.map { SharedPdfChild(it.uri, it.name, it.directory) }
-        }
-    )
+    suspend fun folderAt(parent: Uri, displayName: String): Uri {
+        val existing = readSharedPdfChildren(resolver, tree, parent, authorize)
+        return resolveCommonPdfFolder(
+            children = { existing.map { SharedPdfChild(it.uri, it.name, it.directory) } },
+            createFolder = { folderName ->
+                authorize()
+                val created = checkNotNull(DocumentsContract.createDocument(resolver, parent,
+                    DocumentsContract.Document.MIME_TYPE_DIR, folderName))
+                check(created.authority == tree.authority)
+                DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getDocumentId(created))
+            },
+            reload = {
+                var rows = emptyList<SharedPdfEntry>()
+                for (attempt in 0..4) {
+                    rows = readSharedPdfChildren(resolver, tree, parent, authorize)
+                    if (rows.any { it.name == displayName }) break
+                    if (attempt < 4) delay(700)
+                }
+                rows.map { SharedPdfChild(it.uri, it.name, it.directory) }
+            },
+            folderName = displayName
+        )
+    }
+    val common = folderAt(root, COMMON_PDF_FOLDER)
+    val folder = if (objectFolder == null) common else folderAt(common, objectFolder)
     val previous = readSharedPdfChildren(resolver, tree, folder, authorize).map { DocumentsContract.getDocumentId(it.uri) }.toSet()
     staging.inputStream().use { input ->
         publishSharedPdf(name, previous, input, authorize,
@@ -173,8 +180,8 @@ private suspend fun publishStagedPdf(
     }
 }
 
-private data class PdfActions(val publish: String, val open: String, val save: String, val share: String, val done: String)
-private fun pdfActions(language: String): PdfActions = when (language.substringBefore('-')) {
+internal data class PdfActions(val publish: String, val open: String, val save: String, val share: String, val done: String)
+internal fun pdfActions(language: String): PdfActions = when (language.substringBefore('-')) {
     "ru" -> PdfActions("Опубликовать PDF", "Открыть", "Сохранить копию", "Поделиться", "Готово")
     "fi" -> PdfActions("Julkaise PDF", "Avaa", "Tallenna kopio", "Jaa", "Valmis")
     "sv" -> PdfActions("Publicera PDF", "Öppna", "Spara en kopia", "Dela", "Klart")
@@ -208,14 +215,7 @@ private fun browserLabels(language: String): List<String> = when (language.subst
     else -> listOf("There are no PDFs in this folder yet. Create and export a report, then synchronize.", "Refresh", "Unable to open the folder or PDF. Check your connection and access.")
 }
 
-@Composable
-internal fun SharedPdfBrowser(tree: Uri, isCurrent: () -> Boolean, onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val language = AppLanguage.selected(context)
-    val labels = browserLabels(language).let { listOf(it[0].substringBefore(". ") + ".", it[1], it[2]) }
-    val actions = pdfActions(language)
-    val tooLarge = when (language.substringBefore('-')) {
+private fun pdfTooLarge(language: String) = when (language.substringBefore('-')) {
         "ru" -> "PDF должен быть не больше 64 МБ."
         "fi" -> "PDF-tiedoston enimmäiskoko on 64 Mt."
         "sv" -> "PDF-filen får vara högst 64 MB."
@@ -231,6 +231,103 @@ internal fun SharedPdfBrowser(tree: Uri, isCurrent: () -> Boolean, onDismiss: ()
         "pl" -> "Plik PDF nie może przekraczać 64 MB."
         else -> "The PDF must be 64 MB or smaller."
     }
+
+private fun commonFolderLabel(language: String): String = when (language.substringBefore('-')) {
+    "ru" -> "Общая папка"
+    "fi" -> "Yhteinen kansio"
+    "sv" -> "Gemensam mapp"
+    "nb", "no" -> "Felles mappe"
+    "da" -> "Fælles mappe"
+    "et" -> "Ühine kaust"
+    "lv" -> "Kopīgā mape"
+    "lt" -> "Bendras aplankas"
+    "fr" -> "Dossier commun"
+    "es" -> "Carpeta común"
+    "it" -> "Cartella comune"
+    "de" -> "Gemeinsamer Ordner"
+    "pl" -> "Wspólny folder"
+    else -> "Common folder"
+}
+
+@Composable
+internal fun SharedPdfPublishDialog(
+    tree: Uri, objectFolders: List<String>, isCurrent: () -> Boolean, onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val language = AppLanguage.selected(context)
+    val actions = pdfActions(language)
+    val latestAccess by rememberUpdatedState(isCurrent)
+    var destination by remember(tree) { mutableStateOf<String?>(null) }
+    var busy by remember(tree) { mutableStateOf(false) }
+    var actionStatus by remember(tree) { mutableStateOf("") }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { source ->
+        if (source != null && !busy) {
+            val objectFolder = destination
+            busy = true
+            actionStatus = ""
+            scope.launch {
+                try {
+                    withContext(Dispatchers.IO) { publishPickedPdf(context, tree, source, objectFolder, latestAccess) }
+                    actionStatus = actions.done
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: SharedPdfTooLarge) {
+                    actionStatus = pdfTooLarge(language)
+                } catch (_: Exception) {
+                    actionStatus = browserLabels(language)[2]
+                } finally { busy = false }
+            }
+        }
+    }
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text(actions.publish) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (actionStatus.isNotEmpty()) Text(actionStatus)
+                if (busy) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        CircularProgressIndicator(Modifier.size(24.dp))
+                        Text(stringResource(R.string.cloud_processing))
+                    }
+                }
+                androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 280.dp)) {
+                    item {
+                        TextButton(enabled = !busy, onClick = { destination = null }) {
+                            Text((if (destination == null) "✓ " else "") + commonFolderLabel(language))
+                        }
+                    }
+                    items(objectFolders.size) { index ->
+                        val folder = objectFolders[index]
+                        TextButton(enabled = !busy, onClick = { destination = folder }) {
+                            Text((if (destination == folder) "✓ " else "") + folder)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !busy, onClick = {
+                try {
+                    authorizeSharedPdf(context, tree, true, latestAccess)
+                    picker.launch(arrayOf(SHARED_PDF_TYPE))
+                } catch (_: Exception) { actionStatus = browserLabels(language)[2] }
+            }) { Text(actions.publish) }
+        },
+        dismissButton = {
+            TextButton(enabled = !busy, onClick = onDismiss) { Text(stringResource(R.string.cloud_back)) }
+        })
+}
+
+@Composable
+internal fun SharedPdfBrowser(tree: Uri, isCurrent: () -> Boolean, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val language = AppLanguage.selected(context)
+    val labels = browserLabels(language).let { listOf(it[0].substringBefore(". ") + ".", it[1], it[2]) }
+    val actions = pdfActions(language)
+    val tooLarge = pdfTooLarge(language)
     var trail by remember(tree) { mutableStateOf<List<SharedPdfEntry>>(emptyList()) }
     var entries by remember(tree) { mutableStateOf<List<SharedPdfEntry>>(emptyList()) }
     var selected by remember(tree) { mutableStateOf<SharedPdfEntry?>(null) }
@@ -262,9 +359,6 @@ internal fun SharedPdfBrowser(tree: Uri, isCurrent: () -> Boolean, onDismiss: ()
         }
     }
 
-    val publish = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { source ->
-        if (source != null) perform { publishPickedPdf(context, tree, source, latestAccess) }
-    }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(SHARED_PDF_TYPE)) { destination ->
         val source = pendingSave
         pendingSave = null
@@ -290,9 +384,14 @@ internal fun SharedPdfBrowser(tree: Uri, isCurrent: () -> Boolean, onDismiss: ()
         entries = emptyList()
         try {
             val rootLevel = trail.isEmpty()
+            val inCommon = trail.firstOrNull()?.name == COMMON_PDF_FOLDER
             entries = withContext(Dispatchers.IO) {
                 readSharedPdfChildren(context.contentResolver, tree, trail.lastOrNull()?.uri ?: selectedRoot(tree)) { authorize() }
-                    .filter { it.name.isNotBlank() && if (it.directory) showSharedPdfFolder(it.name, rootLevel) else isSharedPdf(it.name, it.mime) }
+                    .filter {
+                        it.name.isNotBlank() && if (!it.directory) isSharedPdf(it.name, it.mime)
+                        else if (inCommon) trail.size == 1 && " — " in it.name
+                        else showSharedPdfFolder(it.name, rootLevel)
+                    }
                     .sortedWith(compareBy<SharedPdfEntry> { !it.directory }.thenBy { it.name.lowercase(java.util.Locale.ROOT) })
             }
         } catch (cancelled: CancellationException) {
@@ -334,10 +433,6 @@ internal fun SharedPdfBrowser(tree: Uri, isCurrent: () -> Boolean, onDismiss: ()
                     OutlinedButton(enabled = !busy, onClick = { openOrShare(pdf, true) }) { Text(actions.share) }
                 } else {
                     if (trail.size > 1) Text(trail.joinToString(" / ") { it.name }, style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton(enabled = !busy && !loading && !failed, onClick = {
-                        try { authorize(true); publish.launch(arrayOf(SHARED_PDF_TYPE)) }
-                        catch (_: Exception) { actionStatus = labels[2] }
-                    }) { Text(actions.publish) }
                     when {
                         loading || busy -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             CircularProgressIndicator(Modifier.size(24.dp))

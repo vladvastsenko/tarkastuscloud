@@ -23,6 +23,35 @@ internal fun showSharedPdfFolder(name: String, root: Boolean): Boolean {
         name.equals("TarkastusSite_PDF", true)
 }
 
+// The same rules are used by Cloud, Pro and Site so a customer/object pair has one path.
+private fun commonFolderComponent(raw: String?): String? {
+    val nfc = java.text.Normalizer.normalize(raw.orEmpty(), java.text.Normalizer.Form.NFC)
+    val clean = StringBuilder(nfc.length)
+    var pendingSpace = false
+    var i = 0
+    while (i < nfc.length) {
+        val cp = nfc.codePointAt(i)
+        i += Character.charCount(cp)
+        val replacement = cp == '/'.code || cp == '\\'.code || cp in 0..31 || cp == 127
+        if (!replacement && (Character.isWhitespace(cp) || Character.isSpaceChar(cp))) {
+            if (clean.isNotEmpty()) pendingSpace = true
+        } else {
+            if (pendingSpace) clean.append(' ')
+            pendingSpace = false
+            clean.appendCodePoint(if (replacement) '_'.code else cp)
+        }
+    }
+    val count = clean.codePointCount(0, clean.length)
+    return clean.substring(0, clean.offsetByCodePoints(0, minOf(count, 70))).trimEnd(' ')
+        .takeUnless { it.isEmpty() || it == "." || it == ".." }
+}
+
+internal fun commonPdfObjectFolder(customer: String?, site: String?): String? {
+    val client = commonFolderComponent(customer) ?: return null
+    val job = commonFolderComponent(site) ?: return null
+    return "$client — $job"
+}
+
 internal fun publishedPdfName(raw: String, suffix: String = UUID.randomUUID().toString().take(12)): String {
     val safe = raw.replace(Regex("(?i)\\.pdf$"), "")
         .replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}\\p{Cf}]"), "_").trim(' ', '.').take(110).trim()
@@ -87,15 +116,16 @@ internal data class SharedPdfChild<T>(val id: T, val name: String, val directory
 internal suspend fun <T> resolveCommonPdfFolder(
     children: () -> List<SharedPdfChild<T>>,
     createFolder: suspend (String) -> T,
-    reload: suspend () -> List<SharedPdfChild<T>>
+    reload: suspend () -> List<SharedPdfChild<T>>,
+    folderName: String = COMMON_PDF_FOLDER
 ): T {
     val entries = children().toList()
-    val same = entries.filter { it.name == COMMON_PDF_FOLDER }
+    val same = entries.filter { it.name == folderName }
     check(same.size <= 1 && same.all { it.directory }) { "Ambiguous common PDF folder" }
     same.singleOrNull()?.let { return it.id }
-    val created = createFolder(COMMON_PDF_FOLDER)
+    val created = createFolder(folderName)
     check(entries.none { it.id == created }) { "Provider returned an existing folder" }
-    val matching = reload().filter { it.name == COMMON_PDF_FOLDER }
+    val matching = reload().filter { it.name == folderName }
     check(matching.size == 1 && matching.single().directory && matching.single().id == created) {
         "Common folder not ready"
     }

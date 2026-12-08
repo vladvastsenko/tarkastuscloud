@@ -80,27 +80,24 @@ fun CloudBackupScreen(onBack: () -> Unit) {
     var status by remember { mutableStateOf(context.getString(R.string.cloud_no_backups)) }
     var restoreCompleted by remember { mutableStateOf(false) }
     var showRestoreConfirmation by remember { mutableStateOf(false) }
-    var showSyncConfirmation by remember { mutableStateOf(false) }
     var showShareGuide by remember { mutableStateOf(false) }
     val labels = when (fi.vladi.tarkastuspoytakirja.AppLanguage.selected(context)) {
-        "ru" -> listOf("Общая синхронизация", "Личные резервные копии", "Передаются рабочие отчёты, фотографии, заказчики, объекты и PDF. Личные настройки и шаблоны не передаются.", "Последняя синхронизация")
-        "fi" -> listOf("Yhteinen synkronointi", "Henkilökohtaiset varmuuskopiot", "Jaetaan työraportit, kuvat, asiakkaat, kohteet ja PDF-tiedostot. Henkilökohtaisia asetuksia ja malleja ei jaeta.", "Viimeisin synkronointi")
-        "sv" -> listOf("Gemensam synkronisering", "Personliga säkerhetskopior", "Rapporter, foton, kunder, objekt och PDF-filer delas. Personliga inställningar och mallar delas inte.", "Senaste synkronisering")
-        "nb" -> listOf("Felles synkronisering", "Personlige sikkerhetskopier", "Rapporter, bilder, kunder, objekter og PDF-filer deles. Personlige innstillinger og maler deles ikke.", "Siste synkronisering")
-        "da" -> listOf("Fælles synkronisering", "Personlige sikkerhedskopier", "Rapporter, fotos, kunder, objekter og PDF-filer deles. Personlige indstillinger og skabeloner deles ikke.", "Seneste synkronisering")
-        "et" -> listOf("Ühine sünkroonimine", "Isiklikud varukoopiad", "Jagatakse aruandeid, fotosid, kliente, objekte ja PDF-faile. Isiklikke seadeid ega malle ei jagata.", "Viimane sünkroonimine")
-        "lv" -> listOf("Kopīgā sinhronizācija", "Personīgās rezerves kopijas", "Tiek kopīgoti pārskati, fotoattēli, klienti, objekti un PDF faili. Personīgie iestatījumi un veidnes netiek kopīgoti.", "Pēdējā sinhronizācija")
-        "lt" -> listOf("Bendras sinchronizavimas", "Asmeninės atsarginės kopijos", "Bendrinamos ataskaitos, nuotraukos, klientai, objektai ir PDF failai. Asmeniniai nustatymai ir šablonai nebendrinami.", "Paskutinis sinchronizavimas")
-        "fr" -> listOf("Synchronisation partagée", "Sauvegardes personnelles", "Les rapports, photos, clients, sites et PDF sont partagés. Les paramètres personnels et modèles ne le sont pas.", "Dernière synchronisation")
-        "es" -> listOf("Sincronización compartida", "Copias personales", "Se comparten informes, fotos, clientes, obras y PDF. No se comparten ajustes personales ni plantillas.", "Última sincronización")
-        "it" -> listOf("Sincronizzazione condivisa", "Backup personali", "Si condividono rapporti, foto, clienti, siti e PDF. Impostazioni personali e modelli non sono condivisi.", "Ultima sincronizzazione")
-        "de" -> listOf("Gemeinsame Synchronisierung", "Persönliche Sicherungen", "Berichte, Fotos, Kunden, Objekte und PDFs werden geteilt. Persönliche Einstellungen und Vorlagen nicht.", "Letzte Synchronisierung")
-        "pl" -> listOf("Wspólna synchronizacja", "Osobiste kopie zapasowe", "Udostępniane są raporty, zdjęcia, klienci, obiekty i PDF. Ustawienia osobiste i szablony nie są udostępniane.", "Ostatnia synchronizacja")
-        else -> listOf("Shared synchronization", "Personal backups", "Work reports, photos, customers, sites and PDFs are shared. Personal settings and templates are not shared.", "Last synchronization")
+        "ru" -> listOf("Личные резервные копии")
+        "fi" -> listOf("Henkilökohtaiset varmuuskopiot")
+        "sv" -> listOf("Personliga säkerhetskopior")
+        "nb" -> listOf("Personlige sikkerhetskopier")
+        "da" -> listOf("Personlige sikkerhedskopier")
+        "et" -> listOf("Isiklikud varukoopiad")
+        "lv" -> listOf("Personīgās rezerves kopijas")
+        "lt" -> listOf("Asmeninės atsarginės kopijos")
+        "fr" -> listOf("Sauvegardes personnelles")
+        "es" -> listOf("Copias personales")
+        "it" -> listOf("Backup personali")
+        "de" -> listOf("Persönliche Sicherungen")
+        "pl" -> listOf("Osobiste kopie zapasowe")
+        else -> listOf("Personal backups")
     }
     var syncStatus by remember(uid, folderUri) { mutableStateOf("") }
-    var lastSyncCounts by remember(uid, folderUri) { mutableStateOf(preferences.getString("last_sync_counts_" + folderUri, null)) }
-    var lastSync by remember(uid, folderUri) { mutableStateOf(preferences.getLong("last_sync_" + folderUri, 0L)) }
     var sharedName by remember(folderUri) { mutableStateOf<String?>(null) }
     var privateName by remember(privateBackupUri) { mutableStateOf<String?>(null) }
     LaunchedEffect(folderUri, privateBackupUri) {
@@ -183,7 +180,8 @@ fun CloudBackupScreen(onBack: () -> Unit) {
         }
     } == true
     val selectedTree = folderUri?.takeIf { hasFolderPermission && !foldersOverlap(it, privateBackupUri) }?.let(Uri::parse)
-    val openPdfLabel = when (fi.vladi.tarkastuspoytakirja.AppLanguage.selected(context)) {
+    val language = fi.vladi.tarkastuspoytakirja.AppLanguage.selected(context)
+    val openPdfLabel = when (language) {
         "ru" -> "Открыть общую папку PDF"
         "fi" -> "Avaa yhteinen PDF-kansio"
         "sv" -> "Öppna gemensam PDF-mapp"
@@ -199,19 +197,43 @@ fun CloudBackupScreen(onBack: () -> Unit) {
         "pl" -> "Otwórz wspólny folder PDF"
         else -> "Open shared PDF folder"
     }
+    val sharingText = when (language) {
+        "ru" -> "В общую папку отправляются только выбранные PDF. Исходные отчёты, фото и настройки остаются личными."
+        "fi" -> "Yhteiseen kansioon lähetetään vain valitut PDF-tiedostot. Alkuperäiset raportit, kuvat ja asetukset pysyvät henkilökohtaisina."
+        "sv" -> "Endast valda PDF-filer skickas till den gemensamma mappen. Originalrapporter, foton och inställningar förblir privata."
+        "nb", "no" -> "Bare valgte PDF-filer sendes til fellesmappen. Originalrapporter, bilder og innstillinger forblir private."
+        "da" -> "Kun valgte PDF-filer sendes til fællesmappen. Oprindelige rapporter, billeder og indstillinger forbliver private."
+        "et" -> "Ühiskausta saadetakse ainult valitud PDF-failid. Algsed aruanded, fotod ja seaded jäävad privaatseks."
+        "lv" -> "Kopīgajā mapē nosūta tikai atlasītos PDF failus. Sākotnējie pārskati, fotoattēli un iestatījumi paliek privāti."
+        "lt" -> "Į bendrą aplanką siunčiami tik pasirinkti PDF failai. Originalios ataskaitos, nuotraukos ir nustatymai lieka privatūs."
+        "fr" -> "Seuls les PDF sélectionnés sont envoyés au dossier partagé. Les rapports originaux, photos et réglages restent privés."
+        "es" -> "Solo se envían los PDF seleccionados a la carpeta compartida. Los informes originales, las fotos y los ajustes siguen siendo privados."
+        "it" -> "Solo i PDF selezionati vengono inviati alla cartella condivisa. Rapporti originali, foto e impostazioni restano privati."
+        "de" -> "Nur ausgewählte PDFs werden in den gemeinsamen Ordner hochgeladen. Originalberichte, Fotos und Einstellungen bleiben privat."
+        "pl" -> "Do wspólnego folderu trafiają tylko wybrane pliki PDF. Oryginalne raporty, zdjęcia i ustawienia pozostają prywatne."
+        else -> "Only selected PDFs are sent to the shared folder. Original reports, photos and settings stay private."
+    }
     var showPdfBrowser by remember(folderUri) { mutableStateOf(false) }
+    var showPdfPublish by remember(folderUri) { mutableStateOf(false) }
+    var objectFolders by remember(uid) { mutableStateOf(emptyList<String>()) }
+    LaunchedEffect(uid, showPdfPublish) {
+        if (showPdfPublish) objectFolders = withContext(Dispatchers.IO) {
+            val repository = fi.vladi.valvontapoytakirja.data.ReportRepository(context)
+            val customers = repository.listCustomers().associate { it.id to it.name }
+            repository.listSites().mapNotNull { site -> commonPdfObjectFolder(customers[site.customerId], site.name) }
+                .distinct().sorted()
+        }
+    }
     val selectedBackup = backups.firstOrNull { it.uri.toString() == selectedBackupUri }?.takeIf { privateBackupTree != null }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedButton(onClick = onBack, enabled = !busy) { Text(stringResource(R.string.cloud_back)) }
-        Text(stringResource(R.string.cloud_title), style = MaterialTheme.typography.headlineMedium)
-        Text(labels[0], style = MaterialTheme.typography.titleLarge)
+        Text("Google Drive", style = MaterialTheme.typography.headlineMedium)
+        Text(if (language == "ru") "Общие PDF" else "PDF · Google Drive",
+            style = MaterialTheme.typography.titleLarge)
+        Text(sharingText, style = MaterialTheme.typography.bodySmall)
         if (busy) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { CircularProgressIndicator(); Text(stringResource(R.string.cloud_processing)) }
         if (syncStatus.isNotBlank()) Text(syncStatus, style = MaterialTheme.typography.bodyMedium)
-        lastSyncCounts?.split(',')?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == 10 }?.let { counts ->
-            Text(context.getString(R.string.cloud_sync_complete, *counts.toTypedArray()), style = MaterialTheme.typography.bodyMedium)
-        }
-        if (lastSync > 0L) Text(labels[3] + ": " + java.text.DateFormat.getDateTimeInstance().format(java.util.Date(lastSync)))
         if (selectedTree != null) sharedName?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
         Text(if (folderUri.isNullOrBlank()) context.getString(R.string.cloud_folder_missing) else if (!hasFolderPermission || foldersOverlap(folderUri, privateBackupUri)) context.getString(R.string.cloud_folder_access_denied) else context.getString(R.string.cloud_folder_selected),
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
@@ -219,6 +241,8 @@ fun CloudBackupScreen(onBack: () -> Unit) {
             Text(stringResource(R.string.cloud_choose_folder))
         }
         if (selectedTree != null) {
+            Button(onClick = { if (requireConnection()) showPdfPublish = true },
+                modifier = Modifier.fillMaxWidth(), enabled = !busy) { Text(pdfActions(language).publish) }
             OutlinedButton(onClick = { if (requireConnection()) showPdfBrowser = true },
                 modifier = Modifier.fillMaxWidth(), enabled = !busy) { Text(openPdfLabel) }
         }
@@ -230,17 +254,8 @@ fun CloudBackupScreen(onBack: () -> Unit) {
             enabled = !busy
         ) { Text(stringResource(R.string.cloud_invite_teammate)) }
         Text(stringResource(R.string.cloud_invite_hint), style = MaterialTheme.typography.bodySmall)
-        Button(
-            onClick = { if (selectedTree == null) syncStatus = context.getString(R.string.cloud_folder_access_denied) else showSyncConfirmation = true },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !busy
-        ) { Text(stringResource(R.string.cloud_sync_now)) }
-        Text(labels[2],
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-        Text(stringResource(R.string.cloud_sync_warning), style = MaterialTheme.typography.bodySmall)
         androidx.compose.material3.HorizontalDivider()
-        Text(labels[1], style = MaterialTheme.typography.titleLarge)
+        Text(labels.single(), style = MaterialTheme.typography.titleLarge)
         Text(status, style = MaterialTheme.typography.bodyMedium)
         if (privateBackupTree != null) privateName?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
         OutlinedButton(onClick = { if (requireConnection()) privateBackupPicker.launch(null) }, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
@@ -295,12 +310,14 @@ fun CloudBackupScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(8.dp))
     }
 
-    if (showPdfBrowser && selectedTree != null) {
-        SharedPdfBrowser(selectedTree, isCurrent = {
+    if (selectedTree != null && (showPdfBrowser || showPdfPublish)) {
+        val stillSelected = {
             com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid == uid &&
                 preferences.getString(DRIVE_TREE_URI, null) == selectedTree.toString() &&
                 !foldersOverlap(selectedTree.toString(), preferences.getString(PRIVATE_BACKUP_TREE_URI, null))
-        }, onDismiss = { showPdfBrowser = false })
+        }
+        if (showPdfPublish) SharedPdfPublishDialog(selectedTree, objectFolders, stillSelected) { showPdfPublish = false }
+        if (showPdfBrowser) SharedPdfBrowser(selectedTree, stillSelected) { showPdfBrowser = false }
     }
 
     if (showShareGuide) {
@@ -321,37 +338,6 @@ fun CloudBackupScreen(onBack: () -> Unit) {
             dismissButton = { TextButton(onClick = { showShareGuide = false }) {
                 Text(stringResource(R.string.cloud_cancel))
             } }
-        )
-    }
-
-    if (showSyncConfirmation) {
-        AlertDialog(
-            onDismissRequest = { if (!busy) showSyncConfirmation = false },
-            title = { Text(stringResource(R.string.cloud_sync_confirm_title)) },
-            text = { Text(stringResource(R.string.cloud_sync_confirm_message)) },
-            confirmButton = {
-                TextButton(enabled = !busy, onClick = {
-                    if (!requireConnection()) return@TextButton
-                    showSyncConfirmation = false
-                    val uri = selectedTree ?: return@TextButton
-                    busy = true
-                    restoreCompleted = false
-                    scope.launch {
-                        syncStatus = try {
-                            withContext(Dispatchers.IO) { CloudSyncManager.sync(context, uri) }.let { result ->
-                                lastSync = System.currentTimeMillis()
-                                lastSyncCounts = listOf(result.uploaded, result.downloaded, result.deleted, result.conflicts, result.pdfFoundLocal, result.pdfFoundDrive, result.pdfUploaded, result.pdfDownloaded, result.pdfDeleted, result.pdfConflicts).joinToString(",")
-                                preferences.edit().putLong("last_sync_" + folderUri, lastSync)
-                                    .putString("last_sync_counts_" + folderUri, lastSyncCounts).apply()
-                                ""
-                            }
-                        } catch (error: Throwable) { if (error is kotlinx.coroutines.CancellationException) throw error;
-                            context.getString(R.string.cloud_sync_error, context.getString(R.string.cloud_unknown_error)).also { android.util.Log.w("TarkastusSync", "Synchronization failed", error) }
-                        } finally { busy = false }
-                    }
-                }) { Text(stringResource(R.string.cloud_sync_now)) }
-            },
-            dismissButton = { TextButton(onClick = { showSyncConfirmation = false }) { Text(stringResource(R.string.cloud_cancel)) } }
         )
     }
 
