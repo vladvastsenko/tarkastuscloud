@@ -43,7 +43,7 @@ jobs:
           arch: x86_64
           target: google_apis
           script: |
-            gradle :app:connectedDebugAndroidTest --no-daemon -PofflinePreview=true -PpremiumCheckout=false -PproductionAds=false -Pandroid.testInstrumentationRunnerArguments.class=fi.vladi.valvontapoytakirja.OfflineWorkFlowTest,fi.vladi.valvontapoytakirja.PremiumTrialFlowTest,fi.vladi.valvontapoytakirja.GuideReminderFlowTest,fi.vladi.valvontapoytakirja.CloudSuiteDesignAndroidTest,fi.vladi.valvontapoytakirja.CloudSuiteCardScaleAndroidTest,fi.vladi.valvontapoytakirja.ReportCollectionFlowTest,fi.vladi.valvontapoytakirja.CustomPdfExportTest,fi.vladi.valvontapoytakirja.CloudLocaleActivationAndroidTest
+            gradle :app:connectedDebugAndroidTest --no-daemon -PofflinePreview=true -PpremiumCheckout=false -PproductionAds=false -Pandroid.testInstrumentationRunnerArguments.class=fi.vladi.valvontapoytakirja.OfflineWorkFlowTest,fi.vladi.valvontapoytakirja.PremiumTrialFlowTest,fi.vladi.valvontapoytakirja.GuideReminderFlowTest,fi.vladi.valvontapoytakirja.CloudSuiteDesignAndroidTest,fi.vladi.valvontapoytakirja.CloudSuiteCardScaleAndroidTest,fi.vladi.valvontapoytakirja.ReportCollectionFlowTest,fi.vladi.valvontapoytakirja.CustomPdfExportTest,fi.vladi.valvontapoytakirja.CloudLocaleActivationAndroidTest,fi.vladi.valvontapoytakirja.PdfPhotoQualityAndroidTest
             mkdir -p suite-cloud-screenshots
             for screen in home settings editor landscape; do adb pull "/data/local/tmp/suite-cloud-$screen.png" "suite-cloud-screenshots/$screen.png" && python3 -c 'import sys; assert open(sys.argv[1], "rb").read(8) == bytes.fromhex("89504e470d0a1a0a")' "suite-cloud-screenshots/$screen.png" || exit 1; done
       - name: Upload emulator screenshots

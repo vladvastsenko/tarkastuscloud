@@ -1,0 +1,5 @@
+<resources>
+  <string name="pdf_photo_quality">PDF-i fotode kvaliteet</string>
+  <string name="pdf_photo_quality_standard">Tavaline PDF</string>
+  <string name="pdf_photo_quality_high">Kõrge kvaliteet</string>
+</resources>

@@ -1,0 +1,5 @@
+<resources>
+  <string name="pdf_photo_quality">Ποιότητα φωτογραφιών στο PDF</string>
+  <string name="pdf_photo_quality_standard">Τυπικό PDF</string>
+  <string name="pdf_photo_quality_high">Υψηλή ποιότητα</string>
+</resources>

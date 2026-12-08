@@ -1,0 +1,5 @@
+<resources>
+  <string name="pdf_photo_quality">Якість фотографій у PDF</string>
+  <string name="pdf_photo_quality_standard">Звичайний PDF</string>
+  <string name="pdf_photo_quality_high">Висока якість</string>
+</resources>

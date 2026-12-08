@@ -1,0 +1,5 @@
+<resources>
+  <string name="pdf_photo_quality">Kvalita fotografií v PDF</string>
+  <string name="pdf_photo_quality_standard">Standardní PDF</string>
+  <string name="pdf_photo_quality_high">Vysoká kvalita</string>
+</resources>

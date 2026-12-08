@@ -63,7 +63,7 @@ class CloudLocaleActivationAndroidTest {
                 fun choose(code:String,expectedSettings:String,expectedNewReport:String){
                     home()
                     compose.onNodeWithTag("suite-management").performClick()
-                    compose.onNodeWithText(AppLanguage.flaggedLabel(AppLanguage.selected(context))+" ▾")
+                    compose.onNodeWithText(AppLanguage.flaggedLabel(AppLanguage.selected(context)))
                         .performScrollTo().assertHasClickAction().performClick()
                     compose.onNodeWithText(AppLanguage.flaggedLabel(code))
                         .performScrollTo().assertHasClickAction().performClick()

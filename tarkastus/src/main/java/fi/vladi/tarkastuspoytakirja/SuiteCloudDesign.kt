@@ -326,3 +326,22 @@ internal fun suiteReportSymbol(id: String): SuiteCloudSymbol = when (id) {
     "custom" -> SuiteCloudSymbol.Pdf
     else -> SuiteCloudSymbol.Inspection
 }
+
+/** Full-width dropdown trigger with space for a wrapping label and a fixed caret. */
+@Composable
+fun SuiteSelector(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val color = MaterialTheme.colorScheme.primary
+    SuiteOutlinedButton(onClick = onClick, modifier = modifier) {
+        Text(label, modifier = Modifier.weight(1f), textAlign = TextAlign.Start)
+        Spacer(Modifier.width(8.dp))
+        Canvas(Modifier.size(16.dp)) {
+            val caret = Path().apply {
+                moveTo(size.width * .2f, size.height * .35f)
+                lineTo(size.width * .5f, size.height * .65f)
+                lineTo(size.width * .8f, size.height * .35f)
+            }
+            drawPath(caret, color = color,
+                style = Stroke(width = 1.65.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
+    }
+}

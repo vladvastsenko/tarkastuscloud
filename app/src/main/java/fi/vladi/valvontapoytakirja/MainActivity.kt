@@ -1,5 +1,7 @@
 package fi.vladi.valvontapoytakirja
 
+import fi.vladi.tarkastuspoytakirja.SuiteSelector
+import fi.vladi.tarkastuspoytakirja.pdf.PdfPhotoQuality
 import fi.vladi.tarkastuspoytakirja.SuiteCloudTheme
 import fi.vladi.tarkastuspoytakirja.SuiteCloudSystemBars
 import fi.vladi.tarkastuspoytakirja.SuiteCloudContent
@@ -458,10 +460,10 @@ private fun ManagementScreen(
         )
     }
     SuiteCloudPage {
-        Text(stringResource(R.string.shared_settings), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.settings_sync), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text(stringResource(R.string.language), fontWeight = FontWeight.Bold)
         Box {
-            SuiteCloudMenuCard(AppLanguage.flaggedLabel(AppLanguage.selected(context)) + " ▾", SuiteCloudSymbol.Language, { languageMenu = true })
+            SuiteSelector(AppLanguage.flaggedLabel(AppLanguage.selected(context)), { languageMenu = true }, Modifier.fillMaxWidth())
             DropdownMenu(expanded = languageMenu, onDismissRequest = { languageMenu = false }) {
                 AppLanguage.options.forEach { (code, label) ->
                     DropdownMenuItem(text = { Text(AppLanguage.flaggedLabel(code)) }, onClick = {
@@ -474,6 +476,7 @@ private fun ManagementScreen(
                 }
             }
         }
+        PdfPhotoQualitySetting()
         SuiteCloudMenuCard(localBackupLabels(AppLanguage.selected(context))[0], SuiteCloudSymbol.Backup, onLocalBackup)
         SuiteCloudMenuCard("Premium", SuiteCloudSymbol.Premium, onPremium)
         if (!guestMode) BiometricSettingsControl()
@@ -599,4 +602,29 @@ private fun SharedSettingsApp(onBack: () -> Unit) {
             onBack = onBack
         )
 
+}
+
+@Composable
+private fun PdfPhotoQualitySetting() {
+    val context = LocalContext.current
+    var quality by remember { mutableStateOf(PdfPhotoQuality.selected(context)) }
+    var expanded by remember { mutableStateOf(false) }
+    fun label(value: PdfPhotoQuality) = when (value) {
+        PdfPhotoQuality.ORDINARY -> R.string.pdf_photo_quality_standard
+        PdfPhotoQuality.HIGH -> R.string.pdf_photo_quality_high
+    }
+
+    Text(stringResource(R.string.pdf_photo_quality), fontWeight = FontWeight.Bold)
+    Box {
+        SuiteSelector(stringResource(label(quality)), { expanded = true }, Modifier.fillMaxWidth())
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            PdfPhotoQuality.entries.forEach { option ->
+                DropdownMenuItem(text = { Text(stringResource(label(option))) }, onClick = {
+                    PdfPhotoQuality.save(context, option)
+                    quality = option
+                    expanded = false
+                })
+            }
+        }
+    }
 }

@@ -9,6 +9,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import fi.vladi.tarkastuspoytakirja.AppLanguage
+import fi.vladi.tarkastuspoytakirja.pdf.PdfPhotoQuality
 import fi.vladi.tarkastuspoytakirja.model.ReportTypes
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
@@ -26,6 +27,8 @@ class CloudSuiteDesignAndroidTest {
         val context = instrumentation.targetContext
         val language = context.getSharedPreferences("tarkastus_cloud_language", Context.MODE_PRIVATE)
         val guide = context.getSharedPreferences("tarkastus_guide_reminder", Context.MODE_PRIVATE)
+        val previousQuality = PdfPhotoQuality.selected(context)
+        PdfPhotoQuality.save(context, PdfPhotoQuality.ORDINARY)
         val previousLanguage = language.getString("ui_language", null)
         val previousOptOut = guide.all["dont_show_again"] as? Boolean
         AppLanguage.save(context, "ru")
@@ -61,7 +64,7 @@ class CloudSuiteDesignAndroidTest {
                 var settings = ""
                 scenario.onActivity { activity ->
                     newReport = activity.getString(R.string.ui_new_report) + " ▾"
-                    settings = activity.getString(R.string.shared_settings)
+                    settings = activity.getString(R.string.settings_sync)
                 }
                 compose.onNodeWithTag("suite-management").assertHasClickAction().assertIsDisplayed()
                 compose.onNodeWithText(newReport).assertIsDisplayed()
@@ -69,6 +72,13 @@ class CloudSuiteDesignAndroidTest {
                 compose.onNodeWithTag("suite-management").performClick()
                 compose.onAllNodesWithText(settings).onFirst().assertIsDisplayed()
                 assertBrandBar()
+                compose.onNodeWithText("Качество фотографий в PDF").performScrollTo().assertIsDisplayed()
+                compose.onNodeWithText("Обычный PDF").performScrollTo().performClick()
+                compose.onNodeWithText("Высокое качество").performClick()
+                compose.onNodeWithText("Высокое качество").assertIsDisplayed()
+                assertEquals(PdfPhotoQuality.HIGH, PdfPhotoQuality.selected(context))
+                scenario.recreate()
+                compose.onNodeWithText("Высокое качество").performScrollTo().assertIsDisplayed()
                 screenshot("settings")
                 scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
                 home()
@@ -101,6 +111,7 @@ class CloudSuiteDesignAndroidTest {
                 screenshot("landscape")
             }
         } finally {
+            PdfPhotoQuality.save(context, previousQuality)
             language.edit().apply {
                 if (previousLanguage == null) remove("ui_language") else putString("ui_language", previousLanguage)
             }.commit()

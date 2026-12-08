@@ -3,6 +3,7 @@ package fi.vladi.valvontapoytakirja
 import android.content.Context
 import android.graphics.*
 import android.graphics.pdf.PdfDocument
+import fi.vladi.tarkastuspoytakirja.pdf.PdfPhotoQuality
 import fi.vladi.tarkastuspoytakirja.storage.SharedDocumentsArchive
 import java.io.File
 
@@ -14,10 +15,17 @@ internal fun exportCustomPdf(context: Context, store: CustomStore, report: Custo
     var pageNumber = 0
     var page = pdf.startPage(PdfDocument.PageInfo.Builder(595,842,++pageNumber).create())
     var y = 44f
+    val quality = PdfPhotoQuality.selected(context)
+    val scaledPagePhotos = mutableListOf<Bitmap>()
     fun finish() { paint.typeface = Typeface.DEFAULT; paint.textSize = 9f
         val footer = settings.footerText.replace("\n"," ")
         if (report.useSharedSettings && footer.isNotBlank()) page.canvas.drawText(footer.take(paint.breakText(footer,true,490f,null)),42f,815f,paint)
-        paint.textSize = 10f; page.canvas.drawText(pageNumber.toString(), 550f, 815f, paint); pdf.finishPage(page) }
+        paint.textSize = 10f; page.canvas.drawText(pageNumber.toString(), 550f, 815f, paint)
+        try { pdf.finishPage(page) } finally {
+            scaledPagePhotos.forEach(Bitmap::recycle)
+            scaledPagePhotos.clear()
+        }
+    }
     fun newPage() { finish(); page = pdf.startPage(PdfDocument.PageInfo.Builder(595,842,++pageNumber).create()); y = 44f }
     fun space(height: Float) { if (y + height > 790.01f) newPage() }
     var afterDedicatedPhotos = false
@@ -106,7 +114,7 @@ internal fun exportCustomPdf(context: Context, store: CustomStore, report: Custo
                     val h = bitmap.height*scale
                     val x = 42f+index*(width+gap)+(width-w)/2
                     val top = y+(height-h)/2
-                    page.canvas.drawBitmap(bitmap,null,RectF(x,top,x+w,top+h),paint)
+                    quality.drawRaster(page.canvas, bitmap, RectF(x,top,x+w,top+h), paint, scaledPagePhotos)
                 } finally { bitmap.recycle() }
             }
             y += height+gap
@@ -216,5 +224,7 @@ internal fun exportCustomPdf(context: Context, store: CustomStore, report: Custo
             if (file.isFile && file.length() > 0L) fi.vladi.tarkastuspoytakirja.pdf.PdfCreationCounter.recordSuccess(context)
             return uri
         } finally { file.delete() }
-    } finally { pdf.close() }
+    } finally {
+        try { pdf.close() } finally { scaledPagePhotos.forEach(Bitmap::recycle) }
+    }
 }
