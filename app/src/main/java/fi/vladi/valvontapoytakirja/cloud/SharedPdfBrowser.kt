@@ -162,7 +162,7 @@ internal fun SharedPdfBrowser(tree: Uri, isCurrent: () -> Boolean, onDismiss: ()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val language = AppLanguage.selected(context)
-    val labels = browserLabels(language)
+    val labels = browserLabels(language).let { listOf(it[0].substringBefore(". ") + ".", it[1], it[2]) }
     val actions = pdfActions(language)
     var trail by remember(tree) { mutableStateOf<List<SharedPdfEntry>>(emptyList()) }
     var entries by remember(tree) { mutableStateOf<List<SharedPdfEntry>>(emptyList()) }
@@ -202,9 +202,10 @@ internal fun SharedPdfBrowser(tree: Uri, isCurrent: () -> Boolean, onDismiss: ()
         if (source != null && destination != null) perform {
             authorize()
             check(destination != source.uri)
-            // A save-copy destination is not allowed to be another file on this shared provider.
-            // This avoids silently overwriting a shared PDF via a second URI alias.
-            check(destination.authority != tree.authority)
+            // ACTION_CREATE_DOCUMENT creates a new file, but also refuse a provider alias of the source.
+            if (destination.authority == tree.authority) {
+                check(DocumentsContract.getDocumentId(destination) != DocumentsContract.getDocumentId(source.uri))
+            }
             val resolver = context.contentResolver
             checkNotNull(resolver.openInputStream(source.uri)).use { input ->
                 checkNotNull(resolver.openOutputStream(destination, "w")).use { output ->
