@@ -45,7 +45,7 @@ jobs:
           script: |
             gradle :app:connectedDebugAndroidTest --no-daemon -PofflinePreview=true -PpremiumCheckout=false -PproductionAds=false -Pandroid.testInstrumentationRunnerArguments.class=fi.vladi.valvontapoytakirja.OfflineWorkFlowTest,fi.vladi.valvontapoytakirja.PremiumTrialFlowTest,fi.vladi.valvontapoytakirja.GuideReminderFlowTest,fi.vladi.valvontapoytakirja.CloudSuiteDesignAndroidTest,fi.vladi.valvontapoytakirja.CloudSuiteCardScaleAndroidTest,fi.vladi.valvontapoytakirja.ReportCollectionFlowTest,fi.vladi.valvontapoytakirja.CustomPdfExportTest
             mkdir -p suite-cloud-screenshots
-            for screen in home settings editor landscape; do adb exec-out run-as fi.vladi.tarkastuscloud cat "files/suite-cloud-$screen.png" > "suite-cloud-screenshots/$screen.png" && test -s "suite-cloud-screenshots/$screen.png" || exit 1; done
+            for screen in home settings editor landscape; do adb pull "/data/local/tmp/suite-cloud-$screen.png" "suite-cloud-screenshots/$screen.png" && python3 -c 'import sys; assert open(sys.argv[1], "rb").read(8) == bytes.fromhex("89504e470d0a1a0a")' "suite-cloud-screenshots/$screen.png" || exit 1; done
       - name: Upload emulator screenshots
         uses: actions/upload-artifact@v4
         with:

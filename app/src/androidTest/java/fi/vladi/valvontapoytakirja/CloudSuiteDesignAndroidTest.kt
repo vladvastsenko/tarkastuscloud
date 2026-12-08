@@ -35,11 +35,21 @@ class CloudSuiteDesignAndroidTest {
         fun screenshot(name: String) {
             compose.waitForIdle()
             val picture = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+            val exportName = "suite-cloud-$name.png"
+            val file = File(context.filesDir, exportName)
             try {
-                File(context.filesDir, "suite-cloud-$name.png").outputStream().use {
+                file.outputStream().use {
                     assertTrue(picture.compress(Bitmap.CompressFormat.PNG, 100, it))
                 }
-            } finally { picture.recycle() }
+                // Connected tests uninstall the app before the workflow resumes.
+                val copy = instrumentation.uiAutomation.executeShellCommand(
+                    "run-as ${context.packageName} cat files/$exportName > /data/local/tmp/$exportName"
+                )
+                android.os.ParcelFileDescriptor.AutoCloseInputStream(copy).use { it.readBytes() }
+            } finally {
+                file.delete()
+                picture.recycle()
+            }
         }
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
