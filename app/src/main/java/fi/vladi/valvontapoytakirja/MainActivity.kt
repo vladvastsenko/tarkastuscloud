@@ -130,23 +130,27 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                             bars.systemBarsBehavior = originalBehavior
                         }
                     }
-                    MaterialTheme(colorScheme = fi.vladi.tarkastuspoytakirja.TarkastusBlueColors) {
+                    CloudWelcomeTheme {
                         CloudLaunchGreetingScreen(AppLanguage.selected(this@MainActivity))
                     }
                     LaunchedEffect(greetingDeadline) {
                         delay(CloudLaunchGreeting.remaining(greetingDeadline, android.os.SystemClock.elapsedRealtime()))
                         greetingDeadline = 0L
                     }
-                } else Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), color = MaterialTheme.colorScheme.background) {
-                    SuiteCloudContent {
-                        if (!languageChosen) {
-                            MaterialTheme(colorScheme = fi.vladi.tarkastuspoytakirja.TarkastusBlueColors) {
-                                FirstLaunchLanguageScreen { language ->
-                                    AppLanguage.save(this@MainActivity, language)
-                                    recreate()
-                                }
+                } else Surface(
+                    modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+                    color = if (languageChosen) MaterialTheme.colorScheme.background
+                        else fi.vladi.tarkastuspoytakirja.TarkastusBlueColors.background,
+                ) {
+                    if (!languageChosen) {
+                        CloudWelcomeTheme {
+                            FirstLaunchLanguageScreen { language ->
+                                AppLanguage.save(this@MainActivity, language)
+                                recreate()
                             }
-                        } else {
+                        }
+                    } else {
+                        SuiteCloudContent {
                             // Show after language selection and before auth or advertising UI.
                             // Continue closes it for this session; the opt-out persists across launches.
                             var guideContinued by rememberSaveable { mutableStateOf(false) }
@@ -168,6 +172,15 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         }
     }
 }
+
+/** Preserve the original artwork, text metrics and full-size first-launch surfaces. */
+@Composable
+private fun CloudWelcomeTheme(content: @Composable () -> Unit) = MaterialTheme(
+    colorScheme = fi.vladi.tarkastuspoytakirja.TarkastusBlueColors,
+    typography = androidx.compose.material3.Typography(),
+    shapes = androidx.compose.material3.Shapes(),
+    content = content,
+)
 
 @Composable
 private fun FirstLaunchLanguageScreen(onContinue: (String) -> Unit) {

@@ -134,7 +134,7 @@ fun SuiteCloudMenuCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SuiteCloudIcon(symbol)
+            SuiteCloudIcon(symbol, tint = if (enabled) MaterialTheme.colorScheme.primary else LocalContentColor.current)
             Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Start)
         }
     }
