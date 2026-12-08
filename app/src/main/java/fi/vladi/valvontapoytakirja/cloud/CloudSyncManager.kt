@@ -127,7 +127,9 @@ object CloudSyncManager {
     }
 
     @Synchronized
-    fun sync(context: Context, treeUri: Uri): Result {
+    // Historical migration and reconciliation code only. Shared Drive now publishes finished PDFs
+    // through CommonPdfExchange; no app entry point may invoke this legacy transfer.
+    private fun sync(context: Context, treeUri: Uri): Result {
         fi.vladi.valvontapoytakirja.PremiumAccess.requireCloud()
         val selectedRoot = DocumentFile.fromTreeUri(context, treeUri)
             ?: error("Valittua Google Drive -kansiota ei voi avata.")

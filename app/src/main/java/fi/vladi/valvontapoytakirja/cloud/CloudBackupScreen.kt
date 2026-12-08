@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.content.ActivityNotFoundException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -80,27 +79,23 @@ fun CloudBackupScreen(onBack: () -> Unit) {
     var status by remember { mutableStateOf(context.getString(R.string.cloud_no_backups)) }
     var restoreCompleted by remember { mutableStateOf(false) }
     var showRestoreConfirmation by remember { mutableStateOf(false) }
-    var showSyncConfirmation by remember { mutableStateOf(false) }
-    var showShareGuide by remember { mutableStateOf(false) }
     val labels = when (fi.vladi.tarkastuspoytakirja.AppLanguage.selected(context)) {
-        "ru" -> listOf("Общая синхронизация", "Личные резервные копии", "Передаются рабочие отчёты, фотографии, заказчики, объекты и PDF. Личные настройки и шаблоны не передаются.", "Последняя синхронизация")
-        "fi" -> listOf("Yhteinen synkronointi", "Henkilökohtaiset varmuuskopiot", "Jaetaan työraportit, kuvat, asiakkaat, kohteet ja PDF-tiedostot. Henkilökohtaisia asetuksia ja malleja ei jaeta.", "Viimeisin synkronointi")
-        "sv" -> listOf("Gemensam synkronisering", "Personliga säkerhetskopior", "Rapporter, foton, kunder, objekt och PDF-filer delas. Personliga inställningar och mallar delas inte.", "Senaste synkronisering")
-        "nb" -> listOf("Felles synkronisering", "Personlige sikkerhetskopier", "Rapporter, bilder, kunder, objekter og PDF-filer deles. Personlige innstillinger og maler deles ikke.", "Siste synkronisering")
-        "da" -> listOf("Fælles synkronisering", "Personlige sikkerhedskopier", "Rapporter, fotos, kunder, objekter og PDF-filer deles. Personlige indstillinger og skabeloner deles ikke.", "Seneste synkronisering")
-        "et" -> listOf("Ühine sünkroonimine", "Isiklikud varukoopiad", "Jagatakse aruandeid, fotosid, kliente, objekte ja PDF-faile. Isiklikke seadeid ega malle ei jagata.", "Viimane sünkroonimine")
-        "lv" -> listOf("Kopīgā sinhronizācija", "Personīgās rezerves kopijas", "Tiek kopīgoti pārskati, fotoattēli, klienti, objekti un PDF faili. Personīgie iestatījumi un veidnes netiek kopīgoti.", "Pēdējā sinhronizācija")
-        "lt" -> listOf("Bendras sinchronizavimas", "Asmeninės atsarginės kopijos", "Bendrinamos ataskaitos, nuotraukos, klientai, objektai ir PDF failai. Asmeniniai nustatymai ir šablonai nebendrinami.", "Paskutinis sinchronizavimas")
-        "fr" -> listOf("Synchronisation partagée", "Sauvegardes personnelles", "Les rapports, photos, clients, sites et PDF sont partagés. Les paramètres personnels et modèles ne le sont pas.", "Dernière synchronisation")
-        "es" -> listOf("Sincronización compartida", "Copias personales", "Se comparten informes, fotos, clientes, obras y PDF. No se comparten ajustes personales ni plantillas.", "Última sincronización")
-        "it" -> listOf("Sincronizzazione condivisa", "Backup personali", "Si condividono rapporti, foto, clienti, siti e PDF. Impostazioni personali e modelli non sono condivisi.", "Ultima sincronizzazione")
-        "de" -> listOf("Gemeinsame Synchronisierung", "Persönliche Sicherungen", "Berichte, Fotos, Kunden, Objekte und PDFs werden geteilt. Persönliche Einstellungen und Vorlagen nicht.", "Letzte Synchronisierung")
-        "pl" -> listOf("Wspólna synchronizacja", "Osobiste kopie zapasowe", "Udostępniane są raporty, zdjęcia, klienci, obiekty i PDF. Ustawienia osobiste i szablony nie są udostępniane.", "Ostatnia synchronizacja")
-        else -> listOf("Shared synchronization", "Personal backups", "Work reports, photos, customers, sites and PDFs are shared. Personal settings and templates are not shared.", "Last synchronization")
+        "ru" -> listOf("Личные резервные копии")
+        "fi" -> listOf("Henkilökohtaiset varmuuskopiot")
+        "sv" -> listOf("Personliga säkerhetskopior")
+        "nb" -> listOf("Personlige sikkerhetskopier")
+        "da" -> listOf("Personlige sikkerhedskopier")
+        "et" -> listOf("Isiklikud varukoopiad")
+        "lv" -> listOf("Personīgās rezerves kopijas")
+        "lt" -> listOf("Asmeninės atsarginės kopijos")
+        "fr" -> listOf("Sauvegardes personnelles")
+        "es" -> listOf("Copias personales")
+        "it" -> listOf("Backup personali")
+        "de" -> listOf("Persönliche Sicherungen")
+        "pl" -> listOf("Osobiste kopie zapasowe")
+        else -> listOf("Personal backups")
     }
     var syncStatus by remember(uid, folderUri) { mutableStateOf("") }
-    var lastSyncCounts by remember(uid, folderUri) { mutableStateOf(preferences.getString("last_sync_counts_" + folderUri, null)) }
-    var lastSync by remember(uid, folderUri) { mutableStateOf(preferences.getLong("last_sync_" + folderUri, 0L)) }
     var sharedName by remember(folderUri) { mutableStateOf<String?>(null) }
     var privateName by remember(privateBackupUri) { mutableStateOf<String?>(null) }
     LaunchedEffect(folderUri, privateBackupUri) {
@@ -131,23 +126,22 @@ fun CloudBackupScreen(onBack: () -> Unit) {
         }
     }
 
+    val language = fi.vladi.tarkastuspoytakirja.AppLanguage.selected(context)
+    val sharedLabels = sharedPdfFolderWords(language)
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
-            val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-            val granted = runCatching {
-                context.contentResolver.takePersistableUriPermission(uri, flags)
-                context.contentResolver.persistedUriPermissions.any {
-                    it.uri == uri && it.isReadPermission && it.isWritePermission
-                }
-            }.getOrDefault(false)
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val granted = context.contentResolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission }
             val directory = if (granted) androidx.documentfile.provider.DocumentFile.fromTreeUri(context, uri) else null
-            if (granted && directory?.isDirectory == true && directory.canRead() && directory.canWrite() &&
+            if (directory?.isDirectory == true && directory.canRead() &&
                 !foldersOverlap(uri.toString(), privateBackupUri)) {
                 preferences.edit().putString(DRIVE_TREE_URI, uri.toString()).apply()
                 folderUri = uri.toString()
                 syncStatus = context.getString(R.string.cloud_drive_selected)
             } else {
-                syncStatus = context.getString(R.string.cloud_folder_access_denied)
+                syncStatus = sharedLabels.second
             }
         }
     }
@@ -178,12 +172,10 @@ fun CloudBackupScreen(onBack: () -> Unit) {
     } == true
     val privateBackupTree = privateBackupUri?.takeIf { hasPrivateBackupPermission && !foldersOverlap(it, folderUri) }?.let(Uri::parse)
     val hasFolderPermission = folderUri?.let { saved ->
-        context.contentResolver.persistedUriPermissions.any {
-            it.uri.toString() == saved && it.isReadPermission && it.isWritePermission
-        }
+        context.contentResolver.persistedUriPermissions.any { it.uri.toString() == saved && it.isReadPermission }
     } == true
     val selectedTree = folderUri?.takeIf { hasFolderPermission && !foldersOverlap(it, privateBackupUri) }?.let(Uri::parse)
-    val openPdfLabel = when (fi.vladi.tarkastuspoytakirja.AppLanguage.selected(context)) {
+    val openPdfLabel = when (language) {
         "ru" -> "Открыть общую папку PDF"
         "fi" -> "Avaa yhteinen PDF-kansio"
         "sv" -> "Öppna gemensam PDF-mapp"
@@ -204,43 +196,25 @@ fun CloudBackupScreen(onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedButton(onClick = onBack, enabled = !busy) { Text(stringResource(R.string.cloud_back)) }
-        Text(stringResource(R.string.cloud_title), style = MaterialTheme.typography.headlineMedium)
-        Text(labels[0], style = MaterialTheme.typography.titleLarge)
+        Text("Google Drive", style = MaterialTheme.typography.headlineMedium)
+        Text(if (language == "ru") "Общие PDF" else "PDF · Google Drive",
+            style = MaterialTheme.typography.titleLarge)
+        Text(sharedLabels.first, style = MaterialTheme.typography.bodySmall)
         if (busy) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { CircularProgressIndicator(); Text(stringResource(R.string.cloud_processing)) }
         if (syncStatus.isNotBlank()) Text(syncStatus, style = MaterialTheme.typography.bodyMedium)
-        lastSyncCounts?.split(',')?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == 10 }?.let { counts ->
-            Text(context.getString(R.string.cloud_sync_complete, *counts.toTypedArray()), style = MaterialTheme.typography.bodyMedium)
-        }
-        if (lastSync > 0L) Text(labels[3] + ": " + java.text.DateFormat.getDateTimeInstance().format(java.util.Date(lastSync)))
         if (selectedTree != null) sharedName?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
-        Text(if (folderUri.isNullOrBlank()) context.getString(R.string.cloud_folder_missing) else if (!hasFolderPermission || foldersOverlap(folderUri, privateBackupUri)) context.getString(R.string.cloud_folder_access_denied) else context.getString(R.string.cloud_folder_selected),
+        Text(if (folderUri.isNullOrBlank()) context.getString(R.string.cloud_folder_missing) else if (!hasFolderPermission || foldersOverlap(folderUri, privateBackupUri)) sharedLabels.second else context.getString(R.string.cloud_folder_selected),
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-        OutlinedButton(onClick = { if (requireConnection()) folderPicker.launch(null) }, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
-            Text(stringResource(R.string.cloud_choose_folder))
-        }
-        if (selectedTree != null) {
-            OutlinedButton(onClick = { if (requireConnection()) showPdfBrowser = true },
-                modifier = Modifier.fillMaxWidth(), enabled = !busy) { Text(openPdfLabel) }
-        }
-        Text(stringResource(R.string.cloud_team_access_title), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.cloud_team_access_hint), style = MaterialTheme.typography.bodySmall)
-        OutlinedButton(
-            onClick = { showShareGuide = true },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !busy
-        ) { Text(stringResource(R.string.cloud_invite_teammate)) }
-        Text(stringResource(R.string.cloud_invite_hint), style = MaterialTheme.typography.bodySmall)
-        Button(
-            onClick = { if (selectedTree == null) syncStatus = context.getString(R.string.cloud_folder_access_denied) else showSyncConfirmation = true },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !busy
-        ) { Text(stringResource(R.string.cloud_sync_now)) }
-        Text(labels[2],
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-        Text(stringResource(R.string.cloud_sync_warning), style = MaterialTheme.typography.bodySmall)
+        SharedPdfFolderActions(
+            chooseLabel = stringResource(R.string.cloud_choose_folder),
+            openLabel = openPdfLabel,
+            canOpen = selectedTree != null,
+            enabled = !busy,
+            onChoose = { if (requireConnection()) folderPicker.launch(null) },
+            onOpen = { if (requireConnection()) showPdfBrowser = true }
+        )
         androidx.compose.material3.HorizontalDivider()
-        Text(labels[1], style = MaterialTheme.typography.titleLarge)
+        Text(labels.single(), style = MaterialTheme.typography.titleLarge)
         Text(status, style = MaterialTheme.typography.bodyMedium)
         if (privateBackupTree != null) privateName?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
         OutlinedButton(onClick = { if (requireConnection()) privateBackupPicker.launch(null) }, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
@@ -295,64 +269,13 @@ fun CloudBackupScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(8.dp))
     }
 
-    if (showPdfBrowser && selectedTree != null) {
-        SharedPdfBrowser(selectedTree, isCurrent = {
+    if (selectedTree != null && showPdfBrowser) {
+        val stillSelected = {
             com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid == uid &&
                 preferences.getString(DRIVE_TREE_URI, null) == selectedTree.toString() &&
                 !foldersOverlap(selectedTree.toString(), preferences.getString(PRIVATE_BACKUP_TREE_URI, null))
-        }, onDismiss = { showPdfBrowser = false })
-    }
-
-    if (showShareGuide) {
-        AlertDialog(
-            onDismissRequest = { showShareGuide = false },
-            title = { Text(stringResource(R.string.cloud_share_guide_title)) },
-            text = { Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(stringResource(R.string.cloud_share_guide_steps))
-            } },
-            confirmButton = {
-                TextButton(onClick = {
-                    showShareGuide = false
-                    val driveIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://drive.google.com/drive/my-drive"))
-                    runCatching { context.startActivity(Intent.createChooser(driveIntent, null)) }
-                        .onFailure { syncStatus = context.getString(R.string.cloud_read_error, context.getString(R.string.cloud_unknown_error)); android.util.Log.w("TarkastusSync", "Cannot open Drive", it) }
-                }) { Text(stringResource(R.string.cloud_share_open_drive)) }
-            },
-            dismissButton = { TextButton(onClick = { showShareGuide = false }) {
-                Text(stringResource(R.string.cloud_cancel))
-            } }
-        )
-    }
-
-    if (showSyncConfirmation) {
-        AlertDialog(
-            onDismissRequest = { if (!busy) showSyncConfirmation = false },
-            title = { Text(stringResource(R.string.cloud_sync_confirm_title)) },
-            text = { Text(stringResource(R.string.cloud_sync_confirm_message)) },
-            confirmButton = {
-                TextButton(enabled = !busy, onClick = {
-                    if (!requireConnection()) return@TextButton
-                    showSyncConfirmation = false
-                    val uri = selectedTree ?: return@TextButton
-                    busy = true
-                    restoreCompleted = false
-                    scope.launch {
-                        syncStatus = try {
-                            withContext(Dispatchers.IO) { CloudSyncManager.sync(context, uri) }.let { result ->
-                                lastSync = System.currentTimeMillis()
-                                lastSyncCounts = listOf(result.uploaded, result.downloaded, result.deleted, result.conflicts, result.pdfFoundLocal, result.pdfFoundDrive, result.pdfUploaded, result.pdfDownloaded, result.pdfDeleted, result.pdfConflicts).joinToString(",")
-                                preferences.edit().putLong("last_sync_" + folderUri, lastSync)
-                                    .putString("last_sync_counts_" + folderUri, lastSyncCounts).apply()
-                                ""
-                            }
-                        } catch (error: Throwable) { if (error is kotlinx.coroutines.CancellationException) throw error;
-                            context.getString(R.string.cloud_sync_error, context.getString(R.string.cloud_unknown_error)).also { android.util.Log.w("TarkastusSync", "Synchronization failed", error) }
-                        } finally { busy = false }
-                    }
-                }) { Text(stringResource(R.string.cloud_sync_now)) }
-            },
-            dismissButton = { TextButton(onClick = { showSyncConfirmation = false }) { Text(stringResource(R.string.cloud_cancel)) } }
-        )
+        }
+        SharedPdfBrowser(selectedTree, stillSelected) { showPdfBrowser = false }
     }
 
     if (showRestoreConfirmation && selectedBackup != null) {
@@ -398,4 +321,32 @@ private fun formatBackupSize(bytes: Long): String = when {
     bytes >= 1024L * 1024L -> String.format(Locale.getDefault(), "%.1f MB", bytes / (1024.0 * 1024.0))
     bytes >= 1024L -> String.format(Locale.getDefault(), "%.0f KB", bytes / 1024.0)
     else -> "$bytes B"
+}
+
+private fun sharedPdfFolderWords(language: String): Pair<String, String> = when (language) {
+    "ru" -> "Загрузите готовый PDF вручную через приложение Google Drive. В Tarkastus выберите папку и нажмите «Открыть общую папку PDF». Приложение не выгружает в общую папку исходные отчёты, фото, настройки и резервные копии." to "Не удалось прочитать папку. Выберите её ещё раз и разрешите чтение."
+    "fi" -> "Lataa valmis PDF itse Google Drive -sovelluksella. Valitse Tarkastuksessa kansio ja napauta ”Avaa yhteinen PDF-kansio”. Sovellus ei lataa yhteiseen kansioon alkuperäisiä raportteja, kuvia, asetuksia eikä varmuuskopioita." to "Kansiota ei voitu lukea. Valitse se uudelleen ja myönnä lukuoikeus."
+    "sv" -> "Ladda upp den färdiga PDF-filen manuellt i Google Drive-appen. Välj mappen i Tarkastus och tryck på ”Öppna gemensam PDF-mapp”. Appen laddar inte upp originalrapporter, foton, inställningar eller säkerhetskopior till den gemensamma mappen." to "Mappen kunde inte läsas. Välj den igen och ge läsbehörighet."
+    "nb", "no" -> "Last opp den ferdige PDF-filen manuelt i Google Drive-appen. Velg mappen i Tarkastus og trykk på «Åpne felles PDF-mappe». Appen laster ikke opp originalrapporter, bilder, innstillinger eller sikkerhetskopier til fellesmappen." to "Mappen kunne ikke leses. Velg den igjen og gi lesetilgang."
+    "da" -> "Upload den færdige PDF manuelt i Google Drive-appen. Vælg mappen i Tarkastus, og tryk på ”Åbn fælles PDF-mappe”. Appen uploader ikke oprindelige rapporter, billeder, indstillinger eller sikkerhedskopier til fællesmappen." to "Mappen kunne ikke læses. Vælg den igen, og giv læseadgang."
+    "et" -> "Laadi valmis PDF käsitsi üles Google Drive’i rakenduses. Vali Tarkastuses kaust ja puuduta „Ava ühine PDF-kaust”. Rakendus ei laadi ühiskausta üles algaruandeid, fotosid, seadeid ega varukoopiaid." to "Kausta ei saanud lugeda. Vali kaust uuesti ja luba lugemisjuurdepääs."
+    "lv" -> "Augšupielādējiet pabeigto PDF manuāli lietotnē Google Drive. Lietotnē Tarkastus izvēlieties mapi un pieskarieties “Atvērt kopīgo PDF mapi”. Lietotne kopīgajā mapē neaugšupielādē sākotnējos pārskatus, fotoattēlus, iestatījumus vai dublējumus." to "Mapi neizdevās nolasīt. Izvēlieties to vēlreiz un atļaujiet lasīšanu."
+    "lt" -> "Baigtą PDF įkelkite rankiniu būdu naudodami „Google Drive“ programėlę. „Tarkastus“ pasirinkite aplanką ir bakstelėkite „Atidaryti bendrą PDF aplanką“. Programa neįkelia pradinių ataskaitų, nuotraukų, nuostatų ir kopijų į bendrą aplanką." to "Nepavyko perskaityti aplanko. Pasirinkite jį dar kartą ir suteikite skaitymo leidimą."
+    "fr" -> "Téléversez le PDF finalisé manuellement dans l’application Google Drive. Dans Tarkastus, choisissez le dossier et appuyez sur « Ouvrir le dossier PDF partagé ». L’application ne téléverse pas les rapports d’origine, les photos, les réglages ni les sauvegardes dans le dossier partagé." to "Impossible de lire le dossier. Sélectionnez-le de nouveau et autorisez la lecture."
+    "es" -> "Sube el PDF terminado manualmente con la aplicación Google Drive. En Tarkastus, elige la carpeta y toca «Abrir carpeta PDF compartida». La aplicación no sube a la carpeta compartida los informes originales, las fotos, los ajustes ni las copias de seguridad." to "No se pudo leer la carpeta. Vuelve a elegirla y concede acceso de lectura."
+    "it" -> "Carica il PDF definitivo manualmente nell’app Google Drive. In Tarkastus seleziona la cartella e tocca «Apri cartella PDF condivisa». L’app non carica rapporti originali, foto, impostazioni o backup nella cartella condivisa." to "Impossibile leggere la cartella. Selezionala di nuovo e consenti la lettura."
+    "de" -> "Lade fertige PDFs manuell in der Google-Drive-App hoch. Wähle den Ordner in Tarkastus und tippe auf „Gemeinsamen PDF-Ordner öffnen“. Die App lädt keine Originalberichte, Fotos, Einstellungen oder Sicherungen in den gemeinsamen Ordner hoch." to "Ordner konnte nicht gelesen werden. Wähle ihn erneut und erlaube den Lesezugriff."
+    "pl" -> "Prześlij gotowy PDF ręcznie w aplikacji Dysk Google. W Tarkastus wybierz folder i dotknij „Otwórz wspólny folder PDF”. Aplikacja nie wysyła do wspólnego folderu oryginalnych raportów, zdjęć, ustawień ani kopii zapasowych." to "Nie można odczytać folderu. Wybierz go ponownie i zezwól na odczyt."
+    else -> "Upload the finished PDF manually in the Google Drive app. In Tarkastus, choose the folder and tap “Open shared PDF folder”. The app does not upload original reports, photos, settings or backups to the shared folder." to "Unable to read the folder. Select it again and grant read access."
+}
+
+@Composable
+internal fun SharedPdfFolderActions(
+    chooseLabel: String, openLabel: String, canOpen: Boolean, enabled: Boolean,
+    onChoose: () -> Unit, onOpen: () -> Unit
+) {
+    OutlinedButton(onClick = onChoose, modifier = Modifier.fillMaxWidth(), enabled = enabled) { Text(chooseLabel) }
+    if (canOpen) {
+        OutlinedButton(onClick = onOpen, modifier = Modifier.fillMaxWidth(), enabled = enabled) { Text(openLabel) }
+    }
 }
