@@ -3,7 +3,6 @@ package fi.vladi.valvontapoytakirja
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
-import android.graphics.Bitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
@@ -11,7 +10,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import fi.vladi.tarkastuspoytakirja.AppLanguage
 import fi.vladi.tarkastuspoytakirja.model.ReportTypes
-import java.io.File
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -34,22 +32,12 @@ class CloudSuiteDesignAndroidTest {
         check(guide.edit().putBoolean("dont_show_again", true).commit())
         fun screenshot(name: String) {
             compose.waitForIdle()
-            val picture = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
-            val exportName = "suite-cloud-$name.png"
-            val file = File(context.filesDir, exportName)
-            try {
-                file.outputStream().use {
-                    assertTrue(picture.compress(Bitmap.CompressFormat.PNG, 100, it))
-                }
-                // Connected tests uninstall the app before the workflow resumes.
-                val copy = instrumentation.uiAutomation.executeShellCommand(
-                    "run-as ${context.packageName} cat files/$exportName > /data/local/tmp/$exportName"
-                )
-                android.os.ParcelFileDescriptor.AutoCloseInputStream(copy).use { it.readBytes() }
-            } finally {
-                file.delete()
-                picture.recycle()
-            }
+            // Run a bare command: UiAutomation uses Runtime.exec, not a shell parser.
+            // Connected tests uninstall the app before the workflow resumes.
+            val capture = instrumentation.uiAutomation.executeShellCommand(
+                "screencap -p /data/local/tmp/suite-cloud-$name.png"
+            )
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(capture).use { it.readBytes() }
         }
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
