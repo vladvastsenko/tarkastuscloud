@@ -1,5 +1,6 @@
 package fi.vladi.valvontapoytakirja.cloud
 
+import android.app.Activity
 import android.content.ClipData
 import android.content.ContentResolver
 import android.content.Context
@@ -8,7 +9,6 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.provider.DocumentsContract
-import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -29,10 +29,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.File
 
 internal data class SharedPdfEntry(val uri: Uri, val name: String, val mime: String?) {
     val directory: Boolean get() = mime == DocumentsContract.Document.MIME_TYPE_DIR
@@ -41,14 +38,14 @@ internal data class SharedPdfEntry(val uri: Uri, val name: String, val mime: Str
 private fun selectedRoot(tree: Uri): Uri =
     DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
 
-private fun authorizeSharedPdf(context: Context, tree: Uri, write: Boolean, isCurrent: () -> Boolean) {
+private fun authorizeSharedPdf(context: Context, tree: Uri, isCurrent: () -> Boolean) {
     check(isCurrent()) { "Drive account or folder changed" }
     PremiumAccess.requireCloud()
     val network = context.getSystemService(ConnectivityManager::class.java)
     check(network?.getNetworkCapabilities(network.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true) {
         "Internet unavailable"
     }
-    check(context.contentResolver.persistedUriPermissions.any { it.uri == tree && it.isReadPermission && (!write || it.isWritePermission) }) {
+    check(context.contentResolver.persistedUriPermissions.any { it.uri == tree && it.isReadPermission }) {
         "Drive folder permission lost"
     }
 }
@@ -80,139 +77,39 @@ private suspend fun readSharedPdfChildren(resolver: ContentResolver, tree: Uri, 
     error("Shared folder listing unavailable")
 }
 
-private val publishMutex = Mutex()
-
-private suspend fun publishPickedPdf(
-    context: Context, tree: Uri, source: Uri, objectFolder: String?, isCurrent: () -> Boolean
-) = publishMutex.withLock {
-    val resolver = context.contentResolver
-    val root = selectedRoot(tree)
-    val authorize: suspend () -> Unit = {
-        currentCoroutineContext().ensureActive()
-        authorizeSharedPdf(context, tree, true, isCurrent)
-    }
-    authorize()
-    val sourceInfo = resolver.query(source, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use {
-        if (it.moveToFirst()) {
-            val nameColumn = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-            val sizeColumn = it.getColumnIndex(OpenableColumns.SIZE)
-            (if (nameColumn >= 0) it.getString(nameColumn).orEmpty() else "") to
-                (if (sizeColumn >= 0 && !it.isNull(sizeColumn)) it.getLong(sizeColumn) else null)
-        } else "" to null
-    } ?: ("" to null)
-    if ((sourceInfo.second ?: 0L) > COMMON_PDF_MAX_BYTES) throw SharedPdfTooLarge()
-    val name = publishedPdfName(sourceInfo.first)
-    // Android providers may not advertise source size. Read bounded content before creating a Drive item.
-    val staging = File.createTempFile("shared-pdf-publish-", ".pdf", context.cacheDir)
-    try {
-        val digest = java.security.MessageDigest.getInstance("SHA-256")
-        checkNotNull(resolver.openInputStream(source)).use { input ->
-            java.security.DigestOutputStream(staging.outputStream(), digest).use { output ->
-                copySharedPdf(input, output, authorize)
-            }
-        }
-        publishStagedPdf(resolver, tree, root, objectFolder, staging, name, digest.digest(), authorize) {
-            authorizeSharedPdf(context, tree, true, isCurrent)
-        }
-    } finally { staging.delete() }
-}
-
-private suspend fun publishStagedPdf(
-    resolver: ContentResolver, tree: Uri, root: Uri, objectFolder: String?, staging: File, name: String, expectedDigest: ByteArray,
-    authorize: suspend () -> Unit, authorizeCleanup: () -> Unit
-) {
-    suspend fun folderAt(parent: Uri, displayName: String): Uri {
-        val existing = readSharedPdfChildren(resolver, tree, parent, authorize)
-        return resolveCommonPdfFolder(
-            children = { existing.map { SharedPdfChild(it.uri, it.name, it.directory) } },
-            createFolder = { folderName ->
-                authorize()
-                val created = checkNotNull(DocumentsContract.createDocument(resolver, parent,
-                    DocumentsContract.Document.MIME_TYPE_DIR, folderName))
-                check(created.authority == tree.authority)
-                DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getDocumentId(created))
-            },
-            reload = {
-                var rows = emptyList<SharedPdfEntry>()
-                for (attempt in 0..4) {
-                    rows = readSharedPdfChildren(resolver, tree, parent, authorize)
-                    if (rows.any { it.name == displayName }) break
-                    if (attempt < 4) delay(700)
-                }
-                rows.map { SharedPdfChild(it.uri, it.name, it.directory) }
-            },
-            folderName = displayName
-        )
-    }
-    val common = folderAt(root, COMMON_PDF_FOLDER)
-    val folder = if (objectFolder == null) common else folderAt(common, objectFolder)
-    val previous = readSharedPdfChildren(resolver, tree, folder, authorize).map { DocumentsContract.getDocumentId(it.uri) }.toSet()
-    staging.inputStream().use { input ->
-        publishSharedPdf(name, previous, input, authorize,
-            create = { display ->
-                val result = checkNotNull(DocumentsContract.createDocument(resolver, folder, SHARED_PDF_TYPE, display))
-                check(result.authority == tree.authority) { "Unexpected PDF authority" }
-                DocumentsContract.getDocumentId(result)
-            },
-            open = { id -> checkNotNull(resolver.openOutputStream(DocumentsContract.buildDocumentUriUsingTree(tree, id), "w")) },
-            removePartial = { id ->
-                // Recheck identity/grant even during cleanup; never remove a predecessor on failure.
-                authorizeCleanup()
-                DocumentsContract.deleteDocument(resolver, DocumentsContract.buildDocumentUriUsingTree(tree, id))
-            },
-            verify = { id ->
-                val document = DocumentsContract.buildDocumentUriUsingTree(tree, id)
-                var confirmed = false
-                for (attempt in 0..3) {
-                    authorize()
-                    val match = try {
-                        resolver.openInputStream(document)?.use {
-                            sharedPdfDigest(it, authorize).contentEquals(expectedDigest)
-                        } == true
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: java.io.IOException) { false }
-                    if (match) { confirmed = true; break }
-                    if (attempt < 3) delay(700)
-                }
-                check(confirmed) { "Published PDF could not be verified" }
-            })
-    }
-}
-
-internal data class PdfActions(val publish: String, val open: String, val save: String, val share: String, val done: String)
+internal data class PdfActions(val open: String, val save: String, val share: String, val done: String)
 internal fun pdfActions(language: String): PdfActions = when (language.substringBefore('-')) {
-    "ru" -> PdfActions("Опубликовать PDF", "Открыть", "Сохранить копию", "Поделиться", "Готово")
-    "fi" -> PdfActions("Julkaise PDF", "Avaa", "Tallenna kopio", "Jaa", "Valmis")
-    "sv" -> PdfActions("Publicera PDF", "Öppna", "Spara en kopia", "Dela", "Klart")
-    "nb", "no" -> PdfActions("Publiser PDF", "Åpne", "Lagre en kopi", "Del", "Ferdig")
-    "da" -> PdfActions("Udgiv PDF", "Åbn", "Gem en kopi", "Del", "Færdig")
-    "et" -> PdfActions("Avalda PDF", "Ava", "Salvesta koopia", "Jaga", "Valmis")
-    "lv" -> PdfActions("Publicēt PDF", "Atvērt", "Saglabāt kopiju", "Kopīgot", "Gatavs")
-    "lt" -> PdfActions("Paskelbti PDF", "Atidaryti", "Išsaugoti kopiją", "Bendrinti", "Atlikta")
-    "fr" -> PdfActions("Publier le PDF", "Ouvrir", "Enregistrer une copie", "Partager", "Terminé")
-    "es" -> PdfActions("Publicar PDF", "Abrir", "Guardar una copia", "Compartir", "Listo")
-    "it" -> PdfActions("Pubblica PDF", "Apri", "Salva una copia", "Condividi", "Fatto")
-    "de" -> PdfActions("PDF veröffentlichen", "Öffnen", "Kopie speichern", "Teilen", "Fertig")
-    "pl" -> PdfActions("Opublikuj PDF", "Otwórz", "Zapisz kopię", "Udostępnij", "Gotowe")
-    else -> PdfActions("Publish PDF", "Open", "Save a copy", "Share", "Done")
+    "ru" -> PdfActions("Открыть", "Сохранить копию", "Поделиться", "Готово")
+    "fi" -> PdfActions("Avaa", "Tallenna kopio", "Jaa", "Valmis")
+    "sv" -> PdfActions("Öppna", "Spara en kopia", "Dela", "Klart")
+    "nb", "no" -> PdfActions("Åpne", "Lagre en kopi", "Del", "Ferdig")
+    "da" -> PdfActions("Åbn", "Gem en kopi", "Del", "Færdig")
+    "et" -> PdfActions("Ava", "Salvesta koopia", "Jaga", "Valmis")
+    "lv" -> PdfActions("Atvērt", "Saglabāt kopiju", "Kopīgot", "Gatavs")
+    "lt" -> PdfActions("Atidaryti", "Išsaugoti kopiją", "Bendrinti", "Atlikta")
+    "fr" -> PdfActions("Ouvrir", "Enregistrer une copie", "Partager", "Terminé")
+    "es" -> PdfActions("Abrir", "Guardar una copia", "Compartir", "Listo")
+    "it" -> PdfActions("Apri", "Salva una copia", "Condividi", "Fatto")
+    "de" -> PdfActions("Öffnen", "Kopie speichern", "Teilen", "Fertig")
+    "pl" -> PdfActions("Otwórz", "Zapisz kopię", "Udostępnij", "Gotowe")
+    else -> PdfActions("Open", "Save a copy", "Share", "Done")
 }
 
 private fun browserLabels(language: String): List<String> = when (language.substringBefore('-')) {
-    "ru" -> listOf("В этой папке пока нет PDF. Создайте и экспортируйте отчёт, затем выполните синхронизацию.", "Обновить", "Не удалось прочитать папку или открыть PDF. Проверьте подключение и доступ.")
-    "fi" -> listOf("Kansiossa ei vielä ole PDF-tiedostoja. Luo ja vie raportti ja synkronoi sitten.", "Päivitä", "Kansiota tai PDF-tiedostoa ei voitu avata. Tarkista yhteys ja käyttöoikeudet.")
-    "sv" -> listOf("Det finns inga PDF-filer i mappen ännu. Skapa och exportera en rapport och synkronisera sedan.", "Uppdatera", "Mappen eller PDF-filen kunde inte öppnas. Kontrollera anslutning och behörighet.")
-    "nb", "no" -> listOf("Ingen PDF-filer i mappen ennå. Opprett og eksporter en rapport, og synkroniser deretter.", "Oppdater", "Kunne ikke åpne mappen eller PDF-filen. Kontroller tilkobling og tilgang.")
-    "da" -> listOf("Der er endnu ingen PDF-filer i mappen. Opret og eksportér en rapport, og synkronisér derefter.", "Opdater", "Mappen eller PDF-filen kunne ikke åbnes. Kontrollér forbindelse og adgang.")
-    "et" -> listOf("Kaustas pole veel PDF-faile. Loo ja ekspordi aruanne ning seejärel sünkrooni.", "Värskenda", "Kausta või PDF-faili ei saanud avada. Kontrolli ühendust ja juurdepääsu.")
-    "lv" -> listOf("Mapē vēl nav PDF failu. Izveidojiet un eksportējiet pārskatu, pēc tam sinhronizējiet.", "Atsvaidzināt", "Neizdevās atvērt mapi vai PDF failu. Pārbaudiet savienojumu un piekļuvi.")
-    "lt" -> listOf("Aplanke dar nėra PDF failų. Sukurkite ir eksportuokite ataskaitą, tada sinchronizuokite.", "Atnaujinti", "Nepavyko atidaryti aplanko arba PDF failo. Patikrinkite ryšį ir prieigą.")
-    "fr" -> listOf("Aucun PDF dans ce dossier. Créez et exportez un rapport, puis synchronisez.", "Actualiser", "Impossible d’ouvrir le dossier ou le PDF. Vérifiez la connexion et les droits d’accès.")
-    "es" -> listOf("Aún no hay PDF en esta carpeta. Cree y exporte un informe y después sincronice.", "Actualizar", "No se pudo abrir la carpeta o el PDF. Compruebe la conexión y los permisos.")
-    "it" -> listOf("Non ci sono ancora PDF nella cartella. Crea ed esporta un rapporto, poi sincronizza.", "Aggiorna", "Impossibile aprire la cartella o il PDF. Controlla la connessione e i permessi.")
-    "de" -> listOf("Dieser Ordner enthält noch keine PDFs. Erstellen und exportieren Sie einen Bericht und synchronisieren Sie anschließend.", "Aktualisieren", "Ordner oder PDF konnte nicht geöffnet werden. Prüfen Sie Verbindung und Zugriff.")
-    "pl" -> listOf("W folderze nie ma jeszcze PDF-ów. Utwórz i wyeksportuj raport, a następnie zsynchronizuj.", "Odśwież", "Nie można otworzyć folderu lub PDF. Sprawdź połączenie i uprawnienia.")
-    else -> listOf("There are no PDFs in this folder yet. Create and export a report, then synchronize.", "Refresh", "Unable to open the folder or PDF. Check your connection and access.")
+    "ru" -> listOf("В этой папке пока нет PDF.", "Обновить", "Не удалось прочитать папку или открыть PDF. Проверьте подключение и доступ.")
+    "fi" -> listOf("Kansiossa ei vielä ole PDF-tiedostoja.", "Päivitä", "Kansiota tai PDF-tiedostoa ei voitu avata. Tarkista yhteys ja käyttöoikeudet.")
+    "sv" -> listOf("Det finns inga PDF-filer i mappen ännu.", "Uppdatera", "Mappen eller PDF-filen kunde inte öppnas. Kontrollera anslutning och behörighet.")
+    "nb", "no" -> listOf("Ingen PDF-filer i mappen ennå.", "Oppdater", "Kunne ikke åpne mappen eller PDF-filen. Kontroller tilkobling og tilgang.")
+    "da" -> listOf("Der er endnu ingen PDF-filer i mappen.", "Opdater", "Mappen eller PDF-filen kunne ikke åbnes. Kontrollér forbindelse og adgang.")
+    "et" -> listOf("Kaustas pole veel PDF-faile.", "Värskenda", "Kausta või PDF-faili ei saanud avada. Kontrolli ühendust ja juurdepääsu.")
+    "lv" -> listOf("Mapē vēl nav PDF failu.", "Atsvaidzināt", "Neizdevās atvērt mapi vai PDF failu. Pārbaudiet savienojumu un piekļuvi.")
+    "lt" -> listOf("Aplanke dar nėra PDF failų.", "Atnaujinti", "Nepavyko atidaryti aplanko arba PDF failo. Patikrinkite ryšį ir prieigą.")
+    "fr" -> listOf("Aucun PDF dans ce dossier.", "Actualiser", "Impossible d’ouvrir le dossier ou le PDF. Vérifiez la connexion et les droits d’accès.")
+    "es" -> listOf("Aún no hay PDF en esta carpeta.", "Actualizar", "No se pudo abrir la carpeta o el PDF. Compruebe la conexión y los permisos.")
+    "it" -> listOf("Non ci sono ancora PDF nella cartella.", "Aggiorna", "Impossibile aprire la cartella o il PDF. Controlla la connessione e i permessi.")
+    "de" -> listOf("Dieser Ordner enthält noch keine PDFs.", "Aktualisieren", "Ordner oder PDF konnte nicht geöffnet werden. Prüfen Sie Verbindung und Zugriff.")
+    "pl" -> listOf("W folderze nie ma jeszcze PDF-ów.", "Odśwież", "Nie można otworzyć folderu lub PDF. Sprawdź połączenie i uprawnienia.")
+    else -> listOf("There are no PDFs in this folder yet.", "Refresh", "Unable to open the folder or PDF. Check your connection and access.")
 }
 
 private fun pdfTooLarge(language: String) = when (language.substringBefore('-')) {
@@ -232,100 +129,12 @@ private fun pdfTooLarge(language: String) = when (language.substringBefore('-'))
         else -> "The PDF must be 64 MB or smaller."
     }
 
-private fun commonFolderLabel(language: String): String = when (language.substringBefore('-')) {
-    "ru" -> "Общая папка"
-    "fi" -> "Yhteinen kansio"
-    "sv" -> "Gemensam mapp"
-    "nb", "no" -> "Felles mappe"
-    "da" -> "Fælles mappe"
-    "et" -> "Ühine kaust"
-    "lv" -> "Kopīgā mape"
-    "lt" -> "Bendras aplankas"
-    "fr" -> "Dossier commun"
-    "es" -> "Carpeta común"
-    "it" -> "Cartella comune"
-    "de" -> "Gemeinsamer Ordner"
-    "pl" -> "Wspólny folder"
-    else -> "Common folder"
-}
-
-@Composable
-internal fun SharedPdfPublishDialog(
-    tree: Uri, objectFolders: List<String>, isCurrent: () -> Boolean, onDismiss: () -> Unit
-) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val language = AppLanguage.selected(context)
-    val actions = pdfActions(language)
-    val latestAccess by rememberUpdatedState(isCurrent)
-    var destination by remember(tree) { mutableStateOf<String?>(null) }
-    var busy by remember(tree) { mutableStateOf(false) }
-    var actionStatus by remember(tree) { mutableStateOf("") }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { source ->
-        if (source != null && !busy) {
-            val objectFolder = destination
-            busy = true
-            actionStatus = ""
-            scope.launch {
-                try {
-                    withContext(Dispatchers.IO) { publishPickedPdf(context, tree, source, objectFolder, latestAccess) }
-                    actionStatus = actions.done
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: SharedPdfTooLarge) {
-                    actionStatus = pdfTooLarge(language)
-                } catch (_: Exception) {
-                    actionStatus = browserLabels(language)[2]
-                } finally { busy = false }
-            }
-        }
-    }
-    AlertDialog(
-        onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text(actions.publish) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (actionStatus.isNotEmpty()) Text(actionStatus)
-                if (busy) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        CircularProgressIndicator(Modifier.size(24.dp))
-                        Text(stringResource(R.string.cloud_processing))
-                    }
-                }
-                androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 280.dp)) {
-                    item {
-                        TextButton(enabled = !busy, onClick = { destination = null }) {
-                            Text((if (destination == null) "✓ " else "") + commonFolderLabel(language))
-                        }
-                    }
-                    items(objectFolders.size) { index ->
-                        val folder = objectFolders[index]
-                        TextButton(enabled = !busy, onClick = { destination = folder }) {
-                            Text((if (destination == folder) "✓ " else "") + folder)
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = !busy, onClick = {
-                try {
-                    authorizeSharedPdf(context, tree, true, latestAccess)
-                    picker.launch(arrayOf(SHARED_PDF_TYPE))
-                } catch (_: Exception) { actionStatus = browserLabels(language)[2] }
-            }) { Text(actions.publish) }
-        },
-        dismissButton = {
-            TextButton(enabled = !busy, onClick = onDismiss) { Text(stringResource(R.string.cloud_back)) }
-        })
-}
-
 @Composable
 internal fun SharedPdfBrowser(tree: Uri, isCurrent: () -> Boolean, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val language = AppLanguage.selected(context)
-    val labels = browserLabels(language).let { listOf(it[0].substringBefore(". ") + ".", it[1], it[2]) }
+    val labels = browserLabels(language)
     val actions = pdfActions(language)
     val tooLarge = pdfTooLarge(language)
     var trail by remember(tree) { mutableStateOf<List<SharedPdfEntry>>(emptyList()) }
@@ -338,7 +147,7 @@ internal fun SharedPdfBrowser(tree: Uri, isCurrent: () -> Boolean, onDismiss: ()
     var actionStatus by remember(tree) { mutableStateOf("") }
     var refresh by remember(tree) { mutableStateOf(0) }
     val latestAccess by rememberUpdatedState(isCurrent)
-    fun authorize(write: Boolean = false) = authorizeSharedPdf(context, tree, write, latestAccess)
+    fun authorize() = authorizeSharedPdf(context, tree, latestAccess)
 
     fun perform(block: suspend () -> Unit) {
         if (busy) return
@@ -359,13 +168,16 @@ internal fun SharedPdfBrowser(tree: Uri, isCurrent: () -> Boolean, onDismiss: ()
         }
     }
 
-    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(SHARED_PDF_TYPE)) { destination ->
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val destination = result.data?.data?.takeIf { result.resultCode == Activity.RESULT_OK }
         val source = pendingSave
         pendingSave = null
         if (source != null && destination != null) perform {
             authorize()
+            // The picker is local-only; fail closed if an OEM picker still returns a remote provider.
+            check(destination.scheme == ContentResolver.SCHEME_CONTENT && isLocalPdfCopyAuthority(destination.authority))
+            check(DocumentsContract.isDocumentUri(context, destination))
             check(destination != source.uri)
-            // ACTION_CREATE_DOCUMENT creates a new file, but also refuse a provider alias of the source.
             if (destination.authority == tree.authority) {
                 check(DocumentsContract.getDocumentId(destination) != DocumentsContract.getDocumentId(source.uri))
             }
@@ -383,14 +195,13 @@ internal fun SharedPdfBrowser(tree: Uri, isCurrent: () -> Boolean, onDismiss: ()
         failed = false
         entries = emptyList()
         try {
-            val rootLevel = trail.isEmpty()
-            val inCommon = trail.firstOrNull()?.name == COMMON_PDF_FOLDER
+            val underCommonRoot = trail.size == 1 && trail.first().name.equals(COMMON_PDF_FOLDER, true)
             entries = withContext(Dispatchers.IO) {
                 readSharedPdfChildren(context.contentResolver, tree, trail.lastOrNull()?.uri ?: selectedRoot(tree)) { authorize() }
                     .filter {
                         it.name.isNotBlank() && if (!it.directory) isSharedPdf(it.name, it.mime)
-                        else if (inCommon) trail.size == 1 && " — " in it.name
-                        else showSharedPdfFolder(it.name, rootLevel)
+                        else trail.none { parent -> parent.uri == it.uri } &&
+                            it.uri != selectedRoot(tree) && showSharedPdfFolder(it.name, underCommonRoot)
                     }
                     .sortedWith(compareBy<SharedPdfEntry> { !it.directory }.thenBy { it.name.lowercase(java.util.Locale.ROOT) })
             }
@@ -427,7 +238,11 @@ internal fun SharedPdfBrowser(tree: Uri, isCurrent: () -> Boolean, onDismiss: ()
                         try {
                             authorize()
                             pendingSave = pdf
-                            save.launch(if (pdf.name.endsWith(".pdf", true)) pdf.name else pdf.name + ".pdf")
+                            save.launch(Intent(Intent.ACTION_CREATE_DOCUMENT)
+                                .addCategory(Intent.CATEGORY_OPENABLE)
+                                .setType(SHARED_PDF_TYPE)
+                                .putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+                                .putExtra(Intent.EXTRA_TITLE, if (pdf.name.endsWith(".pdf", true)) pdf.name else pdf.name + ".pdf"))
                         } catch (_: Exception) { pendingSave = null; actionStatus = labels[2] }
                     }) { Text(actions.save) }
                     OutlinedButton(enabled = !busy, onClick = { openOrShare(pdf, true) }) { Text(actions.share) }

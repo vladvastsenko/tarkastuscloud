@@ -3,7 +3,9 @@ package fi.vladi.valvontapoytakirja
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -23,17 +25,22 @@ import java.io.File
 class OfflineWorkFlowTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    @Test fun sharedPdfPublishDestinationCanBeChangedToKnownCustomerAndSite() {
-        val folder = checkNotNull(fi.vladi.valvontapoytakirja.cloud.commonPdfObjectFolder("QA customer", "QA site"))
+    @Test fun sharedPdfFolderShowsChooseAndOpenWithoutUpload() {
+        var selected by mutableStateOf(false)
+        var opens = 0
         compose.setContent {
             MaterialTheme {
-                fi.vladi.valvontapoytakirja.cloud.SharedPdfPublishDialog(
-                    android.net.Uri.parse("content://test/tree/selected"),
-                    listOf(folder), isCurrent = { false }, onDismiss = {})
+                fi.vladi.valvontapoytakirja.cloud.SharedPdfFolderActions(
+                    chooseLabel = "Choose Google Drive folder", openLabel = "Open shared PDF folder",
+                    canOpen = selected, enabled = true, onChoose = { selected = true }, onOpen = { opens++ }
+                )
             }
         }
-        compose.onNodeWithText(folder).assertIsEnabled().performClick()
-        compose.onNodeWithText("✓ " + folder).assertExists()
+        compose.onNodeWithText("Open shared PDF folder").assertDoesNotExist()
+        compose.onNodeWithText("Choose Google Drive folder").assertIsEnabled().performClick()
+        compose.onNodeWithText("Open shared PDF folder").assertIsEnabled().performClick()
+        compose.onNodeWithText("Publish PDF").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(1, opens) }
     }
 
     @Test fun offlineNoticeOffersPremiumDiscovery() {
