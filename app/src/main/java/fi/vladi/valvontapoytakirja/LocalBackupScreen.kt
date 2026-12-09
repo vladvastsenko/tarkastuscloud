@@ -79,7 +79,9 @@ internal fun LocalBackupScreen(onBack: () -> Unit) {
     val save = rememberLauncherForActivityResult(CreateLocalZip()) { uri ->
         if (uri != null) {
             if (isGoogleDriveZipDestination(uri)) status = l[5]
-            else if (requestWork()) operate { CloudBackupManager.backupToDocument(context, uri) }
+            // The picker already created the file: finish the accepted local write even if
+            // connectivity changed after the user opened the picker.
+            else operate { CloudBackupManager.backupToDocument(context, uri) }
         }
     }
     val retained = remember { CloudBackupManager.retainedCopies(context) }
@@ -87,7 +89,7 @@ internal fun LocalBackupScreen(onBack: () -> Unit) {
     val exportCopy = rememberLauncherForActivityResult(CreateLocalZip()) { uri ->
         if (uri != null && selectedCopy.isNotBlank()) {
             if (isGoogleDriveZipDestination(uri)) status = l[5]
-            else if (requestWork()) {
+            else {
                 val name = selectedCopy
                 operate { CloudBackupManager.exportRetainedCopy(context,name,uri) }
             }

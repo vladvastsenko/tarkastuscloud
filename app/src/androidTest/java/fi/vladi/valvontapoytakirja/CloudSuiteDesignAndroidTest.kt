@@ -100,6 +100,8 @@ class CloudSuiteDesignAndroidTest {
                 val driveUri = android.net.Uri.parse("content://com.google.android.apps.docs.storage/document/remote")
                 assertTrue(isGoogleDriveZipDestination(driveUri))
                 assertTrue(runCatching { CloudBackupManager.backupToDocument(context, driveUri) }.exceptionOrNull() is IllegalArgumentException)
+                val denied = runCatching { CloudBackupManager.backupToFolder(context, driveUri) }.exceptionOrNull()
+                assertEquals("Premium required", denied?.message)
                 assertFalse(isGoogleDriveZipDestination(android.net.Uri.parse("content://com.android.externalstorage.documents/document/primary:local.zip")))
                 scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
                 compose.onNodeWithText(localBackup[0]).performScrollTo().assertIsDisplayed()
