@@ -75,6 +75,7 @@ import androidx.core.content.FileProvider
 import fi.vladi.tarkastuspoytakirja.AppLanguage
 import fi.vladi.tarkastuspoytakirja.MainActivity as TarkastusMainActivity
 import fi.vladi.valvontapoytakirja.cloud.CloudBackupScreen
+import fi.vladi.valvontapoytakirja.cloud.CloudDriveTitle
 import fi.vladi.tarkastuspoytakirja.storage.SharedDocumentsArchive
 import fi.vladi.valvontapoytakirja.data.ReportRepository
 import fi.vladi.valvontapoytakirja.model.InspectorProfile
@@ -296,6 +297,10 @@ private fun UnifiedLauncher(onSignOut: () -> Unit, onGuestPurchase: () -> Unit =
     var showSharedSettings by rememberSaveable { mutableStateOf(false) }
     var showManagement by rememberSaveable { mutableStateOf(false) }
     var showCloudBackup by rememberSaveable { mutableStateOf(false) }
+    val driveEntitled = !guestAccount && (premium.active || cloudTrial.cloudActive)
+    LaunchedEffect(driveEntitled) {
+        if (!driveEntitled) showCloudBackup = false
+    }
     var showUserGuide by rememberSaveable { mutableStateOf(false) }
 
     androidx.activity.compose.BackHandler(enabled = (showLocalBackup || showPremium || showUserGuide || showCloudBackup || showSharedSettings || showManagement)) {
@@ -345,13 +350,18 @@ private fun UnifiedLauncher(onSignOut: () -> Unit, onGuestPurchase: () -> Unit =
             Box(modifier = Modifier.weight(1f)) { UserGuideScreen(onBack = { showUserGuide = false }) }
             if ((pdfAdsEnabled)) CloudAdMobBanner()
         }
-    } else if (showCloudBackup && !BuildConfig.OFFLINE_PREVIEW) {
+    } else if (showCloudBackup && driveEntitled) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Box(modifier = Modifier.weight(1f)) { CloudBackupScreen(onBack = { showCloudBackup = false }) }
+            Box(modifier = Modifier.weight(1f)) {
+                CloudBackupScreen(
+                    hasDriveEntitlement = { premium.active || cloudTrial.cloudActive },
+                    onBack = { showCloudBackup = false }
+                )
+            }
             if ((pdfAdsEnabled)) CloudAdMobBanner()
         }
     } else if (showSharedSettings) {
-        SharedSettingsApp(onBack = { showSharedSettings = false })
+        SharedSettingsApp(onBack = { showSharedSettings = false }, onLocalBackup = { showLocalBackup = true })
     } else if (showManagement) {
         Column(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.weight(1f)) {
@@ -359,9 +369,8 @@ private fun UnifiedLauncher(onSignOut: () -> Unit, onGuestPurchase: () -> Unit =
             onSettings = {
                 showSharedSettings = true
             },
-            onCloudBackup = { if ((premium.active || cloudTrial.cloudActive) && hasValidatedWorkConnection(context)) showCloudBackup = true else showPremium = true },
+            onCloudBackup = { if (driveEntitled && hasValidatedWorkConnection(context)) showCloudBackup = true else showPremium = true },
             onPremium = { showPremium = true },
-            onLocalBackup = { showLocalBackup = true },
             onUserGuide = { showUserGuide = true },
             onBack = { showManagement = false },
             onSignOut = onSignOut,
@@ -440,7 +449,6 @@ private fun ManagementScreen(
     onSettings: () -> Unit,
     onCloudBackup: () -> Unit,
     onPremium: () -> Unit,
-    onLocalBackup: () -> Unit,
     onUserGuide: () -> Unit,
     onBack: () -> Unit,
     onSignOut: () -> Unit,
@@ -477,7 +485,6 @@ private fun ManagementScreen(
             }
         }
         PdfPhotoQualitySetting()
-        SuiteCloudMenuCard(localBackupLabels(AppLanguage.selected(context))[0], SuiteCloudSymbol.Backup, onLocalBackup)
         SuiteCloudMenuCard("Premium", SuiteCloudSymbol.Premium, onPremium)
         if (!guestMode) BiometricSettingsControl()
         else {
@@ -490,7 +497,7 @@ private fun ManagementScreen(
         }
         SuiteCloudMenuCard(stringResource(R.string.shared_settings), SuiteCloudSymbol.Settings, onSettings)
         SuiteCloudMenuCard(stringResource(R.string.user_guide_title), SuiteCloudSymbol.Guide, onUserGuide)
-        SuiteCloudMenuCard("Google Drive · PDF", SuiteCloudSymbol.Drive,
+        SuiteCloudMenuCard(CloudDriveTitle, SuiteCloudSymbol.Drive,
             onClick = { if (guestMode) onSignOut() else onCloudBackup() }, enabled = !BuildConfig.OFFLINE_PREVIEW)
         if (guestMode) Text(stringResource(R.string.guest_local_notice))
         OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
@@ -509,7 +516,7 @@ private fun ManagementScreen(
 }
 
 @Composable
-private fun SharedSettingsApp(onBack: () -> Unit) {
+private fun SharedSettingsApp(onBack: () -> Unit, onLocalBackup: () -> Unit) {
     val context = LocalContext.current
     val repository = remember { ReportRepository(context) }
     var appSettings by remember { mutableStateOf(repository.loadSettings()) }
@@ -599,7 +606,10 @@ private fun SharedSettingsApp(onBack: () -> Unit) {
                 pendingSettingsSignature = onImported
                 settingsSignatureLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             },
-            onBack = onBack
+            onBack = onBack,
+            localBackup = {
+                SuiteCloudMenuCard(localBackupLabels(AppLanguage.selected(context))[0], SuiteCloudSymbol.Backup, onLocalBackup)
+            }
         )
 
 }

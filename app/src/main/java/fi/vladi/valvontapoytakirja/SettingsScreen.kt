@@ -61,7 +61,8 @@ fun SettingsScreen(
     onPickLogo: ((String) -> Unit) -> Unit,
     onPickSignature: ((String) -> Unit) -> Unit,
     onBack: () -> Unit,
-    privacySettings: @Composable () -> Unit = {}
+    privacySettings: @Composable () -> Unit = {},
+    localBackup: @Composable () -> Unit = {}
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val requestWork = fi.vladi.tarkastuspoytakirja.LocalRequestWork.current
@@ -83,6 +84,7 @@ fun SettingsScreen(
         }
 
         privacySettings()
+        localBackup()
         SettingsSection(stringResource(R.string.settings_personal))
         val shownPersonal = personalDraft ?: settings
         if (personalDraft == null) {

@@ -1,6 +1,8 @@
 package fi.vladi.valvontapoytakirja
 import fi.vladi.tarkastuspoytakirja.SuiteOutlinedButton as OutlinedButton
 import fi.vladi.tarkastuspoytakirja.SuiteButton as Button
+import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -17,6 +19,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import fi.vladi.tarkastuspoytakirja.AppLanguage
 import fi.vladi.valvontapoytakirja.cloud.CloudBackupManager
+import fi.vladi.valvontapoytakirja.cloud.isGoogleDriveZipDestination
 import kotlinx.coroutines.*
 
 internal fun localBackupLabels(language: String): List<String> = when(language) {
@@ -46,6 +49,12 @@ internal fun localBackupLabels(language: String): List<String> = when(language) 
     "uk" -> listOf("Локальна резервна копія", "Зберегти ZIP", "Відновити ZIP", "Замінити поточні дані застосунку?", "Завершено", "Помилка операції")
     else -> listOf("Local backup", "Save ZIP", "Restore ZIP", "Replace current app data?", "Completed", "Operation failed")
 }
+/** The free ZIP exporter opens the on-device Android document roots. */
+internal class CreateLocalZip : ActivityResultContracts.CreateDocument("application/zip") {
+    override fun createIntent(context: Context, input: String): Intent =
+        super.createIntent(context, input).putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+}
+
 @Composable
 internal fun LocalBackupScreen(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -67,15 +76,21 @@ internal fun LocalBackupScreen(onBack: () -> Unit) {
             finally { busy = false }
         }
     }
-    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-        if (uri != null) operate { CloudBackupManager.backupToDocument(context, uri) }
+    val save = rememberLauncherForActivityResult(CreateLocalZip()) { uri ->
+        if (uri != null) {
+            if (isGoogleDriveZipDestination(uri)) status = l[5]
+            else if (requestWork()) operate { CloudBackupManager.backupToDocument(context, uri) }
+        }
     }
     val retained = remember { CloudBackupManager.retainedCopies(context) }
     var selectedCopy by rememberSaveable { mutableStateOf("") }
-    val exportCopy = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+    val exportCopy = rememberLauncherForActivityResult(CreateLocalZip()) { uri ->
         if (uri != null && selectedCopy.isNotBlank()) {
-            val name = selectedCopy
-            operate { CloudBackupManager.exportRetainedCopy(context,name,uri) }
+            if (isGoogleDriveZipDestination(uri)) status = l[5]
+            else if (requestWork()) {
+                val name = selectedCopy
+                operate { CloudBackupManager.exportRetainedCopy(context,name,uri) }
+            }
         }
     }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> restore = uri }

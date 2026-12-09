@@ -9,6 +9,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import fi.vladi.tarkastuspoytakirja.AppLanguage
+import fi.vladi.valvontapoytakirja.cloud.CloudBackupManager
+import fi.vladi.valvontapoytakirja.cloud.isGoogleDriveZipDestination
 import fi.vladi.tarkastuspoytakirja.pdf.PdfPhotoQuality
 import fi.vladi.tarkastuspoytakirja.model.ReportTypes
 import org.junit.Assert.*
@@ -80,6 +82,29 @@ class CloudSuiteDesignAndroidTest {
                 scenario.recreate()
                 compose.onNodeWithText("Высокое качество").performScrollTo().assertIsDisplayed()
                 screenshot("settings")
+                val localBackup = localBackupLabels("ru")
+                var sharedSettings = ""
+                scenario.onActivity { sharedSettings = it.getString(R.string.shared_settings) }
+                compose.onNodeWithText("Google Drive").performScrollTo().assertIsDisplayed()
+                compose.onNodeWithText("Google Drive · PDF").assertDoesNotExist()
+                compose.onNodeWithText(localBackup[0]).assertDoesNotExist()
+                compose.onNodeWithText(sharedSettings).performScrollTo().performClick()
+                compose.onNodeWithText(localBackup[0]).performScrollTo().performClick()
+                compose.onNodeWithText(localBackup[1]).assertIsDisplayed().assertIsEnabled()
+                compose.onNodeWithText(localBackup[2]).assertIsDisplayed().assertIsEnabled()
+                compose.onNodeWithText("Google Drive").assertDoesNotExist()
+                val create = CreateLocalZip().createIntent(context, "local.zip")
+                assertEquals(android.content.Intent.ACTION_CREATE_DOCUMENT, create.action)
+                assertEquals("application/zip", create.type)
+                assertTrue(create.getBooleanExtra(android.content.Intent.EXTRA_LOCAL_ONLY, false))
+                val driveUri = android.net.Uri.parse("content://com.google.android.apps.docs.storage/document/remote")
+                assertTrue(isGoogleDriveZipDestination(driveUri))
+                assertTrue(runCatching { CloudBackupManager.backupToDocument(context, driveUri) }.exceptionOrNull() is IllegalArgumentException)
+                assertFalse(isGoogleDriveZipDestination(android.net.Uri.parse("content://com.android.externalstorage.documents/document/primary:local.zip")))
+                scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+                compose.onNodeWithText(localBackup[0]).performScrollTo().assertIsDisplayed()
+                scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+                compose.onNodeWithText(sharedSettings).performScrollTo().assertIsDisplayed()
                 scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
                 home()
                 fun openReport() {

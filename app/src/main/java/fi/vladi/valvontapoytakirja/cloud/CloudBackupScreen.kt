@@ -34,6 +34,8 @@ import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Locale
 
+internal const val CloudDriveTitle = "Google Drive"
+
 private const val BACKUP_PREFS = "tarkastus_cloud_universal_backup"
 private const val DRIVE_TREE_URI = "drive_tree_uri"
 private const val PRIVATE_BACKUP_TREE_URI = "private_backup_tree_uri"
@@ -55,23 +57,26 @@ private fun foldersOverlap(first: String?, second: String?): Boolean {
 }
 
 @Composable
-fun CloudBackupScreen(onBack: () -> Unit) {
+internal fun CloudBackupScreen(hasDriveEntitlement: () -> Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
-    fun requireConnection(): Boolean {
+    val auth = com.google.firebase.auth.FirebaseAuth.getInstance()
+    val uid = auth.currentUser?.uid
+    fun stillEntitled(): Boolean = uid != null && auth.currentUser?.uid == uid && hasDriveEntitlement()
+    fun requireDriveAccess(): Boolean {
+        if (!stillEntitled()) return false
         if (fi.vladi.valvontapoytakirja.hasValidatedWorkConnection(context)) return true
         android.widget.Toast.makeText(context,
             fi.vladi.valvontapoytakirja.offlineWorkWords(fi.vladi.tarkastuspoytakirja.AppLanguage.selected(context)).title,
             android.widget.Toast.LENGTH_SHORT).show()
         return false
     }
-    if (com.google.firebase.auth.FirebaseAuth.getInstance().currentUser == null) {
+    if (uid == null || !hasDriveEntitlement()) {
         Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.guest_cloud_required))
             Button(onClick = onBack) { Text(stringResource(R.string.back)) }
         }
         return
     }
-    val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser!!.uid
     val preferences = remember(uid) { context.getSharedPreferences("${BACKUP_PREFS}_$uid", Context.MODE_PRIVATE) }
     var folderUri by remember { mutableStateOf(preferences.getString(DRIVE_TREE_URI, null)) }
     var privateBackupUri by remember { mutableStateOf(preferences.getString(PRIVATE_BACKUP_TREE_URI, null)) }
@@ -142,7 +147,7 @@ fun CloudBackupScreen(onBack: () -> Unit) {
     val language = fi.vladi.tarkastuspoytakirja.AppLanguage.selected(context)
     val sharedLabels = sharedPdfFolderWords(language)
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) {
+        if (uri != null && requireDriveAccess()) {
             runCatching {
                 context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
@@ -159,7 +164,7 @@ fun CloudBackupScreen(onBack: () -> Unit) {
         }
     }
     val privateBackupPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) {
+        if (uri != null && requireDriveAccess()) {
             val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
             val granted = runCatching {
                 context.contentResolver.takePersistableUriPermission(uri, flags)
@@ -220,9 +225,7 @@ fun CloudBackupScreen(onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedButton(onClick = onBack, enabled = !busy) { Text(stringResource(R.string.cloud_back)) }
-        Text("Google Drive", style = MaterialTheme.typography.headlineMedium)
-        Text(if (language == "ru") "Общие PDF" else "PDF · Google Drive",
-            style = MaterialTheme.typography.titleLarge)
+        Text(CloudDriveTitle, style = MaterialTheme.typography.headlineMedium)
         Text(sharedLabels.first, style = MaterialTheme.typography.bodySmall)
         if (busy) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { CircularProgressIndicator(); Text(stringResource(R.string.cloud_processing)) }
         if (syncStatus.isNotBlank()) Text(syncStatus, style = MaterialTheme.typography.bodyMedium)
@@ -234,26 +237,29 @@ fun CloudBackupScreen(onBack: () -> Unit) {
             openLabel = openPdfLabel,
             canOpen = selectedTree != null,
             enabled = !busy,
-            onChoose = { if (requireConnection()) folderPicker.launch(null) },
-            onOpen = { if (requireConnection()) showPdfBrowser = true }
+            onChoose = { if (requireDriveAccess()) folderPicker.launch(null) },
+            onOpen = { if (requireDriveAccess()) showPdfBrowser = true }
         )
         androidx.compose.material3.HorizontalDivider()
         Text(labels.single(), style = MaterialTheme.typography.titleLarge)
         Text(status, style = MaterialTheme.typography.bodyMedium)
         if (privateBackupTree != null) privateName?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
-        OutlinedButton(onClick = { if (requireConnection()) privateBackupPicker.launch(null) }, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
+        OutlinedButton(onClick = { if (requireDriveAccess()) privateBackupPicker.launch(null) }, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
             Text(stringResource(R.string.cloud_choose_private_backup_folder))
         }
         Text(stringResource(R.string.cloud_private_backup_hint), style = MaterialTheme.typography.bodySmall)
         OutlinedButton(
             onClick = {
-                if (!requireConnection()) return@OutlinedButton
+                if (!requireDriveAccess()) return@OutlinedButton
                 val uri = privateBackupTree
                 if (uri == null) status = context.getString(R.string.cloud_private_backup_invalid) else {
                     busy = true
                     scope.launch {
                         status = try {
-                            val result = withContext(Dispatchers.IO) { CloudBackupManager.backupToFolder(context, uri) }
+                            val result = withContext(Dispatchers.IO) {
+                                check(stillEntitled() && fi.vladi.valvontapoytakirja.hasValidatedWorkConnection(context))
+                                CloudBackupManager.backupToFolder(context, uri)
+                            }
                             val refreshed = withContext(Dispatchers.IO) { CloudBackupManager.listBackups(context, uri) }
                             backups = refreshed
                             selectedBackupUri = refreshed.firstOrNull()?.uri?.toString()
@@ -295,7 +301,7 @@ fun CloudBackupScreen(onBack: () -> Unit) {
 
     if (selectedTree != null && showPdfBrowser) {
         val stillSelected = {
-            com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid == uid &&
+            stillEntitled() &&
                 preferences.getString(DRIVE_TREE_URI, null) == selectedTree.toString() &&
                 !foldersOverlap(selectedTree.toString(), preferences.getString(PRIVATE_BACKUP_TREE_URI, null))
         }
@@ -309,7 +315,7 @@ fun CloudBackupScreen(onBack: () -> Unit) {
             text = { Text(stringResource(R.string.cloud_restore_confirm_details, formatBackupDate(context, selectedBackup.name), formatBackupSize(selectedBackup.sizeBytes))) },
             confirmButton = {
                 TextButton(enabled = !busy, onClick = {
-                    if (!requireConnection()) return@TextButton
+                    if (!requireDriveAccess()) return@TextButton
                     showRestoreConfirmation = false
                     busy = true
                     restoreCompleted = false
@@ -318,7 +324,10 @@ fun CloudBackupScreen(onBack: () -> Unit) {
                     scope.launch {
                         status = try {
                             check(tree != null) { context.getString(R.string.cloud_private_backup_invalid) }
-                            val safetyCopy = withContext(Dispatchers.IO) { CloudBackupManager.backupToFolder(context, tree) }
+                            val safetyCopy = withContext(Dispatchers.IO) {
+                                check(stillEntitled() && fi.vladi.valvontapoytakirja.hasValidatedWorkConnection(context))
+                                CloudBackupManager.backupToFolder(context, tree)
+                            }
                             withContext(Dispatchers.IO) { CloudBackupManager.restoreCloudFromUri(context, backupToRestore.uri) }
                             restoreCompleted = true
                             context.getString(R.string.cloud_restore_safety_copy, context.getString(R.string.cloud_restore_success), safetyCopy)
