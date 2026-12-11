@@ -25,8 +25,8 @@ android {
         minSdk = 26
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         targetSdk = 36
-        versionCode = 3
-        versionName = if (preview) "0.1.2-sync-test-preview" else "0.1.2-sync-test"
+        versionCode = 10
+        versionName = if (preview) "0.1.9-backup-test-preview" else "0.1.9-backup-test"
         buildConfigField("boolean", "OFFLINE_PREVIEW", preview.toString())
         buildConfigField("boolean", "PREMIUM_CHECKOUT_ENABLED", (!preview && providers.gradleProperty("premiumCheckout").orNull == "true").toString())
         buildConfigField("boolean", "PREMIUM_TRIAL_SERVER_ENABLED",
