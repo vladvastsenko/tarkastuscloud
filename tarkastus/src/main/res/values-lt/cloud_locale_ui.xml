@@ -1,0 +1,4 @@
+<resources>
+    <string name="signature_draw_hint">Pirštu nupieškite parašą aukščiau esančiame laukelyje.</string>
+    <string name="signature_clear">Išvalyti parašą</string>
+</resources>

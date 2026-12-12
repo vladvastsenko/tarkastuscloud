@@ -8,7 +8,10 @@ object PdfFileNames {
         "en" to "site", "fi" to "kohde", "sv" to "objekt", "nb" to "objekt",
         "da" to "objekt", "et" to "objekt", "lv" to "objekts", "lt" to "objektas",
         "ru" to "объект", "fr" to "site", "es" to "obra", "it" to "sito",
-        "de" to "objekt", "pl" to "obiekt"
+        "de" to "objekt", "pl" to "obiekt",
+        "nl" to "locatie", "pt" to "obra", "cs" to "objekt", "sk" to "objekt",
+        "hu" to "helyszín", "ro" to "obiectiv", "bg" to "обект", "hr" to "lokacija",
+        "sl" to "objekt", "el" to "έργο", "uk" to "об’єкт"
     )
     private val forbidden = Regex("""[\\/:*?"<>|\p{Cntrl}]+""")
     private val whitespace = Regex("""\s+""")

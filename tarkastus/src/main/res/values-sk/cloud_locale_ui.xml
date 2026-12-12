@@ -1,0 +1,4 @@
+<resources>
+  <string name="signature_draw_hint">Nakreslite podpis prstom do poľa vyššie.</string>
+  <string name="signature_clear">Vymazať podpis</string>
+</resources>

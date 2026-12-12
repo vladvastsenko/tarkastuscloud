@@ -1,5 +1,15 @@
 package fi.vladi.valvontapoytakirja
 
+import fi.vladi.tarkastuspoytakirja.SuiteSelector
+import fi.vladi.tarkastuspoytakirja.pdf.PdfPhotoQuality
+import fi.vladi.tarkastuspoytakirja.SuiteCloudTheme
+import fi.vladi.tarkastuspoytakirja.SuiteCloudSystemBars
+import fi.vladi.tarkastuspoytakirja.SuiteCloudContent
+import fi.vladi.tarkastuspoytakirja.SuiteCloudPage
+import fi.vladi.tarkastuspoytakirja.SuiteCloudMenuCard
+import fi.vladi.tarkastuspoytakirja.SuiteCloudSymbol
+import fi.vladi.tarkastuspoytakirja.SuiteOutlinedButton as OutlinedButton
+import fi.vladi.tarkastuspoytakirja.SuiteButton as Button
 import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
@@ -23,10 +33,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -38,7 +45,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -69,6 +75,7 @@ import androidx.core.content.FileProvider
 import fi.vladi.tarkastuspoytakirja.AppLanguage
 import fi.vladi.tarkastuspoytakirja.MainActivity as TarkastusMainActivity
 import fi.vladi.valvontapoytakirja.cloud.CloudBackupScreen
+import fi.vladi.valvontapoytakirja.cloud.CloudDriveTitle
 import fi.vladi.tarkastuspoytakirja.storage.SharedDocumentsArchive
 import fi.vladi.valvontapoytakirja.data.ReportRepository
 import fi.vladi.valvontapoytakirja.model.InspectorProfile
@@ -93,21 +100,23 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (!BuildConfig.OFFLINE_PREVIEW && (BuildConfig.PREMIUM_CHECKOUT_ENABLED || BuildConfig.PREMIUM_TRIAL_SERVER_ENABLED)) {
-            com.google.firebase.appcheck.FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
-                com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory.getInstance()
-            )
-        }
         val recovery = runCatching {
             fi.vladi.valvontapoytakirja.cloud.recoverInterruptedRestore(java.io.File(applicationInfo.dataDir, "files"))
         }
         if (recovery.isFailure) {
-            setContent { MaterialTheme { Box(Modifier.fillMaxSize().safeDrawingPadding()) { RecoveryScreen(File(applicationInfo.dataDir, "files")) { recreate() } } } }
+            setContent {
+                SuiteCloudTheme {
+                    SuiteCloudSystemBars(window)
+                    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+                        SuiteCloudContent { RecoveryScreen(File(applicationInfo.dataDir, "files")) { recreate() } }
+                    }
+                }
+            }
             return
         }
         val languageChosen = AppLanguage.hasSelection(this)
         setContent {
-            MaterialTheme(colorScheme = fi.vladi.tarkastuspoytakirja.TarkastusBlueColors) {
+            SuiteCloudTheme {
                 var greetingDeadline by rememberSaveable {
                     mutableStateOf(CloudLaunchGreeting.deadline(
                         languageChosen, savedInstanceState != null, android.os.SystemClock.elapsedRealtime()
@@ -126,30 +135,38 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                             bars.systemBarsBehavior = originalBehavior
                         }
                     }
-                    CloudLaunchGreetingScreen(AppLanguage.selected(this@MainActivity))
+                    CloudWelcomeTheme {
+                        CloudLaunchGreetingScreen(AppLanguage.selected(this@MainActivity))
+                    }
                     LaunchedEffect(greetingDeadline) {
                         delay(CloudLaunchGreeting.remaining(greetingDeadline, android.os.SystemClock.elapsedRealtime()))
                         greetingDeadline = 0L
                     }
-                } else Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), color = MaterialTheme.colorScheme.background) {
+                } else Surface(
+                    modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+                    color = if (languageChosen) MaterialTheme.colorScheme.background
+                        else fi.vladi.tarkastuspoytakirja.TarkastusBlueColors.background,
+                ) {
                     if (!languageChosen) {
-                        FirstLaunchLanguageScreen { language ->
-                            AppLanguage.save(this@MainActivity, language)
-                            recreate()
+                        CloudWelcomeTheme {
+                            FirstLaunchLanguageScreen { language ->
+                                AppLanguage.save(this@MainActivity, language)
+                                recreate()
+                            }
                         }
                     } else {
-                        // Show after language selection and before auth or advertising UI.
-                        // Continue closes it for this session; the opt-out persists across launches.
-                        var guideContinued by rememberSaveable { mutableStateOf(false) }
-                        val guideAcknowledged = remember { GuideReminderPreferences.isAcknowledged(this@MainActivity) }
-                        if (!guideContinued && !guideAcknowledged) {
-                            FirstLaunchGuideDialog(onContinue = { guideContinued = true })
-                        } else {
-                            val consent = remember { if (BuildConfig.OFFLINE_PREVIEW) null else AdConsentManager(this@MainActivity) }
-                            if (BuildConfig.OFFLINE_PREVIEW) UnifiedLauncher(onSignOut = {}, consent = consent)
-                            else CloudAuthGate { signOut, purchase, startTrialAccount, checkout, finished, declined ->
-                                UnifiedLauncher(onSignOut = signOut, onGuestPurchase = purchase, onGuestTrial = startTrialAccount, registrationCheckout = checkout,
-                                    onCheckoutFinished = finished, onCheckoutDeclined = declined, consent = consent)
+                        SuiteCloudSystemBars(window)
+                        SuiteCloudContent {
+                            // Show after language selection and before auth or advertising UI.
+                            // Continue closes it for this session; the opt-out persists across launches.
+                            var guideContinued by rememberSaveable { mutableStateOf(false) }
+                            val guideAcknowledged = remember { GuideReminderPreferences.isAcknowledged(this@MainActivity) }
+                            if (!guideContinued && !guideAcknowledged) {
+                                FirstLaunchGuideDialog(onContinue = { guideContinued = true })
+                            } else {
+                                val consent = remember { if (BuildConfig.OFFLINE_PREVIEW) null else AdConsentManager(this@MainActivity) }
+                                if (BuildConfig.OFFLINE_PREVIEW) UnifiedLauncher(consent)
+                                else BiometricSessionGate { UnifiedLauncher(consent) }
                             }
                         }
                     }
@@ -159,9 +176,19 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     }
 }
 
+/** Preserve the original artwork, text metrics and full-size first-launch surfaces. */
+@Composable
+private fun CloudWelcomeTheme(content: @Composable () -> Unit) = MaterialTheme(
+    colorScheme = fi.vladi.tarkastuspoytakirja.TarkastusBlueColors,
+    typography = androidx.compose.material3.Typography(),
+    shapes = androidx.compose.material3.Shapes(),
+    content = content,
+)
+
 @Composable
 private fun FirstLaunchLanguageScreen(onContinue: (String) -> Unit) {
     val languages = AppLanguage.options
+    val context = LocalContext.current
     var selected by remember { mutableStateOf("en") }
     var expanded by remember { mutableStateOf(false) }
     androidx.compose.foundation.layout.BoxWithConstraints(
@@ -184,7 +211,7 @@ private fun FirstLaunchLanguageScreen(onContinue: (String) -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Box {
-                    OutlinedButton(
+                    androidx.compose.material3.OutlinedButton(
                         onClick = { expanded = true },
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.outlinedButtonColors(
@@ -202,8 +229,8 @@ private fun FirstLaunchLanguageScreen(onContinue: (String) -> Unit) {
                         }
                     }
                 }
-                Button(onClick = { onContinue(selected) }, modifier = Modifier.fillMaxWidth()) {
-                    Text("START")
+                androidx.compose.material3.Button(onClick = { onContinue(selected) }, modifier = Modifier.fillMaxWidth()) {
+                    Text(remember(context, selected) { AppLanguage.wrap(context, selected).getString(R.string.cloud_welcome_start) })
                 }
             }
         }
@@ -211,57 +238,41 @@ private fun FirstLaunchLanguageScreen(onContinue: (String) -> Unit) {
 }
 
 @Composable
-private fun UnifiedLauncher(onSignOut: () -> Unit, onGuestPurchase: () -> Unit = {}, onGuestTrial: (Long) -> Unit = {}, registrationCheckout: Boolean = false, onCheckoutFinished: () -> Unit = {}, onCheckoutDeclined: () -> Unit = {}, consent: AdConsentManager?) {
+private fun UnifiedLauncher(consent: AdConsentManager?) {
     val context = LocalContext.current
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) { SharedDocumentsArchive.ensureFolder(context) }
     }
     val premium = rememberPremiumController()
     val trial = rememberPremiumTrial()
-    val cloudTrial = rememberTrialCloudController()
-    val work = rememberLocalWorkGate(premium, trial, cloudTrial)
-    // Ads/consent are never a prerequisite for starting local work or reads.
-    LaunchedEffect(consent, work.validated, cloudTrial) {
-        if (work.validated) {
-            consent?.requestForLaunch {}
-            cloudTrial.refresh()
-        }
+    val work = rememberLocalWorkGate(premium, trial)
+    // Ads and Play are separate; consent is not a prerequisite for using local editors.
+    val localTrialEnabled = !isDeveloperTestAccount()
+    LaunchedEffect(work.validated) { if (work.validated) premium.refresh() }
+    val automaticConsentEligible = work.validated && !(localTrialEnabled && trial.status.active) &&
+        permitsCloudAds(BuildConfig.OFFLINE_PREVIEW, premium.active || premium.offlineActive,
+            premium.adsStatusKnown, premium.subscriptionState)
+    LaunchedEffect(consent, automaticConsentEligible) {
+        if (automaticConsentEligible) consent?.requestForLaunch {}
     }
-    val trialAvailable = !registrationCheckout && !premium.active && !premium.offlineActive && !isDeveloperTestAccount()
-    val guestAccount = BuildConfig.OFFLINE_PREVIEW || com.google.firebase.auth.FirebaseAuth.getInstance().currentUser == null
-    val holdTrialAds = !isDeveloperTestAccount()
-    val installTrialActive = holdTrialAds && (trial.status.active || cloudTrial.localActive)
-    val joinTrialDrive: () -> Unit = {
-        trial.proposedCloudEnd()?.let { proposed ->
-            if (guestAccount) onGuestTrial(proposed) else cloudTrial.start(proposed)
-        }
-    }
+    val trialAvailable = !premium.active && !premium.offlineActive && localTrialEnabled
     var offlinePremiumDetails by rememberSaveable { mutableStateOf(false) }
-    var showPremium by rememberSaveable { mutableStateOf(registrationCheckout) }
-    LaunchedEffect(registrationCheckout, premium.active) {
-        if (registrationCheckout) {
-            showPremium = true
-            if (premium.active) onCheckoutFinished()
-        }
-    }
-    val closePremium: () -> Unit = {
-        showPremium = false
-        if (registrationCheckout && !premium.active) onCheckoutDeclined()
-    }
+    var showPremium by rememberSaveable { mutableStateOf(false) }
+    val closePremium: () -> Unit = { showPremium = false }
     var showLocalBackup by rememberSaveable { mutableStateOf(false) }
-    val checkoutState = androidx.compose.runtime.rememberUpdatedState(registrationCheckout)
-    val trialAdBlock = androidx.compose.runtime.rememberUpdatedState(holdTrialAds)
     val interstitial = remember(context, premium, consent, trial) {
         PdfInterstitialManager(context as ComponentActivity) {
-            !(trialAdBlock.value && (trial.activeNow() || cloudTrial.localNow())) && !premium.offlineActive && pdfAdsAllowed(premium, consent, checkoutState.value)
+            hasValidatedWorkConnection(context) && !(localTrialEnabled && trial.activeNow()) &&
+                pdfAdsAllowed(premium, consent)
         }
     }
-    val pdfAdsEnabled = !installTrialActive && !premium.offlineActive && pdfAdsAllowed(premium, consent, registrationCheckout)
+    val pdfAdsEnabled = work.validated && !(localTrialEnabled && trial.status.active) && pdfAdsAllowed(premium, consent)
     androidx.compose.runtime.SideEffect { interstitial.updateAllowed(pdfAdsEnabled) }
     DisposableEffect(interstitial) { onDispose { interstitial.close() } }
     var showSharedSettings by rememberSaveable { mutableStateOf(false) }
     var showManagement by rememberSaveable { mutableStateOf(false) }
     var showCloudBackup by rememberSaveable { mutableStateOf(false) }
+    val driveEntitled = premium.active && work.validated && PremiumAccess.canUseDrive()
     var showUserGuide by rememberSaveable { mutableStateOf(false) }
 
     androidx.activity.compose.BackHandler(enabled = (showLocalBackup || showPremium || showUserGuide || showCloudBackup || showSharedSettings || showManagement)) {
@@ -274,11 +285,10 @@ private fun UnifiedLauncher(onSignOut: () -> Unit, onGuestPurchase: () -> Unit =
             showManagement -> showManagement = false
         }
     }
-    if (trialAvailable && !installTrialActive && (trial.status.needsOffer || cloudTrial.expiryOffer)) {
-        fun dismissTrialOffer() { trial.dismissOffer(); cloudTrial.dismissOffer() }
+    if (trialAvailable && trial.status.needsOffer) {
         PremiumTrialOffer(
-            onBuy = { dismissTrialOffer(); if (guestAccount) { showPremium = false; onGuestPurchase() } else showPremium = true },
-            onFree = ::dismissTrialOffer,
+            onBuy = { trial.dismissOffer(); showPremium = true },
+            onFree = trial::dismissOffer,
             purchaseAvailable = BuildConfig.PREMIUM_CHECKOUT_ENABLED
         )
     }
@@ -291,10 +301,8 @@ private fun UnifiedLauncher(onSignOut: () -> Unit, onGuestPurchase: () -> Unit =
     if (offlinePremiumDetails) {
         androidx.compose.ui.window.Dialog(onDismissRequest = { offlinePremiumDetails = false }) {
             Surface(modifier = Modifier.fillMaxSize(.88f), shape = MaterialTheme.shapes.extraLarge) {
-                PremiumManagementScreen(premium, onBack = { offlinePremiumDetails = false }, onSignIn = onSignOut,
-                    trial = trial.takeIf { trialAvailable }, verifiedTrialActive = cloudTrial.localActive,
-                    trialDriveConnected = cloudTrial.cloudActive, onTrialDrive = joinTrialDrive,
-                    onGuestPurchase = onGuestPurchase, online = work.validated)
+                PremiumManagementScreen(premium, onBack = { offlinePremiumDetails = false },
+                    trial = trial.takeIf { trialAvailable }, online = work.validated)
             }
         }
     }
@@ -302,22 +310,26 @@ private fun UnifiedLauncher(onSignOut: () -> Unit, onGuestPurchase: () -> Unit =
     if (showLocalBackup) {
         LocalBackupScreen(onBack = { showLocalBackup = false })
     } else if (showPremium) {
-        PremiumManagementScreen(premium, onBack = closePremium, onSignIn = onSignOut,
-            registrationCheckout = registrationCheckout, trial = trial.takeIf { trialAvailable },
-            verifiedTrialActive = cloudTrial.localActive, trialDriveConnected = cloudTrial.cloudActive,
-            onTrialDrive = joinTrialDrive, onGuestPurchase = onGuestPurchase, online = work.validated)
+        PremiumManagementScreen(premium, onBack = closePremium,
+            trial = trial.takeIf { trialAvailable }, online = work.validated)
     } else if (showUserGuide) {
         Column(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.weight(1f)) { UserGuideScreen(onBack = { showUserGuide = false }) }
             if ((pdfAdsEnabled)) CloudAdMobBanner()
         }
-    } else if (showCloudBackup && !BuildConfig.OFFLINE_PREVIEW) {
+    } else if (showCloudBackup) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Box(modifier = Modifier.weight(1f)) { CloudBackupScreen(onBack = { showCloudBackup = false }) }
+            Box(modifier = Modifier.weight(1f)) {
+                CloudBackupScreen(
+                    driveAvailable = driveEntitled,
+                    hasDriveEntitlement = PremiumAccess::canUseDrive,
+                    onBack = { showCloudBackup = false }
+                )
+            }
             if ((pdfAdsEnabled)) CloudAdMobBanner()
         }
     } else if (showSharedSettings) {
-        SharedSettingsApp(onBack = { showSharedSettings = false })
+        SharedSettingsApp(onBack = { showSharedSettings = false }, onLocalBackup = { showLocalBackup = true })
     } else if (showManagement) {
         Column(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.weight(1f)) {
@@ -325,12 +337,10 @@ private fun UnifiedLauncher(onSignOut: () -> Unit, onGuestPurchase: () -> Unit =
             onSettings = {
                 showSharedSettings = true
             },
-            onCloudBackup = { if ((premium.active || cloudTrial.cloudActive) && hasValidatedWorkConnection(context)) showCloudBackup = true else showPremium = true },
+            onCloudBackup = { if (driveEntitled && hasValidatedWorkConnection(context)) showCloudBackup = true else showPremium = true },
             onPremium = { showPremium = true },
-            onLocalBackup = { showLocalBackup = true },
             onUserGuide = { showUserGuide = true },
             onBack = { showManagement = false },
-            onSignOut = onSignOut,
             consent = consent
                 )
             }
@@ -406,35 +416,17 @@ private fun ManagementScreen(
     onSettings: () -> Unit,
     onCloudBackup: () -> Unit,
     onPremium: () -> Unit,
-    onLocalBackup: () -> Unit,
     onUserGuide: () -> Unit,
     onBack: () -> Unit,
-    onSignOut: () -> Unit,
     consent: AdConsentManager?
 ) {
     val context = LocalContext.current
-    val guestMode = BuildConfig.OFFLINE_PREVIEW || com.google.firebase.auth.FirebaseAuth.getInstance().currentUser == null
     var languageMenu by remember { mutableStateOf(false) }
-    var confirmSignOut by remember { mutableStateOf(false) }
-    if (confirmSignOut) {
-        AlertDialog(
-            onDismissRequest = { confirmSignOut = false },
-            title = { Text(stringResource(R.string.sign_out)) },
-            text = { Text(stringResource(R.string.logout_confirm)) },
-            confirmButton = { TextButton(onClick = { confirmSignOut = false; onSignOut() }) { Text(stringResource(R.string.confirm)) } },
-            dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text(stringResource(R.string.cancel)) } }
-        )
-    }
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Text(stringResource(R.string.shared_settings), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+    SuiteCloudPage {
+        Text(stringResource(R.string.settings_sync), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text(stringResource(R.string.language), fontWeight = FontWeight.Bold)
         Box {
-            OutlinedButton(onClick = { languageMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                Text(AppLanguage.flaggedLabel(AppLanguage.selected(context)) + " ▾")
-            }
+            SuiteSelector(AppLanguage.flaggedLabel(AppLanguage.selected(context)), { languageMenu = true }, Modifier.fillMaxWidth())
             DropdownMenu(expanded = languageMenu, onDismissRequest = { languageMenu = false }) {
                 AppLanguage.options.forEach { (code, label) ->
                     DropdownMenuItem(text = { Text(AppLanguage.flaggedLabel(code)) }, onClick = {
@@ -447,45 +439,25 @@ private fun ManagementScreen(
                 }
             }
         }
-        OutlinedButton(onClick = onLocalBackup, modifier = Modifier.fillMaxWidth()) { Text(localBackupLabels(AppLanguage.selected(context))[0]) }
-        OutlinedButton(onClick = onPremium, modifier = Modifier.fillMaxWidth()) { Text("Premium") }
-        if (!guestMode) BiometricSettingsControl()
-        else {
-            Text(stringResource(R.string.bio_title))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.bio_disabled))
-                Switch(checked = false, onCheckedChange = {}, enabled = false)
-            }
-        }
-        Button(onClick = onSettings, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.shared_settings))
-        }
-        OutlinedButton(onClick = onUserGuide, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.user_guide_title))
-        }
-        Button(onClick = { if (guestMode) onSignOut() else onCloudBackup() },
-            enabled = !BuildConfig.OFFLINE_PREVIEW, modifier = Modifier.fillMaxWidth()) {
-            Text("Google Drive · PDF")
-        }
-        if (guestMode) Text(stringResource(R.string.guest_local_notice))
+        PdfPhotoQualitySetting()
+        SuiteCloudMenuCard("Premium", SuiteCloudSymbol.Premium, onPremium)
+        if (!BuildConfig.OFFLINE_PREVIEW) BiometricSettingsControl()
+        SuiteCloudMenuCard(stringResource(R.string.shared_settings), SuiteCloudSymbol.Settings, onSettings)
+        SuiteCloudMenuCard(stringResource(R.string.user_guide_title), SuiteCloudSymbol.Guide, onUserGuide)
+        SuiteCloudMenuCard(CloudDriveTitle, SuiteCloudSymbol.Drive,
+            onClick = onCloudBackup, enabled = !BuildConfig.OFFLINE_PREVIEW)
         OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
             Text("← " + stringResource(R.string.back))
-        }
-        OutlinedButton(onClick = { if (guestMode) onSignOut() else confirmSignOut = true },
-            enabled = !BuildConfig.OFFLINE_PREVIEW, modifier = Modifier.fillMaxWidth()) {
-            Text(if (guestMode) stringResource(R.string.guest_sign_in) else stringResource(R.string.sign_out))
         }
         val policyUri = androidx.compose.ui.platform.LocalUriHandler.current
         OutlinedButton(onClick = { policyUri.openUri("https://vladi.fi/tarkastus-cloud/privacy/") },
             modifier = Modifier.fillMaxWidth()) { Text(privacyPolicyLabel(fi.vladi.tarkastuspoytakirja.AppLanguage.selected(context))) }
         AdPrivacySettingsButton(consent)
-        if (!guestMode) DeleteAccountControl(onDeleted = onSignOut)
     }
 }
 
 @Composable
-private fun SharedSettingsApp(onBack: () -> Unit) {
+private fun SharedSettingsApp(onBack: () -> Unit, onLocalBackup: () -> Unit) {
     val context = LocalContext.current
     val repository = remember { ReportRepository(context) }
     var appSettings by remember { mutableStateOf(repository.loadSettings()) }
@@ -575,7 +547,35 @@ private fun SharedSettingsApp(onBack: () -> Unit) {
                 pendingSettingsSignature = onImported
                 settingsSignatureLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             },
-            onBack = onBack
+            onBack = onBack,
+            localBackup = {
+                SuiteCloudMenuCard(localBackupLabels(AppLanguage.selected(context))[0], SuiteCloudSymbol.Backup, onLocalBackup)
+            }
         )
 
+}
+
+@Composable
+private fun PdfPhotoQualitySetting() {
+    val context = LocalContext.current
+    var quality by remember { mutableStateOf(PdfPhotoQuality.selected(context)) }
+    var expanded by remember { mutableStateOf(false) }
+    fun label(value: PdfPhotoQuality) = when (value) {
+        PdfPhotoQuality.ORDINARY -> R.string.pdf_photo_quality_standard
+        PdfPhotoQuality.HIGH -> R.string.pdf_photo_quality_high
+    }
+
+    Text(stringResource(R.string.pdf_photo_quality), fontWeight = FontWeight.Bold)
+    Box {
+        SuiteSelector(stringResource(label(quality)), { expanded = true }, Modifier.fillMaxWidth())
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            PdfPhotoQuality.entries.forEach { option ->
+                DropdownMenuItem(text = { Text(stringResource(label(option))) }, onClick = {
+                    PdfPhotoQuality.save(context, option)
+                    quality = option
+                    expanded = false
+                })
+            }
+        }
+    }
 }

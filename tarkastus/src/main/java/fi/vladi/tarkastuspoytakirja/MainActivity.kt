@@ -1,5 +1,8 @@
 package fi.vladi.tarkastuspoytakirja
 
+import fi.vladi.tarkastuspoytakirja.SuiteCard as Card
+import fi.vladi.tarkastuspoytakirja.SuiteOutlinedButton as OutlinedButton
+import fi.vladi.tarkastuspoytakirja.SuiteButton as Button
 import fi.vladi.tarkastuspoytakirja.pdf.PdfFileNames
 import fi.vladi.tarkastuspoytakirja.storage.PdfExportDialog
 import android.app.Activity
@@ -36,16 +39,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -116,9 +115,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme(colorScheme = TarkastusBlueColors) {
+            SuiteCloudTheme {
+                SuiteCloudSystemBars(window)
                 Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), color = MaterialTheme.colorScheme.background) {
-                    TarkastusApp()
+                    SuiteCloudContent { TarkastusApp() }
                 }
             }
         }
@@ -457,29 +457,33 @@ private fun HomeScreen(
     onManagement: (() -> Unit)? = null,
     homeFooter: @Composable () -> Unit = {}
 ) {
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        if (onManagement != null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Tarkastus Cloud", Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                TextButton(onClick = onManagement) { Text("⚙", style = MaterialTheme.typography.headlineMedium) }
+    SuiteCloudPage(
+        largeBrand = true,
+        brandActions = {
+            if (onManagement != null) {
+                SuiteSettingsButton(stringResource(R.string.settings_settings), onManagement)
             }
-        } else {
-        Text(stringResource(R.string.report_title_localized), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        Text(stringResource(R.string.loc3_general_intro))
-        OutlinedButton(onClick = onBackToDocumentSelection) { Text(stringResource(R.string.ui_back_reports)) }
+        },
+    ) {
+        if (onManagement == null) {
+            Text(stringResource(R.string.report_title_localized), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.loc3_general_intro))
+            OutlinedButton(onClick = onBackToDocumentSelection) { Text(stringResource(R.string.ui_back_reports)) }
         }
         var typeMenu by remember { mutableStateOf(false) }
         val language = AppLanguage.selected(LocalContext.current)
         Box {
             Button(onClick = { typeMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.ui_new_report) + " ▾")
+                SuiteCloudIcon(SuiteCloudSymbol.Add, tint = MaterialTheme.colorScheme.onPrimary)
+                Spacer(Modifier.width(12.dp))
+                Text(stringResource(R.string.ui_new_report) + " ▾", Modifier.weight(1f))
             }
             DropdownMenu(expanded = typeMenu, onDismissRequest = { typeMenu = false }) {
                 ReportTypes.ids.forEach { type ->
-                    DropdownMenuItem(text = { Text(ReportTypes.title(type, language)) }, onClick = {
+                    DropdownMenuItem(
+                        text = { Text(ReportTypes.title(type, language)) },
+                        leadingIcon = { SuiteCloudIcon(suiteReportSymbol(type)) },
+                        onClick = {
                         typeMenu = false
                         onCreate(type)
                     })
@@ -489,9 +493,7 @@ private fun HomeScreen(
         if (templates.isNotEmpty()) {
             Text(stringResource(R.string.loc_templates), style = MaterialTheme.typography.titleLarge)
             templates.forEach { template ->
-                OutlinedButton(onClick = { onCreateFromTemplate(template) }, modifier = Modifier.fillMaxWidth()) {
-                    Text(template.templateName + " • " + template.siteAddress)
-                }
+                SuiteCloudMenuCard(template.templateName + " • " + template.siteAddress, SuiteCloudSymbol.FreeReport, { onCreateFromTemplate(template) })
             }
         }
         Text(stringResource(R.string.loc_saved), style = MaterialTheme.typography.titleLarge)
@@ -500,9 +502,7 @@ private fun HomeScreen(
         OutlinedTextField(search, { search = it }, label = { Text(collectionLabels.search) },
             singleLine = true, modifier = Modifier.fillMaxWidth(),
             trailingIcon = { if (search.isNotBlank()) TextButton(onClick = { search = "" }) { Text("×") } })
-        OutlinedButton(onClick = onCollection, enabled = reports.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
-            Text(collectionLabels.bundle)
-        }
+        SuiteCloudMenuCard(collectionLabels.bundle, SuiteCloudSymbol.Collection, onCollection, enabled = reports.isNotEmpty())
         val visibleReports = remember(reports, search, language) {
             reports.filter { fi.vladi.tarkastuspoytakirja.model.ReportCollection.matches(it, search, language) }
         }
@@ -517,7 +517,10 @@ private fun HomeScreen(
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(ReportTypes.title(report, language), fontWeight = FontWeight.Bold)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            SuiteCloudIcon(suiteReportSymbol(report.reportType))
+                            Text(ReportTypes.title(report, language), Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                        }
                         Text(listOf(report.siteName, report.siteAddress).filter { it.isNotBlank() }.distinct().joinToString(" · ").ifBlank { stringResource(R.string.new_report_fallback) }, fontWeight = FontWeight.SemiBold)
                         if (report.customerName.isNotBlank()) Text(report.customerName, style = MaterialTheme.typography.bodySmall)
                         if (report.folderPath.isNotBlank()) Text(stringResource(R.string.loc3_folder) + report.folderPath, style = MaterialTheme.typography.bodySmall)
@@ -585,10 +588,7 @@ private fun EditorScreen(
         return
     }
     val defaultTemplateName = stringResource(R.string.new_template_fallback)
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
+    SuiteCloudPage(spacing = 10.dp) {
         var reportLanguageMenu by remember(report.id) { mutableStateOf(false) }
         val pdfContext = LocalContext.current
         val reportLanguage = report.pdfLanguage.ifBlank {
@@ -637,11 +637,10 @@ private fun EditorScreen(
             onChange(report.copy(photosPerPdfPage = count))
         }
 
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onBack) { Text(stringResource(R.string.ui_back)) }
-            Spacer(Modifier.weight(1f))
-            Button(onClick = onExport, enabled = !pdfBusy) { Text(stringResource(R.string.ui_create_pdf)) }
-        }
+        SuiteActionPair(
+            first = { modifier -> OutlinedButton(onClick = onBack, modifier = modifier) { Text(stringResource(R.string.ui_back)) } },
+            second = { modifier -> Button(onClick = onExport, modifier = modifier, enabled = !pdfBusy) { Text(stringResource(R.string.ui_create_pdf)) } }
+        )
         Text(ReportTypes.title(report, reportLanguage), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Field(stringResource(R.string.pro_document_title), report.documentTitle, semanticTag = "report-work-title") {
             onChange(report.copy(documentTitle = it))
@@ -651,7 +650,7 @@ private fun EditorScreen(
         val freeform = report.reportType == "freeform"
         if (freeform) {
             val settingsLabel = when (AppLanguage.selected(pdfContext)) {
-                "ru" -> "Использовать настройки"; "fi" -> "Käytä asetuksia"; "sv" -> "Använd inställningar"; "nb" -> "Bruk innstillinger"; "da" -> "Brug indstillinger"; "et" -> "Kasuta seadeid"; "lv" -> "Izmantot iestatījumus"; "lt" -> "Naudoti nustatymus"; "fr" -> "Utiliser les paramètres"; "es" -> "Usar ajustes"; "it" -> "Usa impostazioni"; "de" -> "Einstellungen verwenden"; "pl" -> "Użyj ustawień"; else -> "Use settings"
+                "ru" -> "Использовать настройки"; "fi" -> "Käytä asetuksia"; "sv" -> "Använd inställningar"; "nb" -> "Bruk innstillinger"; "da" -> "Brug indstillinger"; "et" -> "Kasuta seadeid"; "lv" -> "Izmantot iestatījumus"; "lt" -> "Naudoti nustatymus"; "fr" -> "Utiliser les paramètres"; "es" -> "Usar ajustes"; "it" -> "Usa impostazioni"; "de" -> "Einstellungen verwenden"; "pl" -> "Użyj ustawień"; "nl" -> "Instellingen gebruiken"; "pt" -> "Usar definições"; "cs" -> "Použít nastavení"; "sk" -> "Použiť nastavenia"; "hu" -> "Beállítások használata"; "ro" -> "Folosește setările"; "bg" -> "Използване на настройките"; "hr" -> "Koristi postavke"; "sl" -> "Uporabi nastavitve"; "el" -> "Χρήση ρυθμίσεων"; "uk" -> "Використовувати налаштування"; else -> "Use settings"
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(settingsLabel, Modifier.weight(1f))
@@ -1438,6 +1437,17 @@ private fun PdfPhotoCountChoice(count: Int, onChange: (Int) -> Unit) {
         "it" -> "Foto per pagina PDF"
         "de" -> "Fotos pro PDF-Seite"
         "pl" -> "Zdjęcia na stronie PDF"
+        "nl" -> "Foto’s per PDF-pagina"
+        "pt" -> "Fotografias por página do PDF"
+        "cs" -> "Fotografie na stránku PDF"
+        "sk" -> "Fotografie na stranu PDF"
+        "hu" -> "Fényképek PDF-oldalanként"
+        "ro" -> "Fotografii pe pagină PDF"
+        "bg" -> "Снимки на страница в PDF"
+        "hr" -> "Fotografije po stranici PDF-a"
+        "sl" -> "Fotografije na stran PDF-ja"
+        "el" -> "Φωτογραφίες ανά σελίδα PDF"
+        "uk" -> "Фотографій на сторінці PDF"
         else -> "Photos per PDF page"
     }
     val options = fi.vladi.tarkastuspoytakirja.model.PdfPhotoLayout.choices

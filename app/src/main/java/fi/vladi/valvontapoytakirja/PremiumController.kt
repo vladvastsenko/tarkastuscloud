@@ -1,165 +1,219 @@
 package fi.vladi.valvontapoytakirja
 
 import android.app.Activity
-import android.os.SystemClock
+import android.content.Context
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import com.android.billingclient.api.*
-import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.delay
+import java.security.KeyFactory
+import java.security.Signature
+import java.security.spec.X509EncodedKeySpec
 
-internal class PremiumController(private val offlineWork: OfflineWorkStore, private val applicationContext: android.content.Context) {
-    var offlineActive by mutableStateOf(false)
+internal fun validPlaySignature(publicKey: String, data: String, signature: String): Boolean = runCatching {
+    val decoder = java.util.Base64.getDecoder()
+    val key = KeyFactory.getInstance("RSA").generatePublic(X509EncodedKeySpec(decoder.decode(publicKey)))
+    Signature.getInstance("SHA1withRSA").apply { initVerify(key); update(data.toByteArray(Charsets.UTF_8)) }
+        .verify(decoder.decode(signature))
+}.getOrDefault(false)
+
+internal class PremiumController(private val app: Context, private val offlineWork: OfflineWorkStore) {
+    var active by mutableStateOf(PremiumAccess.developerPremium())
         private set
-    var active by mutableStateOf(false)
+    var offlineActive by mutableStateOf(BuildConfig.PREMIUM_CHECKOUT_ENABLED && offlineWork.permits())
         private set
-    // Do not mistake the initial FREE placeholder for verified advertising eligibility.
-    var adsStatusKnown by mutableStateOf(false)
+    var adsStatusKnown by mutableStateOf(!BuildConfig.PREMIUM_CHECKOUT_ENABLED)
         private set
     var error by mutableStateOf(false)
         private set
-    var subscriptionState by mutableStateOf(SubscriptionState.FREE)
+    var subscriptionState by mutableStateOf(if (active) SubscriptionState.ACTIVE else SubscriptionState.FREE)
         private set
     var simulatedState by mutableStateOf(SubscriptionState.FREE)
         private set
+    var busy by mutableStateOf(false)
+        private set
+    var ready by mutableStateOf(false)
+        private set
+    var details by mutableStateOf<ProductDetails?>(null)
+        private set
+    var offer by mutableStateOf<ProductDetails.SubscriptionOfferDetails?>(null)
+        private set
+    private var billing: PremiumBilling? = null
+    private var disposed = false
+    private var refreshAgain = false
+    private var connecting = false
+
     fun simulate(state: SubscriptionState) {
         if (!BuildConfig.DEBUG || !BuildConfig.OFFLINE_PREVIEW) return
         simulatedState = state
         subscriptionState = state
-        active = VerifiedSubscription("preview", state, Long.MAX_VALUE).permitsPremium("preview", 0)
+        active = state in setOf(SubscriptionState.ACTIVE, SubscriptionState.CANCELLED, SubscriptionState.GRACE_PERIOD)
     }
+
     fun setDeveloperFree(free: Boolean) {
         if (!isDeveloperTestAccount()) return
         PremiumAccess.setDeveloperFree(free)
-        refresh()
+        tick()
     }
-    var busy by mutableStateOf(false)
-    var ready by mutableStateOf(false)
-    var details by mutableStateOf<ProductDetails?>(null)
-    var offer by mutableStateOf<ProductDetails.SubscriptionOfferDetails?>(null)
-    var uid by mutableStateOf<String?>(null)
-    var billing: PremiumBilling? = null
-    private var generation = 0
-    private var deadline = 0L
-    fun invalidate() { PremiumAccess.clear(); offlineActive = false; generation++; adsStatusKnown = false; subscriptionState = SubscriptionState.FREE; active = false; busy = false; deadline = 0L }
-    fun localWorkEntitled(): Boolean {
-        if (BuildConfig.OFFLINE_PREVIEW) return true
-        val current = FirebaseAuth.getInstance().currentUser?.uid ?: return false
-        if (current != uid) return false
-        if (isDeveloperTestAccount()) return PremiumAccess.developerPremium()
-        return (active && SystemClock.elapsedRealtime() < deadline) || offlineWork.permits(current)
-    }
-    fun accountChanged(newUid: String?) {
-        if (uid != null && newUid != uid) offlineWork.clear()
-        invalidate()
-        uid = newUid
-        offlineActive = localWorkEntitled()
-        refresh()
-    }
+
+    fun localWorkEntitled(): Boolean = if (isDeveloperTestAccount()) PremiumAccess.developerPremium()
+        else if (BuildConfig.OFFLINE_PREVIEW) active else BuildConfig.PREMIUM_CHECKOUT_ENABLED && offlineWork.permits()
+
     fun tick() {
-        if (isDeveloperTestAccount()) { refresh(); return }
-        if (deadline == Long.MAX_VALUE) { PremiumAccess.resetDeveloperMode(); invalidate() }
-        if (active && SystemClock.elapsedRealtime() >= deadline) {
-            active = false
-            subscriptionState = SubscriptionState.UNKNOWN
-            PremiumAccess.clear()
-        }
-        offlineActive = localWorkEntitled()
-    }
-    fun refresh() {
         if (isDeveloperTestAccount()) {
-            generation++; busy = false; error = false; active = PremiumAccess.developerPremium(); adsStatusKnown = true
-            offlineActive = active
-            deadline = Long.MAX_VALUE
+            active = PremiumAccess.developerPremium()
+            adsStatusKnown = true
             subscriptionState = if (active) SubscriptionState.ACTIVE else SubscriptionState.FREE
+        } else if (BuildConfig.PREMIUM_CHECKOUT_ENABLED) {
+            offlineActive = offlineWork.permits()
+            if (!offlineActive || !hasValidatedWorkConnection(app) || !PremiumAccess.canUseDrive()) {
+                active = false
+                PremiumAccess.clear()
+            }
+        }
+    }
+
+    fun start() {
+        tick()
+        if (!BuildConfig.PREMIUM_CHECKOUT_ENABLED || billing != null) return
+        billing = PremiumBilling(app) { result, _ ->
+            if (!disposed) {
+                if (result.responseCode == BillingClient.BillingResponseCode.OK ||
+                    result.responseCode == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) refresh()
+                else error = result.responseCode != BillingClient.BillingResponseCode.USER_CANCELED
+            }
+        }
+        refresh()
+    }
+
+    fun refresh() {
+        tick()
+        val client = billing ?: return
+        if (disposed || !hasValidatedWorkConnection(app)) return
+        if (!ready) {
+            if (connecting) return
+            connecting = true
+            client.connect {
+                if (disposed) return@connect
+                connecting = false
+                ready = it.responseCode == BillingClient.BillingResponseCode.OK
+                error = !ready
+                if (ready) refresh()
+            }
             return
         }
-        if (deadline == Long.MAX_VALUE) invalidate()
-        val client = billing ?: return
-        if (!ready || busy || uid == null) return
-        val epoch = ++generation
-        val account = uid
+        if (busy) { refreshAgain = true; return }
         busy = true
         error = false
+        client.queryOffer { result, details, offer ->
+            if (!disposed && result.responseCode == BillingClient.BillingResponseCode.OK) {
+                this.details = details
+                this.offer = offer
+            }
+        }
         client.queryPurchases { result, purchases ->
-            if (epoch != generation) return@queryPurchases
-            val purchase = purchases.filter { it.purchaseState == Purchase.PurchaseState.PURCHASED }.let { candidates ->
-                candidates.firstOrNull { it.accountIdentifiers?.obfuscatedAccountId == account?.let(::premiumAccountHash) }
-                    ?: candidates.singleOrNull()
+            if (disposed) return@queryPurchases
+            if (result.responseCode != BillingClient.BillingResponseCode.OK || !hasValidatedWorkConnection(app)) {
+                liveUnavailable()
+                finishRefresh()
+                return@queryPurchases
             }
-            if (result.responseCode != BillingClient.BillingResponseCode.OK || purchase == null) {
-                // Billing may return its local cache while offline; don't erase a valid proof on
-                // a transient failed lookup, or on an empty offline purchase result.
-                if (result.responseCode == BillingClient.BillingResponseCode.OK &&
-                    hasValidatedWorkConnection(applicationContext)) offlineWork.clear()
-                adsStatusKnown = result.responseCode == BillingClient.BillingResponseCode.OK
-                subscriptionState = if (result.responseCode != BillingClient.BillingResponseCode.OK) SubscriptionState.UNKNOWN else if (purchases.any { it.purchaseState == Purchase.PurchaseState.PENDING && it.accountIdentifiers?.obfuscatedAccountId == account?.let(::premiumAccountHash) }) SubscriptionState.PENDING else SubscriptionState.FREE
-                PremiumAccess.clear(); busy = false; active = false; offlineActive = localWorkEntitled()
-                error = result.responseCode != BillingClient.BillingResponseCode.OK; return@queryPurchases
+            val valid = purchases.filter { purchase ->
+                PREMIUM_PRODUCT in purchase.products && purchase.purchaseToken.isNotBlank() &&
+                    validPlaySignature(BuildConfig.CLOUD_PLAY_LICENSE_KEY, purchase.originalJson, purchase.signature)
             }
-            if (purchase.isSuspended) {
-                offlineWork.clear(); offlineActive = false
-                PremiumAccess.clear(); active = false; subscriptionState = SubscriptionState.UNKNOWN
-            }
-            val start = SystemClock.elapsedRealtime()
-            verifyPremiumPurchase(purchase) { verified ->
-                if (epoch == generation && account == uid) {
-                    val duration = ((verified?.expiresAt ?: 0L) - System.currentTimeMillis()).coerceIn(0L, 300000L)
-                    deadline = start + duration
-                    active = !purchase.isSuspended && verified?.permitsPremium(account, System.currentTimeMillis()) == true && SystemClock.elapsedRealtime() < deadline
-                    subscriptionState = verified?.state ?: SubscriptionState.UNKNOWN
-                    adsStatusKnown = verified != null
-                    PremiumAccess.update(if (active) verified else null, deadline)
-                    if (verified != null && !purchase.isSuspended) offlineWork.update(verified, start)
-                    offlineActive = localWorkEntitled()
-                    error = verified == null
-                    busy = false
+            val purchased = valid.filter { it.purchaseState == Purchase.PurchaseState.PURCHASED && !it.isSuspended }
+            val acknowledged = purchased.firstOrNull { it.isAcknowledged }
+            val unacknowledged = purchased.firstOrNull()
+            when {
+                acknowledged != null -> {
+                    acceptActive()
+                    finishRefresh()
+                }
+                unacknowledged != null -> client.acknowledge(unacknowledged) {
+                    if (disposed) return@acknowledge
+                    if (it.responseCode == BillingClient.BillingResponseCode.OK && hasValidatedWorkConnection(app)) acceptActive()
+                    else liveUnavailable()
+                    finishRefresh()
+                }
+                purchases.isNotEmpty() && valid.size != purchases.size -> {
+                    // A completed, invalid result never extends or preserves a paid receipt.
+                    deny(SubscriptionState.UNKNOWN, showAds = false)
+                    error = true
+                    finishRefresh()
+                }
+                else -> {
+                    val pending = valid.any { it.purchaseState == Purchase.PurchaseState.PENDING }
+                    val suspended = valid.any { it.isSuspended }
+                    deny(if (pending) SubscriptionState.PENDING else if(suspended) SubscriptionState.ON_HOLD else SubscriptionState.FREE, !pending)
+                    finishRefresh()
                 }
             }
         }
     }
+
+    private fun acceptActive() {
+        offlineWork.acceptActivePlayCheck()
+        offlineActive = offlineWork.permits()
+        active = true
+        adsStatusKnown = true
+        subscriptionState = SubscriptionState.ACTIVE
+        PremiumAccess.acceptOnlineCheck()
+    }
+
+    private fun deny(state: SubscriptionState, showAds: Boolean) {
+        offlineWork.clear()
+        offlineActive = false
+        active = false
+        adsStatusKnown = showAds
+        subscriptionState = state
+        PremiumAccess.revoke()
+    }
+
+    private fun liveUnavailable() {
+        active = false
+        adsStatusKnown = false
+        subscriptionState = SubscriptionState.UNKNOWN
+        PremiumAccess.clear()
+        error = true
+    }
+
+    private fun finishRefresh() {
+        busy = false
+        if (refreshAgain) {
+            refreshAgain = false
+            refresh()
+        }
+    }
+
     fun buy(activity: Activity) {
-        if (!BuildConfig.PREMIUM_CHECKOUT_ENABLED || active || busy || !ready) return
-        val account = uid ?: return
+        if (!BuildConfig.PREMIUM_CHECKOUT_ENABLED || active || busy || !ready ||
+            subscriptionState == SubscriptionState.PENDING || !hasValidatedWorkConnection(app)) return
         val d = details ?: return
         val o = offer ?: return
-        error = billing?.launchPurchase(activity,d,o,premiumAccountHash(account))?.responseCode != BillingClient.BillingResponseCode.OK
+        val result = billing?.launchPurchase(activity,d,o)?.responseCode
+        if (result == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) refresh()
+        else error = result != BillingClient.BillingResponseCode.OK && result != BillingClient.BillingResponseCode.USER_CANCELED
     }
+
+    fun close() { disposed = true; PremiumAccess.clear(); billing?.close(); billing = null }
 }
 
 @Composable
 internal fun rememberPremiumController(): PremiumController {
     val context = LocalContext.current
-    val controller = remember(context) { PremiumController(OfflineWorkStore(context), context.applicationContext) }
-    if (!BuildConfig.OFFLINE_PREVIEW) {
-        DisposableEffect(context) {
-            val auth = FirebaseAuth.getInstance()
-            val listener = FirebaseAuth.AuthStateListener {
-                val uid = it.currentUser?.uid
-                if (uid != controller.uid) { PremiumAccess.resetDeveloperMode(); controller.accountChanged(uid) }
-            }
-            auth.addAuthStateListener(listener)
-            val billing = PremiumBilling(context) { _, _ -> controller.refresh() }
-            controller.billing = billing
-            billing.connect {
-                controller.ready = it.responseCode == BillingClient.BillingResponseCode.OK
-                if (controller.ready) {
-                    billing.queryOffer { result, details, offer ->
-                        if (result.responseCode == BillingClient.BillingResponseCode.OK) {
-                            controller.details = details; controller.offer = offer
-                        }
-                    }
-                    controller.refresh()
-                }
-            }
-            onDispose { auth.removeAuthStateListener(listener); controller.invalidate(); controller.ready = false; controller.billing = null; billing.close() }
-        }
-        LaunchedEffect(controller) {
-            while (true) { controller.tick(); delay(1000) }
-        }
-        LaunchedEffect(controller) {
-            while (true) { delay(60000); controller.refresh() }
-        }
+    val controller = remember(context) { PremiumController(context.applicationContext, OfflineWorkStore(context)) }
+    DisposableEffect(context, controller) {
+        controller.start()
+        val lifecycle = (context as? LifecycleOwner)?.lifecycle
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) controller.refresh() }
+        lifecycle?.addObserver(observer)
+        onDispose { lifecycle?.removeObserver(observer); controller.close() }
     }
+    LaunchedEffect(controller) { while (true) { delay(1000); controller.tick() } }
+    LaunchedEffect(controller) { while (true) { delay(60_000); controller.refresh() } }
     return controller
 }

@@ -2,20 +2,20 @@ package fi.vladi.valvontapoytakirja
 import org.junit.Assert.*
 import org.junit.Test
 class PremiumTransitionTest {
-    @Test fun developerModeTransitionsAndLogout() {
-        val mode = DeveloperTestMode()
-        assertFalse(mode.premium(null))
-        assertTrue(mode.premium("owner"))
-        mode.select("owner", true)
-        assertFalse(mode.premium("owner"))
-        assertFalse(mode.premium(null))
-        mode.select("owner", false)
-        assertTrue(mode.premium("owner"))
-        mode.select("owner", true)
-        mode.reset()
-        assertFalse(mode.premium(null))
-        assertTrue(mode.premium("owner"))
-        assertFalse(permitsDeveloperTest(true,false,false,true,"other@example.com"))
+    @Test fun playPurchaseSignatureRejectsTamperWrongKeyAndEmptyInput() {
+        val generator = java.security.KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }
+        val pair = generator.generateKeyPair()
+        val key = java.util.Base64.getEncoder().encodeToString(pair.public.encoded)
+        val otherKey = java.util.Base64.getEncoder().encodeToString(generator.generateKeyPair().public.encoded)
+        val receipt = """{"productId":"tarkastus_cloud_premium","purchaseToken":"synthetic"}"""
+        val signature = java.security.Signature.getInstance("SHA1withRSA").apply {
+            initSign(pair.private)
+            update(receipt.toByteArray(Charsets.UTF_8))
+        }.sign().let(java.util.Base64.getEncoder()::encodeToString)
+        assertTrue(validPlaySignature(key, receipt, signature))
+        assertFalse(validPlaySignature(key, receipt + " ", signature))
+        assertFalse(validPlaySignature(otherKey, receipt, signature))
+        assertFalse(validPlaySignature("", receipt, signature))
     }
 
     @Test fun transitionsAndAccountSwitch() {

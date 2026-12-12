@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trial_start">Začít 7 dní zdarma</string>
+    <string name="trial_description">Používejte aplikaci 7 dní bez reklam, účtu a automatických plateb. Synchronizace s Diskem Google vyžaduje placené předplatné a účet.</string>
+    <string name="trial_active_days">Zkušební období Premium: zbývá %1$d dní</string>
+    <string name="trial_expired">Vaše 7denní zkušební období skončilo</string>
+    <string name="trial_end_explanation">Nic vám nebylo účtováno. Kupte si Premium a zaregistrujte se, nebo pokračujte zdarma s reklamami. Místní data zůstanou v tomto zařízení.</string>
+    <string name="trial_buy">Koupit Premium</string>
+    <string name="trial_continue_free">Pokračovat zdarma s reklamami</string>
+    <string name="trial_start_failed">Zkušební období se nepodařilo zahájit.</string>
+    <string name="trial_checkout_explanation">Nakupte přes Google Play. Registrace se zpřístupní po ověření platby.</string>
+    <string name="trial_check_payment">Ověřit platbu</string>
+</resources>

@@ -195,12 +195,13 @@ internal object PdfArchiveSyncManager {
     }
 
     @Synchronized
-    internal fun publishBackupPdf(context: Context, parent: DocumentFile, name: String, source: Uri): Boolean {
-        fi.vladi.valvontapoytakirja.PremiumAccess.requireCloud()
+    internal fun publishBackupPdf(context: Context, parent: DocumentFile, name: String, source: Uri,
+        requireAuthorized: () -> Unit = fi.vladi.valvontapoytakirja.PremiumAccess::requireCloud): Boolean {
+        requireAuthorized()
         val expected = sha256(context, source)
         val existing = parent.findFile(name)
         if (existing == null) {
-            publishNewPdf(context, parent, name, source, expected)
+            publishNewPdf(context, parent, name, source, expected, requireAuthorized)
             return true
         }
         if (existing.isFile && sha256(context, existing) == expected) return false
@@ -213,7 +214,7 @@ internal object PdfArchiveSyncManager {
             check(conflict.isFile && sha256(context, conflict) == expected) { "Drive backup PDF differs" }
             return false
         }
-        publishNewPdf(context, parent, conflictName, source, expected)
+        publishNewPdf(context, parent, conflictName, source, expected, requireAuthorized)
         return true
     }
 
@@ -223,9 +224,10 @@ internal object PdfArchiveSyncManager {
         parent: DocumentFile,
         name: String,
         source: Uri,
-        expected: String = sha256(context, source)
+        expected: String = sha256(context, source),
+        requireAuthorized: () -> Unit = fi.vladi.valvontapoytakirja.PremiumAccess::requireCloud
     ) {
-        fi.vladi.valvontapoytakirja.PremiumAccess.requireCloud()
+        requireAuthorized()
         check(parent.findFile(name) == null) { "Drive PDF already exists: $name" }
         val target = parent.createFile("application/pdf", "$PENDING_PREFIX${java.util.UUID.randomUUID()}.pdf")
             ?: error("Cannot prepare Drive PDF")
@@ -237,6 +239,7 @@ internal object PdfArchiveSyncManager {
             } ?: error("Cannot read PDF")
             check(sha256(context, target) == expected) { "Drive PDF verification failed" }
             check(parent.findFile(name) == null) { "Drive PDF appeared during transfer: $name" }
+            requireAuthorized()
             check(target.renameTo(name)) { "Cannot publish Drive PDF: $name" }
         } catch (error: Throwable) {
             runCatching { target.delete() }

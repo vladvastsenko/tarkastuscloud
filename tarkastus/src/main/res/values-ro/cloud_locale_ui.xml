@@ -1,0 +1,4 @@
+<resources>
+  <string name="signature_draw_hint">Desenați semnătura cu degetul în câmpul de mai sus.</string>
+  <string name="signature_clear">Ștergeți semnătura</string>
+</resources>

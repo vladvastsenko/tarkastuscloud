@@ -1,0 +1,4 @@
+<resources>
+  <string name="signature_draw_hint">Намалюйте підпис пальцем у полі вище.</string>
+  <string name="signature_clear">Очистити підпис</string>
+</resources>

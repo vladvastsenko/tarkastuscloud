@@ -5,18 +5,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class EntryLanguageTest {
-    private val planned = setOf("nl", "pt", "cs", "sk", "hu", "ro", "bg", "hr", "sl", "el", "uk")
+    private val added = setOf("nl", "pt", "cs", "sk", "hu", "ro", "bg", "hr", "sl", "el", "uk")
     private val existing = setOf("en", "fi", "sv", "nb", "da", "et", "lv", "lt", "ru", "fr", "es", "it", "de", "pl")
 
-    @Test fun plannedLanguagesHaveCompleteGuideAndPrivacyText() {
-        assertEquals(existing, AppLanguage.supported)
-        assertEquals(existing + planned, guideReminderTranslations.keys)
-        assertEquals(existing + planned, adPrivacyUnavailable.keys)
-        for (locale in existing + planned) {
+    @Test fun allActiveLanguagesHaveCompleteGuideAndPrivacyText() {
+        assertEquals(existing + added, AppLanguage.supported)
+        assertEquals(existing + added, guideReminderTranslations.keys)
+        assertEquals(existing + added, adPrivacyUnavailable.keys)
+        for (locale in existing + added) {
             val guide = guideReminderLabel(locale)
             assertTrue(locale, listOf(guide.title, guide.message, guide.open, guide.proceed, guide.linkError).all { it.isNotBlank() })
             assertTrue(locale, adPrivacyUnavailableLabel(locale).isNotBlank())
-            if (locale in planned) {
+            if (locale in added) {
                 assertNotEquals(locale, guideReminderLabel("en"), guide)
                 assertNotEquals(locale, adPrivacyUnavailableLabel("en"), adPrivacyUnavailableLabel(locale))
             }

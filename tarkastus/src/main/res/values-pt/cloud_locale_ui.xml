@@ -1,0 +1,4 @@
+<resources>
+  <string name="signature_draw_hint">Desenhe a sua assinatura com o dedo no campo acima.</string>
+  <string name="signature_clear">Limpar assinatura</string>
+</resources>

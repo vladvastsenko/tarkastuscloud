@@ -1,0 +1,4 @@
+<resources>
+    <string name="signature_draw_hint">Narysuj podpis palcem w polu powyżej.</string>
+    <string name="signature_clear">Wyczyść podpis</string>
+</resources>

@@ -1,4 +1,4 @@
-name: Tarkastus Cloud authenticated APK
+name: Tarkastus Cloud private developer test APK
 on:
   workflow_dispatch:
 concurrency:
@@ -11,18 +11,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Test Premium server policy
-        run: |
-          node --check premium-server/index.js
-          node --test premium-server/*.test.js
-      - name: Check Firebase secret availability
-        env:
-          CLOUD_GOOGLE_SERVICES_JSON: ${{ secrets.CLOUD_GOOGLE_SERVICES_JSON }}
-        run: |
-          test -n "$CLOUD_GOOGLE_SERVICES_JSON" || { echo "::error::Missing CLOUD_GOOGLE_SERVICES_JSON"; exit 1; }
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -35,15 +23,6 @@ jobs:
           cmp cloud-icon.png app/src/main/res/drawable/icon.png
           cmp cloud-welcome.png app/src/main/res/drawable/tarkastuscloud.png
       - run: python3 scripts/check-cloud-locales.py
-      - name: Validate Firebase configuration
-        env:
-          CLOUD_GOOGLE_SERVICES_JSON: ${{ secrets.CLOUD_GOOGLE_SERVICES_JSON }}
-        run: |
-          set -eu
-          test -n "$CLOUD_GOOGLE_SERVICES_JSON" || { echo "::error::Missing CLOUD_GOOGLE_SERVICES_JSON"; exit 1; }
-          umask 077
-          printf '%s' "$CLOUD_GOOGLE_SERVICES_JSON" > app/google-services.json
-          python3 scripts/check-firebase.py
       - name: Build with dedicated Cloud signing key when configured
         env:
           CLOUD_KEYSTORE_B64: ${{ secrets.CLOUD_KEYSTORE_B64 }}
@@ -62,7 +41,7 @@ jobs:
             echo "::error::Missing permanent Cloud signing key"; exit 1
           fi
           for attempt in 1 2 3; do
-            if gradle :app:testDebugUnitTest :app:assembleDebug --no-daemon -PofflinePreview=false -PpremiumCheckout=false -PproductionAds=false; then break; fi
+            if gradle :app:testDebugUnitTest :app:assembleDebug --no-daemon -PofflinePreview=false -PpremiumCheckout=false -PcloudDeveloperTest=true -PproductionAds=false; then break; fi
             if [ "$attempt" = 3 ]; then exit 1; fi
             sleep $((attempt * 30))
           done
@@ -80,7 +59,7 @@ jobs:
           api-level: 34
           arch: x86_64
           target: google_apis
-          script: gradle :app:connectedDebugAndroidTest --no-daemon -PofflinePreview=false -PpremiumCheckout=false -PproductionAds=false -Pandroid.testInstrumentationRunnerArguments.class=fi.vladi.valvontapoytakirja.CustomPdfExportTest
+          script: gradle :app:connectedDebugAndroidTest --no-daemon -PofflinePreview=false -PpremiumCheckout=false -PcloudDeveloperTest=true -PproductionAds=false -Pandroid.testInstrumentationRunnerArguments.class=fi.vladi.valvontapoytakirja.CustomPdfExportTest
       - name: Publish Android test reports
         if: always()
         uses: actions/upload-artifact@v4

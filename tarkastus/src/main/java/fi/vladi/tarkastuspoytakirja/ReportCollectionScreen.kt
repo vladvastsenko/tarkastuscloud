@@ -1,12 +1,13 @@
 package fi.vladi.tarkastuspoytakirja
 
+import fi.vladi.tarkastuspoytakirja.SuiteCard as Card
+import fi.vladi.tarkastuspoytakirja.SuiteOutlinedButton as OutlinedButton
+import fi.vladi.tarkastuspoytakirja.SuiteButton as Button
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -37,8 +38,7 @@ internal fun ReportCollectionScreen(reports: List<InspectionReport>, busy: Boole
         if (index >= 0 && target in selected.indices) selected = selected.toMutableList().apply { add(target, removeAt(index)) }
     }
     BackHandler { if (!busy) onBack() }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    SuiteCloudPage(spacing = 10.dp) {
         OutlinedButton(onClick = onBack, enabled = !busy) { Text(l.back) }
         Text(l.bundle, style = MaterialTheme.typography.headlineSmall)
         Text(l.currentData, style = MaterialTheme.typography.bodySmall)

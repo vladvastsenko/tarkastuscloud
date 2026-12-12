@@ -1,0 +1,5 @@
+<resources>
+  <string name="pdf_photo_quality">Jakość zdjęć w PDF</string>
+  <string name="pdf_photo_quality_standard">Standardowy PDF</string>
+  <string name="pdf_photo_quality_high">Wysoka jakość</string>
+</resources>

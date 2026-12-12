@@ -1,0 +1,4 @@
+<resources>
+    <string name="signature_draw_hint">Teken je handtekening met je vinger in het veld hierboven.</string>
+    <string name="signature_clear">Handtekening wissen</string>
+</resources>

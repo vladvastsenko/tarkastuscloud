@@ -1,0 +1,4 @@
+<resources>
+  <string name="signature_draw_hint">Rajzolja az aláírását ujjával a fenti mezőbe.</string>
+  <string name="signature_clear">Aláírás törlése</string>
+</resources>

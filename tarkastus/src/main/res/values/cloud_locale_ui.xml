@@ -1,0 +1,4 @@
+<resources>
+    <string name="signature_draw_hint">Piirrä allekirjoitus sormella yllä olevaan kenttään.</string>
+    <string name="signature_clear">Tyhjennä allekirjoitus</string>
+</resources>

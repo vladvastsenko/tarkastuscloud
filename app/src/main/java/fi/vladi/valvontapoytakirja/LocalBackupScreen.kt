@@ -1,4 +1,8 @@
 package fi.vladi.valvontapoytakirja
+import fi.vladi.tarkastuspoytakirja.SuiteOutlinedButton as OutlinedButton
+import fi.vladi.tarkastuspoytakirja.SuiteButton as Button
+import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -15,6 +19,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import fi.vladi.tarkastuspoytakirja.AppLanguage
 import fi.vladi.valvontapoytakirja.cloud.CloudBackupManager
+import fi.vladi.valvontapoytakirja.cloud.isGoogleDriveZipDestination
 import kotlinx.coroutines.*
 
 internal fun localBackupLabels(language: String): List<String> = when(language) {
@@ -31,8 +36,25 @@ internal fun localBackupLabels(language: String): List<String> = when(language) 
     "it" -> listOf("Backup locale", "Salva ZIP", "Ripristina ZIP", "Sostituire i dati attuali?", "Completato", "Operazione non riuscita")
     "de" -> listOf("Lokale Sicherung", "ZIP speichern", "ZIP wiederherstellen", "Aktuelle Daten ersetzen?", "Fertig", "Vorgang fehlgeschlagen")
     "pl" -> listOf("Kopia lokalna", "Zapisz ZIP", "Przywróć ZIP", "Zastąpić bieżące dane?", "Gotowe", "Operacja nie powiodła się")
+    "nl" -> listOf("Lokale back-up", "ZIP opslaan", "ZIP herstellen", "De huidige appgegevens vervangen?", "Voltooid", "Bewerking mislukt")
+    "pt" -> listOf("Cópia de segurança local", "Guardar ZIP", "Restaurar ZIP", "Substituir os dados atuais da aplicação?", "Concluído", "Falha da operação")
+    "cs" -> listOf("Místní záloha", "Uložit ZIP", "Obnovit ZIP", "Nahradit aktuální data aplikace?", "Dokončeno", "Operace se nezdařila")
+    "sk" -> listOf("Miestna záloha", "Uložiť ZIP", "Obnoviť ZIP", "Nahradiť aktuálne údaje aplikácie?", "Dokončené", "Operácia zlyhala")
+    "hu" -> listOf("Helyi biztonsági mentés", "ZIP mentése", "ZIP visszaállítása", "Felülírja az alkalmazás jelenlegi adatait?", "Befejezve", "Sikertelen művelet")
+    "ro" -> listOf("Copie de siguranță locală", "Salvați ZIP", "Restaurați ZIP", "Înlocuiți datele curente ale aplicației?", "Finalizat", "Operațiune eșuată")
+    "bg" -> listOf("Локално резервно копие", "Запазване на ZIP", "Възстановяване от ZIP", "Замяна на текущите данни на приложението?", "Завършено", "Неуспешна операция")
+    "hr" -> listOf("Lokalna sigurnosna kopija", "Spremi ZIP", "Vrati ZIP", "Zamijeniti trenutačne podatke aplikacije?", "Dovršeno", "Radnja nije uspjela")
+    "sl" -> listOf("Lokalna varnostna kopija", "Shrani ZIP", "Obnovi ZIP", "Zamenjati trenutne podatke aplikacije?", "Končano", "Postopek ni uspel")
+    "el" -> listOf("Τοπικό αντίγραφο ασφαλείας", "Αποθήκευση ZIP", "Επαναφορά ZIP", "Να αντικατασταθούν τα τρέχοντα δεδομένα της εφαρμογής;", "Ολοκληρώθηκε", "Η ενέργεια απέτυχε")
+    "uk" -> listOf("Локальна резервна копія", "Зберегти ZIP", "Відновити ZIP", "Замінити поточні дані застосунку?", "Завершено", "Помилка операції")
     else -> listOf("Local backup", "Save ZIP", "Restore ZIP", "Replace current app data?", "Completed", "Operation failed")
 }
+/** The free ZIP exporter opens the on-device Android document roots. */
+internal class CreateLocalZip : ActivityResultContracts.CreateDocument("application/zip") {
+    override fun createIntent(context: Context, input: String): Intent =
+        super.createIntent(context, input).putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+}
+
 @Composable
 internal fun LocalBackupScreen(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -54,20 +76,28 @@ internal fun LocalBackupScreen(onBack: () -> Unit) {
             finally { busy = false }
         }
     }
-    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-        if (uri != null) operate { CloudBackupManager.backupToDocument(context, uri) }
+    val save = rememberLauncherForActivityResult(CreateLocalZip()) { uri ->
+        if (uri != null) {
+            if (isGoogleDriveZipDestination(uri)) status = l[5]
+            // The picker already created the file: finish the accepted local write even if
+            // connectivity changed after the user opened the picker.
+            else operate { CloudBackupManager.backupToDocument(context, uri) }
+        }
     }
     val retained = remember { CloudBackupManager.retainedCopies(context) }
     var selectedCopy by rememberSaveable { mutableStateOf("") }
-    val exportCopy = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+    val exportCopy = rememberLauncherForActivityResult(CreateLocalZip()) { uri ->
         if (uri != null && selectedCopy.isNotBlank()) {
-            val name = selectedCopy
-            operate { CloudBackupManager.exportRetainedCopy(context,name,uri) }
+            if (isGoogleDriveZipDestination(uri)) status = l[5]
+            else {
+                val name = selectedCopy
+                operate { CloudBackupManager.exportRetainedCopy(context,name,uri) }
+            }
         }
     }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> restore = uri }
     BackHandler { if (!busy) onBack() }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(l[0], style = MaterialTheme.typography.headlineMedium)
         Button(onClick = { if (requestWork()) save.launch("TarkastusCloud_backup_${System.currentTimeMillis()}.zip") }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(l[1]) }
         OutlinedButton(onClick = { if (requestWork()) open.launch(arrayOf("application/zip","application/octet-stream")) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(l[2]) }

@@ -1,0 +1,4 @@
+<resources>
+  <string name="signature_draw_hint">Nacrtajte svoj potpis prstom u gornjem polju.</string>
+  <string name="signature_clear">Očisti potpis</string>
+</resources>

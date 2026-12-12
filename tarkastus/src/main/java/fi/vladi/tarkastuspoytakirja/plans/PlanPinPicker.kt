@@ -1,5 +1,7 @@
 package fi.vladi.tarkastuspoytakirja.plans
 
+import fi.vladi.tarkastuspoytakirja.SuiteOutlinedButton as OutlinedButton
+import fi.vladi.tarkastuspoytakirja.SuiteButton as Button
 import android.graphics.Bitmap
 import android.graphics.Paint
 import androidx.compose.foundation.Canvas
@@ -49,6 +51,17 @@ private fun pinLabels(language: String): Pair<String, String> = when(language.su
     "it" -> "Indicatore sulla planimetria" to "Tocca il punto sulla planimetria"
     "de" -> "Markierung im Grundriss" to "Tippen Sie auf die Stelle im Grundriss"
     "pl" -> "Znacznik na planie" to "Dotknij odpowiedniego miejsca na planie"
+    "nl" -> "Markering op de plattegrond" to "Tik op de gewenste plek op de plattegrond"
+    "pt" -> "Marcar na planta" to "Toque no local na planta"
+    "cs" -> "Označit v plánu" to "Klepněte na místo v plánu"
+    "sk" -> "Označiť v pláne" to "Ťuknite na miesto v pláne"
+    "hu" -> "Jelölés az alaprajzon" to "Érintse meg a helyet az alaprajzon"
+    "ro" -> "Marcați pe plan" to "Atingeți locul de pe plan"
+    "bg" -> "Отбелязване върху плана" to "Докоснете мястото върху плана"
+    "hr" -> "Označi na tlocrtu" to "Dodirnite mjesto na tlocrtu"
+    "sl" -> "Označi na tlorisu" to "Dotaknite se mesta na tlorisu"
+    "el" -> "Σήμανση στην κάτοψη" to "Αγγίξτε τη θέση στην κάτοψη"
+    "uk" -> "Позначити на плані" to "Торкніться місця на плані"
     else -> "Mark on plan" to "Tap the location on the plan"
 }
 

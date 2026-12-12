@@ -1,0 +1,5 @@
+<resources>
+  <string name="pdf_photo_quality">A PDF fényképeinek minősége</string>
+  <string name="pdf_photo_quality_standard">Normál PDF</string>
+  <string name="pdf_photo_quality_high">Kiváló minőség</string>
+</resources>

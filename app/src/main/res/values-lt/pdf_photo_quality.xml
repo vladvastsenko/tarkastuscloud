@@ -1,0 +1,5 @@
+<resources>
+  <string name="pdf_photo_quality">PDF nuotraukų kokybė</string>
+  <string name="pdf_photo_quality_standard">Standartinis PDF</string>
+  <string name="pdf_photo_quality_high">Aukšta kokybė</string>
+</resources>

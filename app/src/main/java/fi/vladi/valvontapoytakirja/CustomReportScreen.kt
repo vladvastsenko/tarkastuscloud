@@ -1,5 +1,9 @@
 package fi.vladi.valvontapoytakirja
 
+import fi.vladi.tarkastuspoytakirja.SuiteCloudPage
+import fi.vladi.tarkastuspoytakirja.SuiteCard as Card
+import fi.vladi.tarkastuspoytakirja.SuiteOutlinedButton as OutlinedButton
+import fi.vladi.tarkastuspoytakirja.SuiteButton as Button
 import fi.vladi.tarkastuspoytakirja.storage.LegacyPdfExportDialog
 import fi.vladi.tarkastuspoytakirja.storage.sharePdf
 import kotlinx.coroutines.launch
@@ -9,8 +13,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -110,6 +112,17 @@ internal fun CustomReportScreen(onBack: () -> Unit) {
         "it" -> listOf("Usa impostazioni comuni", "Eliminare questo elemento?")
         "de" -> listOf("Gemeinsame Einstellungen verwenden", "Element löschen?")
         "pl" -> listOf("Użyj wspólnych ustawień", "Usunąć element?")
+        "nl" -> listOf("Gedeelde instellingen gebruiken", "Het geselecteerde item verwijderen?")
+        "pt" -> listOf("Usar definições comuns", "Eliminar o item selecionado?")
+        "cs" -> listOf("Použít sdílené nastavení", "Odstranit vybranou položku?")
+        "sk" -> listOf("Použiť spoločné nastavenia", "Odstrániť vybranú položku?")
+        "hu" -> listOf("Közös beállítások használata", "Törli a kijelölt elemet?")
+        "ro" -> listOf("Folosește setările comune", "Ștergi elementul selectat?")
+        "bg" -> listOf("Използване на общите настройки", "Да се изтрие ли избраният елемент?")
+        "hr" -> listOf("Koristi zajedničke postavke", "Izbrisati odabranu stavku?")
+        "sl" -> listOf("Uporabi skupne nastavitve", "Ali želite izbrisati izbrani element?")
+        "el" -> listOf("Χρήση κοινών ρυθμίσεων", "Να διαγραφεί το επιλεγμένο στοιχείο;")
+        "uk" -> listOf("Використовувати спільні налаштування", "Видалити вибраний елемент?")
         else -> listOf("Use shared settings", "Delete this item?")
     }
     deletion?.let { (isTemplate, id) ->
@@ -142,7 +155,7 @@ internal fun CustomReportScreen(onBack: () -> Unit) {
     }
     BackHandler { back() }
     if (busy) fi.vladi.tarkastuspoytakirja.PdfProgressDialog()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    SuiteCloudPage {
         Text(l[0], style = MaterialTheme.typography.headlineSmall)
         OutlinedButton(enabled = !busy && imports == 0 && pendingWrites == 0, onClick = { back() }) { Text(l[16]) }
         if (message.isNotBlank()) Text(message)
@@ -168,6 +181,17 @@ internal fun CustomReportScreen(onBack: () -> Unit) {
                     "it" -> listOf("Cliente", "Sito", "Ispettore")
                     "de" -> listOf("Auftraggeber", "Objekt", "Prüfer")
                     "pl" -> listOf("Klient", "Obiekt", "Inspektor")
+                    "nl" -> listOf("Opdrachtgever", "Projectlocatie", "Inspecteur")
+                    "pt" -> listOf("Cliente", "Local da obra", "Inspetor")
+                    "cs" -> listOf("Zákazník", "Místo kontroly", "Inspektor")
+                    "sk" -> listOf("Zákazník", "Miesto kontroly", "Inšpektor")
+                    "hu" -> listOf("Megrendelő", "Helyszín", "Ellenőr")
+                    "ro" -> listOf("Client", "Obiectiv", "Inspector")
+                    "bg" -> listOf("Клиент", "Обект", "Инспектор")
+                    "hr" -> listOf("Naručitelj", "Lokacija", "Inspektor")
+                    "sl" -> listOf("Naročnik", "Objekt", "Inšpektor")
+                    "el" -> listOf("Πελάτης", "Χώρος έργου", "Επιθεωρητής")
+                    "uk" -> listOf("Клієнт", "Об’єкт", "Інспектор")
                     else -> listOf("Customer", "Site", "Inspector")
                 }
                 val repository = remember(context) { fi.vladi.valvontapoytakirja.data.ReportRepository(context) }
@@ -268,7 +292,7 @@ internal fun CustomReportScreen(onBack: () -> Unit) {
             CustomTemplateTransfer(library.templates, { imported -> persist(library.copy(templates = library.templates + imported.map { it.copy(id = customId()) })) }, { message = l[24] }, { message = l[23] })
             Text(l[2], style = MaterialTheme.typography.titleMedium)
             val editLabel = when (language.substringBefore("-")) {
-                "ru" -> "Редактировать"; "fi" -> "Muokkaa"; "sv" -> "Redigera"; "nb" -> "Rediger"; "da" -> "Rediger"; "et" -> "Muuda"; "lv" -> "Rediģēt"; "lt" -> "Redaguoti"; "fr" -> "Modifier"; "es" -> "Editar"; "it" -> "Modifica"; "de" -> "Bearbeiten"; "pl" -> "Edytuj"; else -> "Edit"
+                "ru" -> "Редактировать"; "fi" -> "Muokkaa"; "sv" -> "Redigera"; "nb" -> "Rediger"; "da" -> "Rediger"; "et" -> "Muuda"; "lv" -> "Rediģēt"; "lt" -> "Redaguoti"; "fr" -> "Modifier"; "es" -> "Editar"; "it" -> "Modifica"; "de" -> "Bearbeiten"; "pl" -> "Edytuj"; "nl" -> "Bewerken"; "pt" -> "Editar"; "cs" -> "Upravit"; "sk" -> "Upraviť"; "hu" -> "Szerkesztés"; "ro" -> "Editează"; "bg" -> "Редактиране"; "hr" -> "Uredi"; "sl" -> "Uredi"; "el" -> "Επεξεργασία"; "uk" -> "Редагувати"; else -> "Edit"
             }
             val ready = pendingWrites == 0 && !busy && loaded.isSuccess
             for (item in library.templates) key(item.id) {

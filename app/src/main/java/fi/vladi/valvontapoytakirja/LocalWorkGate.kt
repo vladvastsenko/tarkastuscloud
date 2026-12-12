@@ -78,10 +78,10 @@ internal class LocalWorkGate(private val context: Context, private val premium: 
 }
 
 @Composable
-internal fun rememberLocalWorkGate(premium: PremiumController, trial: PremiumTrial, cloudTrial: TrialCloudController): LocalWorkGate {
+internal fun rememberLocalWorkGate(premium: PremiumController, trial: PremiumTrial): LocalWorkGate {
     val context = LocalContext.current
-    val gate = remember(context, premium, trial, cloudTrial) { LocalWorkGate(context, premium) {
-        !isDeveloperTestAccount() && (trial.activeNow() || cloudTrial.localNow())
+    val gate = remember(context, premium, trial) { LocalWorkGate(context, premium) {
+        !isDeveloperTestAccount() && trial.activeNow()
     } }
     DisposableEffect(context, gate) {
         val lifecycle = (context as? LifecycleOwner)?.lifecycle
@@ -98,8 +98,8 @@ internal fun rememberLocalWorkGate(premium: PremiumController, trial: PremiumTri
             gate.stop()
         }
     }
-    // PremiumController already observes account/lease changes and checks its expiry.
-    LaunchedEffect(gate, premium.offlineActive, premium.active, premium.uid, trial.status.active, cloudTrial.localActive) { gate.refresh() }
+    // PremiumController already observes Play/lease changes and checks its expiry.
+    LaunchedEffect(gate, premium.offlineActive, premium.active, trial.status.active) { gate.refresh() }
     return gate
 }
 

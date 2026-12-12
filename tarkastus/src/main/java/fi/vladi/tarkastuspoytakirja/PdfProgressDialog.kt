@@ -34,7 +34,18 @@ private val pdfProgressTexts = mapOf(
     "es" to PdfProgressText("Creando PDF…", "Esto puede tardar un poco según el número de fotos y el rendimiento del dispositivo.", "No se pudo crear el PDF. Inténtalo de nuevo."),
     "it" to PdfProgressText("Creazione del PDF…", "L’operazione può richiedere del tempo in base al numero di foto e alle prestazioni del dispositivo.", "Impossibile creare il PDF. Riprova."),
     "de" to PdfProgressText("PDF wird erstellt…", "Dies kann je nach Anzahl der Fotos und Leistung des Geräts einige Zeit dauern.", "Die PDF-Datei konnte nicht erstellt werden. Bitte erneut versuchen."),
-    "pl" to PdfProgressText("Tworzenie PDF…", "Może to potrwać w zależności od liczby zdjęć i wydajności urządzenia.", "Nie udało się utworzyć pliku PDF. Spróbuj ponownie.")
+    "pl" to PdfProgressText("Tworzenie PDF…", "Może to potrwać w zależności od liczby zdjęć i wydajności urządzenia.", "Nie udało się utworzyć pliku PDF. Spróbuj ponownie."),
+    "nl" to PdfProgressText("PDF wordt gemaakt…", "Dit kan even duren, afhankelijk van het aantal foto’s en de snelheid van uw toestel.", "De PDF kon niet worden gemaakt. Probeer het opnieuw."),
+    "pt" to PdfProgressText("A criar PDF…", "Pode demorar, dependendo do número de fotografias e do desempenho do dispositivo.", "Não foi possível criar o PDF. Tente novamente."),
+    "cs" to PdfProgressText("Vytváření PDF…", "Může to chvíli trvat podle počtu fotografií a výkonu zařízení.", "PDF se nepodařilo vytvořit. Zkuste to znovu."),
+    "sk" to PdfProgressText("Vytvára sa PDF…", "Môže to chvíľu trvať podľa počtu fotografií a výkonu zariadenia.", "PDF sa nepodarilo vytvoriť. Skúste znova."),
+    "hu" to PdfProgressText("PDF létrehozása…", "A fényképek számától és az eszköz teljesítményétől függően ez eltarthat egy ideig.", "Nem sikerült létrehozni a PDF-et. Próbálja újra."),
+    "ro" to PdfProgressText("Se creează PDF-ul…", "Durata depinde de numărul de fotografii și de performanța dispozitivului.", "PDF-ul nu a putut fi creat. Încercați din nou."),
+    "bg" to PdfProgressText("Създаване на PDF…", "Това може да отнеме известно време според броя снимки и производителността на устройството.", "PDF файлът не можа да бъде създаден. Опитайте отново."),
+    "hr" to PdfProgressText("Izrada PDF-a…", "To može potrajati ovisno o broju fotografija i performansama uređaja.", "PDF nije moguće izraditi. Pokušajte ponovno."),
+    "sl" to PdfProgressText("Ustvarjanje PDF-ja…", "Trajanje je odvisno od števila fotografij in zmogljivosti naprave.", "PDF-ja ni bilo mogoče ustvariti. Poskusite znova."),
+    "el" to PdfProgressText("Δημιουργία PDF…", "Μπορεί να χρειαστεί λίγος χρόνος, ανάλογα με τον αριθμό φωτογραφιών και την απόδοση της συσκευής.", "Δεν ήταν δυνατή η δημιουργία PDF. Δοκιμάστε ξανά."),
+    "uk" to PdfProgressText("Створення PDF…", "Це може тривати деякий час залежно від кількості фотографій і продуктивності пристрою.", "Не вдалося створити PDF. Спробуйте ще раз."),
 )
 
 fun pdfProgressText(language: String): PdfProgressText =
