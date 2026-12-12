@@ -224,8 +224,9 @@ class ReportRepository(private val context: Context) {
                 }
             } else {
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-                    ?: error("Unable to read selected image")
+                // A bounds-only decode returns null even for a valid image; only a missing stream is an error here.
+                val input = context.contentResolver.openInputStream(uri) ?: error("Unable to read selected image")
+                input.use { BitmapFactory.decodeStream(it, null, bounds) }
                 require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Unsupported image" }
                 var sampleSize = 1
                 while (maxOf(bounds.outWidth, bounds.outHeight) / sampleSize > 2200) sampleSize *= 2

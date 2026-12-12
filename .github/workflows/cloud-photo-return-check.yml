@@ -1,0 +1,60 @@
+name: Cloud report photos after Android restores editor
+on:
+  push:
+    branches: [fix/cloud-report-photo-return]
+    paths:
+      - '.github/workflows/cloud-photo-return-check.yml'
+      - '.github/scripts/check-cloud-photo-return.sh'
+      - 'app/src/androidTest/**'
+      - 'tarkastus/src/main/**'
+permissions:
+  contents: read
+jobs:
+  photo-return:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api: 36
+            baseline: true
+          - api: 36
+            baseline: false
+          - api: 26
+            baseline: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Use delivered photo editor for red control
+        if: matrix.baseline
+        run: |
+          git show 7233d1eaebb65e54c5e879eccc574d76957e8f5f:tarkastus/src/main/java/fi/vladi/tarkastuspoytakirja/MainActivity.kt > tarkastus/src/main/java/fi/vladi/tarkastuspoytakirja/MainActivity.kt
+      - name: Open report and exercise camera, gallery and Files results
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          BASELINE: ${{ matrix.baseline }}
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          script: bash .github/scripts/check-cloud-photo-return.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cloud-photo-results-${{ matrix.api }}-baseline-${{ matrix.baseline }}
+          path: app/build/outputs/androidTest-results/
+          if-no-files-found: warn

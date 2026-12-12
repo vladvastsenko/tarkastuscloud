@@ -6,6 +6,7 @@ import fi.vladi.tarkastuspoytakirja.SuiteButton as Button
 import fi.vladi.tarkastuspoytakirja.pdf.PdfFileNames
 import fi.vladi.tarkastuspoytakirja.storage.PdfExportDialog
 import android.app.Activity
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -13,6 +14,8 @@ import android.graphics.BitmapFactory
 import android.graphics.Paint
 import android.graphics.Path
 import android.os.Bundle
+import android.net.Uri
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -57,6 +60,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -100,6 +104,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -139,12 +144,17 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
     var customers by remember { mutableStateOf(repository.listCustomers()) }
     var inspectors by remember { mutableStateOf(repository.listInspectors()) }
     var sites by remember { mutableStateOf(repository.listSites()) }
-    var currentReport by remember { mutableStateOf<InspectionReport?>(null) }
+    var openReportId by rememberSaveable { mutableStateOf<String?>(null) }
+    var currentReport by remember(repository) {
+        mutableStateOf(reports.firstOrNull { it.id == openReportId })
+    }
     var reportDirty by remember { mutableStateOf(false) }
     var leavingReport by remember { mutableStateOf(false) }
-    var pendingCameraFile by remember { mutableStateOf<File?>(null) }
-    var pendingCameraObservationId by remember { mutableStateOf<String?>(null) }
-    var pendingGalleryObservationId by remember { mutableStateOf<String?>(null) }
+    // Keep only identifiers in Android saved state: the report itself lives on disk.
+    var pendingPhotoReportId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingPhotoObservationId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingCameraPath by rememberSaveable { mutableStateOf<String?>(null) }
+    var startingPhoto by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
     var pendingSaveJob by remember { mutableStateOf<Job?>(null) }
     var pendingGalleryJob by remember { mutableStateOf<Job?>(null) }
@@ -174,6 +184,7 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
         reportDirty = true
         val isNewReport = currentReport == null
         currentReport = report
+        openReportId = report.id
         if (isNewReport) reports = listOf(report) + reports.filterNot { it.id == report.id }
         pendingSaveJob?.cancel()
         pendingSaveJob = coroutineScope.launch {
@@ -205,50 +216,99 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
         settingsSnapshotCreated = true
     )
 
-    val cameraLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.TakePicture()
-    ) { success ->
-        val file = pendingCameraFile
-        val observationId = pendingCameraObservationId
-        val report = currentReport
-        if (success && file != null && observationId != null && report != null && file.exists() && file.length() > 0) {
-            val updated = report.copy(observations = report.observations.map { observation ->
-                if (observation.id == observationId) {
-                    observation.copy(photos = observation.photos + ReportPhoto(filePath = file.absolutePath))
-                } else observation
-            })
-            saveReport(updated)
-        } else if (file != null) {
-            file.delete()
-        }
-        pendingCameraFile = null
-        pendingCameraObservationId = null
+    fun clearPendingPhoto() {
+        pendingPhotoReportId = null
+        pendingPhotoObservationId = null
+        pendingCameraPath = null
     }
 
-    val galleryLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickMultipleVisualMedia(12)
-    ) { uris ->
-        val report = currentReport
-        val observationId = pendingGalleryObservationId
-        if (report != null && observationId != null && uris.isNotEmpty()) {
-            pendingGalleryJob = coroutineScope.launch {
-                val imported = withContext(Dispatchers.IO) {
-                    uris.mapNotNull { uri ->
-                        repository.importPhoto(report.id, uri)?.let { ReportPhoto(filePath = it.absolutePath) }
-                    }
+    fun showPhotoError() {
+        Toast.makeText(context, R.string.loc3_photo_error, Toast.LENGTH_LONG).show()
+    }
+
+    fun addPhotos(reportId: String, observationId: String, photos: List<ReportPhoto>): Boolean {
+        val latest = currentReport?.takeIf { it.id == reportId } ?: return false
+        if (latest.observations.none { it.id == observationId }) return false
+        saveReport(latest.copy(observations = latest.observations.map { observation ->
+            if (observation.id == observationId) observation.copy(photos = observation.photos + photos) else observation
+        }))
+        return true
+    }
+
+    val cameraContract = remember {
+        object : ActivityResultContracts.TakePicture() {
+            override fun createIntent(context: Context, input: Uri): Intent =
+                super.createIntent(context, input).apply {
+                    // Older/OEM camera apps require the output URI in ClipData as well as EXTRA_OUTPUT.
+                    if (clipData == null) clipData = ClipData.newRawUri("photo", input)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
                 }
-                val latest = currentReport
-                if (imported.isNotEmpty() && latest != null && latest.id == report.id) {
-                    saveReport(latest.copy(observations = latest.observations.map { observation ->
-                        if (observation.id == observationId) {
-                            observation.copy(photos = observation.photos + imported)
-                        } else observation
-                    }))
+        }
+    }
+    val cameraLauncher = rememberLauncherForActivityResult(cameraContract) { success ->
+        val file = pendingCameraPath?.let(::File)
+        val reportId = pendingPhotoReportId
+        val observationId = pendingPhotoObservationId
+        clearPendingPhoto()
+        val attached = success && file != null && reportId != null && observationId != null &&
+            file.isFile && file.length() > 0L &&
+            addPhotos(reportId, observationId, listOf(ReportPhoto(filePath = file.absolutePath)))
+        if (!attached) {
+            file?.delete()
+            if (success) showPhotoError()
+        }
+    }
+
+    fun finishPhotoImport(uris: List<Uri>) {
+        val reportId = pendingPhotoReportId
+        val observationId = pendingPhotoObservationId
+        clearPendingPhoto()
+        if (reportId == null || observationId == null || uris.isEmpty()) return
+        pendingGalleryJob = coroutineScope.launch {
+            val imported = withContext(Dispatchers.IO) {
+                uris.distinct().take(12).mapNotNull { uri ->
+                    repository.importPhoto(reportId, uri)?.let { ReportPhoto(filePath = it.absolutePath) }
                 }
-                pendingGalleryObservationId = null
             }
-        } else {
-            pendingGalleryObservationId = null
+            if (imported.isEmpty()) {
+                showPhotoError()
+            } else if (!addPhotos(reportId, observationId, imported)) {
+                withContext(Dispatchers.IO) { imported.forEach { repository.deletePhoto(it.filePath) } }
+                showPhotoError()
+            }
+        }
+    }
+
+    val filesLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments(), ::finishPhotoImport)
+    val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(12), ::finishPhotoImport)
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+
+    fun startPhoto(reportId: String, observationId: String, launch: () -> Unit) {
+        if (leavingReport || startingPhoto || pendingPhotoReportId != null ||
+            pendingGalleryJob?.isActive == true || !requestWork()) return
+        focusManager.clearFocus()
+        startingPhoto = true
+        coroutineScope.launch photo@{
+            try {
+                pendingSaveJob?.cancelAndJoin()
+                val latest = currentReport?.takeIf { it.id == reportId && it.observations.any { obs -> obs.id == observationId } }
+                    ?: return@photo
+                // Flush an accepted edit/new report before another activity can stop or recreate this one.
+                if (reportDirty) withContext(Dispatchers.IO) { repository.save(latest) }
+                if (currentReport?.id != reportId || leavingReport) return@photo
+                pendingPhotoReportId = reportId
+                pendingPhotoObservationId = observationId
+                launch()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                pendingCameraPath?.let { File(it).delete() }
+                clearPendingPhoto()
+                android.util.Log.w("TarkastusPhoto", "Could not open photo source", error)
+                showPhotoError()
+            } finally {
+                startingPhoto = false
+            }
         }
     }
 
@@ -310,7 +370,7 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
                     observations = listOf(InspectionObservation())
                 )))
             },
-            onOpen = { reportDirty = false; currentReport = it },
+            onOpen = { reportDirty = false; currentReport = it; openReportId = it.id },
             onCollection = { showCollection = true },
             onDelete = { report ->
                 if (requestWork()) {
@@ -336,6 +396,7 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
                         reports = withContext(Dispatchers.IO) { repository.listReports() }
                         reportDirty = false
                         currentReport = null
+                        openReportId = null
                     } finally {
                         leavingReport = false
                     }
@@ -353,17 +414,19 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
             pdfBusy = pdfBusy || leavingReport,
             onBack = finishEditor,
             onCamera = { observationId ->
-                if (!leavingReport && requestWork()) {
+                startPhoto(active.id, observationId) {
                     val file = repository.createCameraPhotoFile(active.id)
-                    pendingCameraFile = file
-                    pendingCameraObservationId = observationId
+                    pendingCameraPath = file.absolutePath
                     cameraLauncher.launch(repository.cameraUri(file))
                 }
             },
             onGallery = { observationId ->
-                if (!leavingReport && requestWork()) {
-                    pendingGalleryObservationId = observationId
-                    galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                startPhoto(active.id, observationId) {
+                    try {
+                        galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    } catch (_: android.content.ActivityNotFoundException) {
+                        filesLauncher.launch(arrayOf("image/*"))
+                    }
                 }
             },
             onSaveTemplate = { name ->
@@ -863,13 +926,13 @@ private fun EditorScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
                             onClick = { onCamera(observation.id) },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).testTag("cloud-editor-photo-camera-${observation.id}")
                         ) {
                             Text(stringResource(R.string.ui_camera_photo))
                         }
                         OutlinedButton(
                             onClick = { onGallery(observation.id) },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).testTag("cloud-editor-photo-gallery-${observation.id}")
                         ) {
                             Text(stringResource(R.string.ui_photos))
                         }
