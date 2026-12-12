@@ -57,7 +57,7 @@ private fun foldersOverlap(first: String?, second: String?): Boolean {
 }
 
 @Composable
-internal fun CloudBackupScreen(hasDriveEntitlement: () -> Boolean, onBack: () -> Unit) {
+internal fun CloudBackupScreen(driveAvailable: Boolean, hasDriveEntitlement: () -> Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
     fun stillEntitled(): Boolean = hasDriveEntitlement()
     fun requireDriveAccess(): Boolean {
@@ -67,13 +67,6 @@ internal fun CloudBackupScreen(hasDriveEntitlement: () -> Boolean, onBack: () ->
             fi.vladi.valvontapoytakirja.offlineWorkWords(fi.vladi.tarkastuspoytakirja.AppLanguage.selected(context)).title,
             android.widget.Toast.LENGTH_SHORT).show()
         return false
-    }
-    if (!hasDriveEntitlement()) {
-        Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Premium")
-            Button(onClick = onBack) { Text(stringResource(R.string.back)) }
-        }
-        return
     }
     val preferences = remember(context) { context.getSharedPreferences("${BACKUP_PREFS}_device_v2", Context.MODE_PRIVATE) }
     var folderUri by remember { mutableStateOf(preferences.getString(DRIVE_TREE_URI, null)) }
@@ -114,16 +107,17 @@ internal fun CloudBackupScreen(hasDriveEntitlement: () -> Boolean, onBack: () ->
     var syncStatus by remember(folderUri) { mutableStateOf("") }
     var sharedName by remember(folderUri) { mutableStateOf<String?>(null) }
     var privateName by remember(privateBackupUri) { mutableStateOf<String?>(null) }
-    LaunchedEffect(folderUri, privateBackupUri) {
+    LaunchedEffect(folderUri, privateBackupUri, driveAvailable) {
+        if (!driveAvailable) return@LaunchedEffect
         sharedName = withContext(Dispatchers.IO) { folderUri?.let { runCatching { androidx.documentfile.provider.DocumentFile.fromTreeUri(context, Uri.parse(it))?.name }.getOrNull() } }
         privateName = withContext(Dispatchers.IO) { privateBackupUri?.let { runCatching { androidx.documentfile.provider.DocumentFile.fromTreeUri(context, Uri.parse(it))?.name }.getOrNull() } }
     }
     val scope = rememberCoroutineScope()
     androidx.activity.compose.BackHandler { if (!busy) onBack() }
 
-    LaunchedEffect(privateBackupUri, folderUri) {
+    LaunchedEffect(privateBackupUri, folderUri, driveAvailable) {
         val savedUri = privateBackupUri
-        if (!savedUri.isNullOrBlank() && !foldersOverlap(savedUri, folderUri)) {
+        if (driveAvailable && !savedUri.isNullOrBlank() && !foldersOverlap(savedUri, folderUri)) {
             runCatching { withContext(Dispatchers.IO) { CloudBackupManager.listBackups(context, Uri.parse(savedUri)) } }
                 .onSuccess { found ->
                     backups = found
@@ -145,14 +139,14 @@ internal fun CloudBackupScreen(hasDriveEntitlement: () -> Boolean, onBack: () ->
     val language = fi.vladi.tarkastuspoytakirja.AppLanguage.selected(context)
     val sharedLabels = sharedPdfFolderWords(language)
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null && requireDriveAccess()) {
+        if (uri != null && android.provider.DocumentsContract.isTreeUri(uri)) {
             runCatching {
                 context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             val granted = context.contentResolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission }
-            val directory = if (granted) androidx.documentfile.provider.DocumentFile.fromTreeUri(context, uri) else null
-            if (directory?.isDirectory == true && directory.canRead() &&
-                !foldersOverlap(uri.toString(), privateBackupUri)) {
+            // The authorized picker grants the URI independently of a Play refresh on return.
+            // No directory metadata or documents are read until the online entitlement is known.
+            if (granted && !foldersOverlap(uri.toString(), privateBackupUri)) {
                 preferences.edit().putString(DRIVE_TREE_URI, uri.toString()).apply()
                 folderUri = uri.toString()
                 syncStatus = context.getString(R.string.cloud_drive_selected)
@@ -162,7 +156,7 @@ internal fun CloudBackupScreen(hasDriveEntitlement: () -> Boolean, onBack: () ->
         }
     }
     val privateBackupPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null && requireDriveAccess()) {
+        if (uri != null && android.provider.DocumentsContract.isTreeUri(uri)) {
             val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
             val granted = runCatching {
                 context.contentResolver.takePersistableUriPermission(uri, flags)
@@ -170,9 +164,7 @@ internal fun CloudBackupScreen(hasDriveEntitlement: () -> Boolean, onBack: () ->
                     it.uri == uri && it.isReadPermission && it.isWritePermission
                 }
             }.getOrDefault(false)
-            val directory = if (granted) androidx.documentfile.provider.DocumentFile.fromTreeUri(context, uri) else null
-            if (granted && directory?.isDirectory == true && directory.canRead() && directory.canWrite() &&
-                !foldersOverlap(uri.toString(), folderUri)) {
+            if (granted && !foldersOverlap(uri.toString(), folderUri)) {
                 preferences.edit().putString(PRIVATE_BACKUP_TREE_URI, uri.toString()).apply()
                 privateBackupUri = uri.toString()
                 status = context.getString(R.string.cloud_private_backup_selected)
@@ -219,30 +211,32 @@ internal fun CloudBackupScreen(hasDriveEntitlement: () -> Boolean, onBack: () ->
         else -> "Open shared PDF folder"
     }
     var showPdfBrowser by remember(folderUri) { mutableStateOf(false) }
-    val selectedBackup = backups.firstOrNull { it.uri.toString() == selectedBackupUri }?.takeIf { privateBackupTree != null }
+    val selectedBackup = backups.firstOrNull { it.uri.toString() == selectedBackupUri }?.takeIf { driveAvailable && privateBackupTree != null }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedButton(onClick = onBack, enabled = !busy) { Text(stringResource(R.string.cloud_back)) }
         Text(CloudDriveTitle, style = MaterialTheme.typography.headlineMedium)
+        if (!driveAvailable) Text(fi.vladi.valvontapoytakirja.subscriptionLabel(language,
+            fi.vladi.valvontapoytakirja.SubscriptionState.UNKNOWN))
         Text(sharedLabels.first, style = MaterialTheme.typography.bodySmall)
         if (busy) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { CircularProgressIndicator(); Text(stringResource(R.string.cloud_processing)) }
         if (syncStatus.isNotBlank()) Text(syncStatus, style = MaterialTheme.typography.bodyMedium)
-        if (selectedTree != null) sharedName?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
+        if (driveAvailable && selectedTree != null) sharedName?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
         Text(if (folderUri.isNullOrBlank()) context.getString(R.string.cloud_folder_missing) else if (!hasFolderPermission || foldersOverlap(folderUri, privateBackupUri)) sharedLabels.second else context.getString(R.string.cloud_folder_selected),
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
         SharedPdfFolderActions(
             chooseLabel = stringResource(R.string.cloud_choose_folder),
             openLabel = openPdfLabel,
             canOpen = selectedTree != null,
-            enabled = !busy,
+            enabled = driveAvailable && !busy,
             onChoose = { if (requireDriveAccess()) folderPicker.launch(null) },
             onOpen = { if (requireDriveAccess()) showPdfBrowser = true }
         )
         androidx.compose.material3.HorizontalDivider()
         Text(labels.single(), style = MaterialTheme.typography.titleLarge)
         Text(status, style = MaterialTheme.typography.bodyMedium)
-        if (privateBackupTree != null) privateName?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
-        OutlinedButton(onClick = { if (requireDriveAccess()) privateBackupPicker.launch(null) }, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
+        if (driveAvailable && privateBackupTree != null) privateName?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
+        OutlinedButton(onClick = { if (requireDriveAccess()) privateBackupPicker.launch(null) }, modifier = Modifier.fillMaxWidth(), enabled = driveAvailable && !busy) {
             Text(stringResource(R.string.cloud_choose_private_backup_folder))
         }
         Text(stringResource(R.string.cloud_private_backup_hint), style = MaterialTheme.typography.bodySmall)
@@ -258,19 +252,25 @@ internal fun CloudBackupScreen(hasDriveEntitlement: () -> Boolean, onBack: () ->
                                 check(stillEntitled() && fi.vladi.valvontapoytakirja.hasValidatedWorkConnection(context))
                                 CloudBackupManager.backupToFolder(context, uri)
                             }
-                            val refreshed = withContext(Dispatchers.IO) { CloudBackupManager.listBackups(context, uri) }
-                            backups = refreshed
-                            selectedBackupUri = refreshed.firstOrNull()?.uri?.toString()
+                            if (stillEntitled() && fi.vladi.valvontapoytakirja.hasValidatedWorkConnection(context)) {
+                                val refreshed = withContext(Dispatchers.IO) {
+                                    runCatching { CloudBackupManager.listBackups(context, uri) }.getOrNull()
+                                }
+                                if (refreshed != null) {
+                                    backups = refreshed
+                                    selectedBackupUri = refreshed.firstOrNull()?.uri?.toString()
+                                }
+                            }
                             context.getString(R.string.cloud_backup_saved, result).also { preferences.edit().putString("last_backup_status", it).apply() }
                         } catch (error: Throwable) { if (error is kotlinx.coroutines.CancellationException) throw error; context.getString(R.string.cloud_backup_error, context.getString(R.string.cloud_unknown_error)) }
                         finally { busy = false }
                     }
                 }
-            }, modifier = Modifier.fillMaxWidth(), enabled = !busy
+            }, modifier = Modifier.fillMaxWidth(), enabled = driveAvailable && !busy
         ) { Text(stringResource(R.string.cloud_backup)) }
 
         Text(stringResource(R.string.cloud_backups), style = MaterialTheme.typography.titleMedium)
-        if (backups.isEmpty()) {
+        if (!driveAvailable || backups.isEmpty()) {
             Text(stringResource(R.string.cloud_empty))
         } else {
             backups.forEachIndexed { index, backup ->
@@ -297,7 +297,7 @@ internal fun CloudBackupScreen(hasDriveEntitlement: () -> Boolean, onBack: () ->
         Spacer(Modifier.height(8.dp))
     }
 
-    if (selectedTree != null && showPdfBrowser) {
+    if (driveAvailable && selectedTree != null && showPdfBrowser) {
         val stillSelected = {
             stillEntitled() &&
                 preferences.getString(DRIVE_TREE_URI, null) == selectedTree.toString() &&

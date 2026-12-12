@@ -273,9 +273,6 @@ private fun UnifiedLauncher(consent: AdConsentManager?) {
     var showManagement by rememberSaveable { mutableStateOf(false) }
     var showCloudBackup by rememberSaveable { mutableStateOf(false) }
     val driveEntitled = premium.active && work.validated && PremiumAccess.canUseDrive()
-    LaunchedEffect(driveEntitled) {
-        if (!driveEntitled) showCloudBackup = false
-    }
     var showUserGuide by rememberSaveable { mutableStateOf(false) }
 
     androidx.activity.compose.BackHandler(enabled = (showLocalBackup || showPremium || showUserGuide || showCloudBackup || showSharedSettings || showManagement)) {
@@ -320,10 +317,11 @@ private fun UnifiedLauncher(consent: AdConsentManager?) {
             Box(modifier = Modifier.weight(1f)) { UserGuideScreen(onBack = { showUserGuide = false }) }
             if ((pdfAdsEnabled)) CloudAdMobBanner()
         }
-    } else if (showCloudBackup && driveEntitled) {
+    } else if (showCloudBackup) {
         Column(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.weight(1f)) {
                 CloudBackupScreen(
+                    driveAvailable = driveEntitled,
                     hasDriveEntitlement = PremiumAccess::canUseDrive,
                     onBack = { showCloudBackup = false }
                 )

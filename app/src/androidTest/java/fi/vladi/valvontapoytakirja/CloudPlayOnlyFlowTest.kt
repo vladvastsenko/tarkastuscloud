@@ -38,8 +38,12 @@ class CloudPlayOnlyFlowTest {
                 compose.onNodeWithText("DEVELOPER · TEST").assertExists()
                 compose.onNodeWithText("Subscribe").assertDoesNotExist()
                 compose.onNodeWithText("Restore subscription").assertDoesNotExist()
+                val transfer = PremiumAccess.beginTransfer()
+                PremiumAccess.clear()
+                PremiumAccess.requireTransfer(transfer)
                 compose.onNodeWithText("Free").performScrollTo().performClick()
                 assertFalse(PremiumAccess.canUseDrive())
+                assertTrue(runCatching { PremiumAccess.requireTransfer(transfer) }.isFailure)
                 compose.onNodeWithText("Premium").performScrollTo().performClick()
                 assertTrue(PremiumAccess.canUseDrive())
             }

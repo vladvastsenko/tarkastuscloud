@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.documentfile.provider.DocumentFile
+import fi.vladi.valvontapoytakirja.PremiumAccess
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -96,7 +97,8 @@ object CloudBackupManager {
     }
 
     fun backupToFolder(context: Context, treeUri: Uri): String {
-        fi.vladi.valvontapoytakirja.PremiumAccess.requireCloud()
+        val transfer = PremiumAccess.beginTransfer()
+        fun requireAuthorized() = PremiumAccess.requireTransfer(transfer)
         val folder = DocumentFile.fromTreeUri(context, treeUri)
             ?: error("Valittua Google Drive -kansiota ei voi avata.")
         check(folder.isDirectory && folder.canWrite()) {
@@ -106,28 +108,28 @@ object CloudBackupManager {
         val tempZip = File.createTempFile("drive-backup-", ".zip", context.cacheDir)
         try {
             writeArchive(context, tempZip)
-            fi.vladi.valvontapoytakirja.PremiumAccess.requireCloud()
+            requireAuthorized()
             val displayName = "TarkastusCloud_backup_${SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())}.zip"
             check(folder.findFile(displayName) == null) { "Backup already exists" }
             val target = folder.createFile("application/zip", "tarkastus-pending-${java.util.UUID.randomUUID()}.zip")
                 ?: error("Varmuuskopiotiedostoa ei voitu luoda Google Driveen.")
             try {
                 writeVerifiedBackup(context, tempZip, target.uri)
-                fi.vladi.valvontapoytakirja.PremiumAccess.requireCloud()
+                requireAuthorized()
                 check(folder.findFile(displayName) == null) { "Backup appeared during transfer" }
                 check(target.renameTo(displayName)) { "Cannot publish verified ZIP backup" }
             } catch (error: Throwable) {
                 runCatching { target.delete() }
                 throw error
             }
-            val pdfCount = copyPdfExportsToDrive(context, folder)
+            val pdfCount = copyPdfExportsToDrive(context, folder, ::requireAuthorized)
             return "$displayName; PDF: $pdfCount"
         } finally {
             tempZip.delete()
         }
     }
 
-    private fun copyPdfExportsToDrive(context: Context, destinationRoot: DocumentFile): Int {
+    private fun copyPdfExportsToDrive(context: Context, destinationRoot: DocumentFile, requireAuthorized: () -> Unit): Int {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return 0
         val collection = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val basePath = "${Environment.DIRECTORY_DOCUMENTS}/TarkastusCloud/"
@@ -145,7 +147,7 @@ object CloudBackupManager {
             val nameColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
             val pathColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.RELATIVE_PATH)
             while (cursor.moveToNext()) {
-                fi.vladi.valvontapoytakirja.PremiumAccess.requireCloud()
+                requireAuthorized()
                 val displayName = cursor.getString(nameColumn) ?: continue
                 val relativePath = cursor.getString(pathColumn) ?: continue
                 val subPath = relativePath.removePrefix(basePath).trim('/')
@@ -155,7 +157,7 @@ object CloudBackupManager {
                     folder = folder.findFile(segment) ?: folder.createDirectory(segment) ?: error("Drive-kansiota ei voitu luoda.")
                 }
                 val sourceUri = android.content.ContentUris.withAppendedId(collection, cursor.getLong(idColumn))
-                if (PdfArchiveSyncManager.publishBackupPdf(context, folder, displayName, sourceUri)) copied++
+                if (PdfArchiveSyncManager.publishBackupPdf(context, folder, displayName, sourceUri, requireAuthorized)) copied++
             }
         }
         return copied

@@ -170,7 +170,7 @@ internal class PremiumController(private val app: Context, private val offlineWo
         active = false
         adsStatusKnown = showAds
         subscriptionState = state
-        PremiumAccess.clear()
+        PremiumAccess.revoke()
     }
 
     private fun liveUnavailable() {
