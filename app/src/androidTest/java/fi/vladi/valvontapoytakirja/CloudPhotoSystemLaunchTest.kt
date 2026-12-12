@@ -47,10 +47,14 @@ class CloudPhotoSystemLaunchTest {
             }
             assertTrue("$label did not start an external Android window; foreground=$foreground",
                 foreground != null && foreground != context.packageName && foreground != "com.android.systemui")
-            assertTrue(automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
-            val returnUntil = SystemClock.elapsedRealtime() + 10_000
-            while (SystemClock.elapsedRealtime() < returnUntil && activePackage() != context.packageName) {
-                SystemClock.sleep(100)
+            repeat(3) {
+                if (activePackage() != context.packageName) {
+                    assertTrue(automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))
+                    val returnUntil = SystemClock.elapsedRealtime() + 3_000
+                    while (SystemClock.elapsedRealtime() < returnUntil && activePackage() != context.packageName) {
+                        SystemClock.sleep(100)
+                    }
+                }
             }
             assertEquals("$label did not return to same Cloud activity", context.packageName, activePackage())
         }
@@ -68,7 +72,8 @@ class CloudPhotoSystemLaunchTest {
                     cameraLabel = activity.getString(fi.vladi.tarkastuspoytakirja.R.string.ui_camera_photo)
                 }
                 compose.onNodeWithText(newReportLabel).performClick()
-                compose.onNodeWithText(ReportTypes.title("inspection", "fi")).performClick()
+                compose.onNode(hasText(ReportTypes.title("inspection", "fi")) and hasAnyAncestor(isPopup()))
+                    .performClick()
                 compose.onNodeWithText(galleryLabel).performScrollTo().performClick()
                 externalWindow("Blank inspection photo picker")
                 compose.onNodeWithTag("report-work-title").assertExists()
