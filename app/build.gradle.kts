@@ -1,3 +1,8 @@
+import java.security.KeyFactory
+import java.security.interfaces.RSAPublicKey
+import java.security.spec.X509EncodedKeySpec
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -9,9 +14,19 @@ val preview = providers.gradleProperty("offlinePreview").orNull == "true"
 val arm64Only = providers.gradleProperty("arm64Only").orNull == "true"
 val privateDeveloperTest = providers.gradleProperty("cloudDeveloperTest").orNull == "true"
 val playLicenseKey = providers.gradleProperty("cloudPlayLicenseKey").orNull.orEmpty().trim()
-require(playLicenseKey.isEmpty() || playLicenseKey.matches(Regex("[A-Za-z0-9+/=]+"))) { "Invalid Cloud Play public key" }
-val playCheckout = !preview && !privateDeveloperTest && providers.gradleProperty("premiumCheckout").orNull == "true"
-require(!playCheckout || playLicenseKey.isNotEmpty()) { "Set cloudPlayLicenseKey before enabling Play checkout" }
+val requestedCheckout = providers.gradleProperty("premiumCheckout").orNull == "true"
+require(!privateDeveloperTest || !requestedCheckout) { "A private Cloud test cannot enable Play checkout" }
+val playCheckout = !preview && requestedCheckout
+if (playCheckout || playLicenseKey.isNotEmpty()) {
+    val parsed = runCatching {
+        val der = Base64.getDecoder().decode(playLicenseKey)
+        val spec = X509EncodedKeySpec(der)
+        KeyFactory.getInstance("RSA").generatePublic(spec) as RSAPublicKey
+    }.getOrNull()
+    require(parsed != null && parsed.modulus.bitLength() >= 2048) {
+        "Set cloudPlayLicenseKey to the Cloud Play Console Base64 RSA public key (at least 2048 bits)"
+    }
+}
 val productionAds = !preview && !privateDeveloperTest && providers.gradleProperty("productionAds").orNull == "true"
 
 val cloudKeystorePath = System.getenv("CLOUD_KEYSTORE_PATH")
@@ -32,11 +47,15 @@ android {
         versionName = if (preview) "0.1.2-sync-test-preview" else "0.1.2-sync-test"
         buildConfigField("boolean", "OFFLINE_PREVIEW", preview.toString())
         buildConfigField("boolean", "PREMIUM_CHECKOUT_ENABLED", playCheckout.toString())
-        buildConfigField("boolean", "CLOUD_DEVELOPER_TEST", (!preview && privateDeveloperTest).toString())
+        buildConfigField("boolean", "CLOUD_DEVELOPER_TEST", "false")
         buildConfigField("String", "CLOUD_PLAY_LICENSE_KEY", "\"$playLicenseKey\"")
-        manifestPlaceholders["cloudAdMobAppId"] = if (!preview) "ca-app-pub-5274592019802045~8397178305" else "ca-app-pub-3940256099942544~3347511713"
+        manifestPlaceholders["cloudAdMobAppId"] = if (!preview && !privateDeveloperTest) "ca-app-pub-5274592019802045~8397178305" else "ca-app-pub-3940256099942544~3347511713"
         buildConfigField("String", "CLOUD_BANNER_ID", if (productionAds) "\"ca-app-pub-5274592019802045/9861021951\"" else "\"ca-app-pub-3940256099942544/6300978111\"")
         buildConfigField("String", "PDF_INTERSTITIAL_ID", if (productionAds) "\"ca-app-pub-5274592019802045/8565581148\"" else "\"ca-app-pub-3940256099942544/1033173712\"")
+    }
+
+    buildTypes.getByName("debug") {
+        buildConfigField("boolean", "CLOUD_DEVELOPER_TEST", (!preview && privateDeveloperTest).toString())
     }
 
     if (!cloudKeystorePath.isNullOrBlank() &&

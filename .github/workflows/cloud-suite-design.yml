@@ -41,6 +41,12 @@ jobs:
           manifest=$(find app/build/intermediates/merged_manifest/release -name AndroidManifest.xml -print -quit)
           test -s "$manifest"
           ! grep -qi firebase "$manifest"
+          gradle :app:generateReleaseBuildConfig --no-daemon -PofflinePreview=false -PcloudDeveloperTest=true -PpremiumCheckout=false
+          config=$(find app/build/generated/source/buildConfig/release -name BuildConfig.java -print -quit)
+          test -s "$config"
+          grep -q 'CLOUD_DEVELOPER_TEST = false' "$config"
+          grep -q 'PREMIUM_CHECKOUT_ENABLED = false' "$config"
+
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
