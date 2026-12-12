@@ -28,7 +28,7 @@ jobs:
           api-level: 36
           arch: x86_64
           target: google_apis
-          script: bash -c 'gradle :app:connectedDebugAndroidTest --no-daemon -PofflinePreview=false -PpremiumCheckout=false -PcloudDeveloperTest=true -PproductionAds=false -Pandroid.testInstrumentationRunnerArguments.class=fi.vladi.valvontapoytakirja.CloudPhotoSystemLaunchTest; result=$?; adb logcat -d -s TarkastusPhoto W AndroidRuntime E; exit $result'
+          script: bash -c 'gradle :app:connectedDebugAndroidTest --no-daemon -PofflinePreview=false -PpremiumCheckout=false -PcloudDeveloperTest=true -PproductionAds=false -Pandroid.testInstrumentationRunnerArguments.class=fi.vladi.valvontapoytakirja.CloudPhotoSystemLaunchTest,fi.vladi.valvontapoytakirja.CloudPhotoReturnFlowTest; result=$?; adb logcat -d -s TarkastusPhoto W AndroidRuntime E; exit $result'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

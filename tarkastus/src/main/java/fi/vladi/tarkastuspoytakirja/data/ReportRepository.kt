@@ -192,9 +192,16 @@ class ReportRepository(private val context: Context) {
         File(reportsDirectory(), reportId).deleteRecursively()
     }
 
-    fun save(report: InspectionReport) {
+    // Before Android opens an external photo activity, only the app-owned file must
+    // be durable; do not make launching a picker depend on a shared MediaStore archive.
+    fun saveLocally(report: InspectionReport): File {
         val file = File(reportsDirectory(), "${report.id}.json")
         file.writeAtomicText(json.encodeToString(InspectionReport.serializer(), report))
+        return file
+    }
+
+    fun save(report: InspectionReport) {
+        val file = saveLocally(report)
         SharedDocumentsArchive.archiveFile(context, file, "Raportit/Data/Tarkastuspoytakirja", file.name, "application/json")
     }
 
