@@ -47,7 +47,6 @@ class CloudPhotoReturnFlowTest {
         private val appContext = context.applicationContext
         @Volatile var request: Pair<Int, Intent>? = null
         var sendGalleryToFiles = false
-        val rejectedRequests = ArrayDeque<RuntimeException>()
 
         override fun <I, O> onLaunch(
             requestCode: Int,
@@ -56,7 +55,6 @@ class CloudPhotoReturnFlowTest {
             options: ActivityOptionsCompat?
         ) {
             val intent = contract.createIntent(appContext, input)
-            if (rejectedRequests.isNotEmpty()) throw rejectedRequests.removeFirst()
             if (sendGalleryToFiles) {
                 sendGalleryToFiles = false
                 throw ActivityNotFoundException("Force DocumentsUI fallback")
@@ -151,17 +149,6 @@ class CloudPhotoReturnFlowTest {
             restoration.emulateSavedInstanceStateRestore()
             compose.runOnIdle { sources.deliver(Intent().setData(selectionUri)) }
             assertPhotoCount(3)
-
-            // Emulate an OEM rejecting the photo picker and a disabled DocumentsUI.
-            compose.runOnIdle {
-                sources.rejectedRequests.add(IllegalArgumentException("Media picker item limit"))
-                sources.rejectedRequests.add(SecurityException("System DocumentsUI disabled"))
-            }
-            selectSource(camera = false)
-            assertEquals(Intent.ACTION_GET_CONTENT, checkNotNull(sources.request).second.action)
-            restoration.emulateSavedInstanceStateRestore()
-            compose.runOnIdle { sources.deliver(Intent().setData(selectionUri)) }
-            assertPhotoCount(4)
             val label = context.getString(ReportsR.string.ui_camera_photo)
             compose.onAllNodesWithText(label)[1].assertExists()
         } finally {

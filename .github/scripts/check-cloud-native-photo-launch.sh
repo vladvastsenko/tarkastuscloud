@@ -10,5 +10,10 @@ for attempt in 1 2 3; do
   if [ "$rc" -eq 0 ] || ! grep -Fq 'status code 429' "$RUNNER_TEMP/cloud-native-photo-test.log"; then break; fi
   sleep "$((attempt * 15))"
 done
-adb logcat -d -s TarkastusPhoto:W AndroidRuntime:E
-exit "$rc"
+adb logcat -d -s TarkastusPhoto:I AndroidRuntime:E | tee "$RUNNER_TEMP/cloud-native-photo-android.log"
+if [ "$DELIVERED_SOURCE" = true ]; then
+  test "$rc" -ne 0 &&
+    grep -Fq 'Can only use lower 16 bits for requestCode' "$RUNNER_TEMP/cloud-native-photo-android.log"
+else
+  exit "$rc"
+fi

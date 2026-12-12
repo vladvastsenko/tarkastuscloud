@@ -105,6 +105,9 @@ dependencies {
     implementation("androidx.documentfile:documentfile:1.0.1")
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.biometric:biometric:1.1.0")
+    // Biometric still requires FragmentActivity, but its transitive Fragment 1.2.5
+    // rejects the 32-bit request codes from ComponentActivity's result registry.
+    implementation("androidx.fragment:fragment:1.5.7")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
 

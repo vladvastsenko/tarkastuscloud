@@ -47,6 +47,7 @@ class CloudPhotoSystemLaunchTest {
             }
             assertTrue("$label did not start an external Android window; foreground=$foreground",
                 foreground != null && foreground != context.packageName && foreground != "com.android.systemui")
+            android.util.Log.i("TarkastusPhoto", "Verified $label external window: $foreground")
             repeat(3) {
                 if (activePackage() != context.packageName) {
                     assertTrue(automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK))

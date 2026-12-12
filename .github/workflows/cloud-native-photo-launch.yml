@@ -31,7 +31,7 @@ jobs:
       - name: Restore exact delivered 0.1.11 photo code for baseline
         if: matrix.delivered_source
         run: |
-          git restore --source=e0b11bbb63186bafa99c0bab432307474a39dc06 -- tarkastus/src/main/java/fi/vladi/tarkastuspoytakirja/MainActivity.kt tarkastus/src/main/java/fi/vladi/tarkastuspoytakirja/data/ReportRepository.kt
+          git restore --source=e0b11bbb63186bafa99c0bab432307474a39dc06 -- app/build.gradle.kts
       - name: Exercise actual system camera and gallery
         env:
           DELIVERED_SOURCE: ${{ matrix.delivered_source }}

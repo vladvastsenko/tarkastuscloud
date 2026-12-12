@@ -7,7 +7,6 @@ import fi.vladi.tarkastuspoytakirja.pdf.PdfFileNames
 import fi.vladi.tarkastuspoytakirja.storage.PdfExportDialog
 import android.app.Activity
 import android.content.ClipData
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -15,8 +14,6 @@ import android.graphics.BitmapFactory
 import android.graphics.Paint
 import android.graphics.Path
 import android.os.Bundle
-import android.os.Build
-import android.provider.MediaStore
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -283,40 +280,7 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
     }
 
     val filesLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments(), ::finishPhotoImport)
-    val contentLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents(), ::finishPhotoImport)
-    val photoPickerLimit = remember {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            // OEM picker limits may be lower than the app's preferred selection size.
-            runCatching { MediaStore.getPickImagesMaxLimit() }.getOrDefault(12).coerceIn(1, 12)
-        } else 12
-    }
-    val galleryLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickMultipleVisualMedia(photoPickerLimit.coerceAtLeast(2)), ::finishPhotoImport
-    )
-
-    fun launchExistingPhotoPicker() {
-        val choices = buildList<Pair<String, () -> Unit>> {
-            if (photoPickerLimit >= 2) add("photo_picker" to {
-                galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            })
-            add("open_document" to { filesLauncher.launch(arrayOf("image/*")) })
-            add("get_content" to { contentLauncher.launch("image/*") })
-        }
-        var rejected: RuntimeException? = null
-        for ((source, open) in choices) {
-            try {
-                open()
-                return
-            } catch (error: RuntimeException) {
-                if (error !is ActivityNotFoundException && error !is SecurityException &&
-                    error !is IllegalArgumentException && error !is UnsupportedOperationException) throw error
-                // Keep the diagnostic useful without logging a URI or a user's report details.
-                android.util.Log.w("TarkastusPhoto", "Android rejected $source: ${error.javaClass.simpleName}")
-                rejected = error
-            }
-        }
-        throw checkNotNull(rejected)
-    }
+    val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(12), ::finishPhotoImport)
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
 
     fun startPhoto(reportId: String, observationId: String, launch: () -> Unit) {
@@ -325,15 +289,13 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
         focusManager.clearFocus()
         startingPhoto = true
         coroutineScope.launch photo@{
-            var stage = "save report locally"
             try {
                 pendingSaveJob?.cancelAndJoin()
                 val latest = currentReport?.takeIf { it.id == reportId && it.observations.any { obs -> obs.id == observationId } }
                     ?: return@photo
                 // Flush an accepted edit/new report before another activity can stop or recreate this one.
-                if (reportDirty) withContext(Dispatchers.IO) { repository.saveLocally(latest) }
+                if (reportDirty) withContext(Dispatchers.IO) { repository.save(latest) }
                 if (currentReport?.id != reportId || leavingReport) return@photo
-                stage = "launch Android photo activity"
                 pendingPhotoReportId = reportId
                 pendingPhotoObservationId = observationId
                 launch()
@@ -342,7 +304,7 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
             } catch (error: Exception) {
                 pendingCameraPath?.let { File(it).delete() }
                 clearPendingPhoto()
-                android.util.Log.w("TarkastusPhoto", "Could not $stage: ${error.javaClass.simpleName}")
+                android.util.Log.w("TarkastusPhoto", "Could not open photo source", error)
                 showPhotoError()
             } finally {
                 startingPhoto = false
@@ -459,7 +421,13 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
                 }
             },
             onGallery = { observationId ->
-                startPhoto(active.id, observationId, ::launchExistingPhotoPicker)
+                startPhoto(active.id, observationId) {
+                    try {
+                        galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    } catch (_: android.content.ActivityNotFoundException) {
+                        filesLauncher.launch(arrayOf("image/*"))
+                    }
+                }
             },
             onSaveTemplate = { name ->
                 if (!leavingReport && requestWork()) coroutineScope.launch {
