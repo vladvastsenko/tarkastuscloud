@@ -39,12 +39,6 @@ internal class PremiumTrial(context: Context, private val now: () -> TrialTime =
 
     fun activeNow(): Boolean = snapshot().active
 
-    fun proposedCloudEnd(): Long? {
-        val time = now()
-        val remaining = snapshot(time).remainingMillis
-        return if (remaining > 0) time.wall + remaining else null
-    }
-
     fun start(): Boolean {
         if (record != null) return false
         val time = now()

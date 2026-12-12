@@ -32,15 +32,14 @@ class OfflineWorkPolicyTest {
         assertFalse(proof.permits("paid", OfflineWorkClock(2_000_000L, 1L, 10)))
     }
 
-    @Test fun shortDriveLeaseCannotBeExtendedByTheOfflineWorkProof() {
-        val sub = VerifiedSubscription("paid", SubscriptionState.ACTIVE, 1_300_000,
-            offlineExpiresAt = 2_000_000, verifiedAt = 1_000_000)
-        assertFalse(sub.permitsPremium("paid", 1_300_001))
-        assertFalse(permitsCloudLease(false, sub, "paid", 1_300_001, 50_000, 200_000))
-        assertTrue(OfflineWorkProof("paid", sub.offlineExpiresAt, sub.verifiedAt, 0, 3)
-            .permits("paid", OfflineWorkClock(1_300_001, 300_001, 3)))
+    @Test fun shortDriveLeaseCannotBeExtendedByTheSevenDayOfflineWorkProof() {
+        val start = 1_000_000L
+        val proof = OfflineWorkProof("play", start + PLAY_OFFLINE_WINDOW_MS, start, 20L, 3)
+        assertFalse(permitsDriveWindow(false, true, 120_020, 120_020))
+        assertTrue(proof.permits("play", OfflineWorkClock(start + 120_000L, 120_020, 3)))
+        assertFalse(proof.permits("play", OfflineWorkClock(start - 1L, 20 + PLAY_OFFLINE_WINDOW_MS, 3)))
+        assertFalse(proof.permits("play", OfflineWorkClock(start - 1L, 1, 4)))
     }
-
     @Test fun localGateCopyContainsAllTwentyFiveLocales() {
         val expected = "en fi ru et sv nb da it fr es de pl lt lv nl pt cs sk hu ro bg hr sl el uk".split(' ').toSet()
         assertEquals(expected, supportedOfflineWorkLanguages)

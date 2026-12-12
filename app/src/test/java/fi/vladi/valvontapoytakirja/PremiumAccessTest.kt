@@ -2,19 +2,12 @@ package fi.vladi.valvontapoytakirja
 import org.junit.Assert.*
 import org.junit.Test
 class PremiumAccessTest {
-    @Test fun leaseRequiresCorrectAccountAndBothClocks() {
-        val v = VerifiedSubscription("a", SubscriptionState.ACTIVE, 500)
-        assertTrue(permitsCloudLease(false,v,"a",100,100,200))
-        assertFalse(permitsCloudLease(true,v,"a",100,100,200))
-        assertFalse(permitsCloudLease(false,v,"b",100,100,200))
-        assertFalse(permitsCloudLease(false,v,null,100,100,200))
-        assertFalse(permitsCloudLease(false,v,"a",100,200,200))
-        assertFalse(permitsCloudLease(false,v,"a",500,100,200))
-        assertFalse(permitsCloudLease(false,null,"a",100,100,200))
-        for (state in SubscriptionState.values()) {
-            assertEquals(state in setOf(SubscriptionState.ACTIVE,SubscriptionState.CANCELLED,SubscriptionState.GRACE_PERIOD),
-                permitsCloudLease(false,v.copy(state=state),"a",100,100,200))
-        }
+    @Test fun driveRequiresFreshLiveWindowEvenWhenLocalReceiptIsValid() {
+        assertTrue(permitsDriveWindow(false, true, 100, 200))
+        assertFalse(permitsDriveWindow(true, true, 100, 200))
+        assertFalse(permitsDriveWindow(false, false, 100, 200))
+        assertFalse(permitsDriveWindow(false, true, 200, 200))
+        assertFalse(permitsDriveWindow(false, true, 100, 0))
     }
     @Test fun everyLanguageHasEveryState() {
         for (lang in listOf("en","fi","ru","sv","nb","da","et","lv","lt","fr","es","it","de","pl")) {
@@ -24,13 +17,11 @@ class PremiumAccessTest {
 }
 
 class DeveloperAccessTest {
-    @org.junit.Test fun onlyVerifiedDeveloperInTestBuild() {
-        val email = "vlad.vastsenko@gmail.com"
+    @Test fun onlyExplicitPrivateDebugModeNeverAlongsideCheckout() {
         for (debug in listOf(false,true)) for (preview in listOf(false,true))
-            for (checkout in listOf(false,true)) for (verified in listOf(false,true))
-                for (candidate in listOf(null,email,email.uppercase(),"other@example.com")) {
-                    val expected = debug && !preview && !checkout && verified && candidate?.lowercase() == email
-                    org.junit.Assert.assertEquals(expected, permitsDeveloperTest(debug,preview,checkout,verified,candidate))
-                }
+            for (checkout in listOf(false,true)) for (privateBuild in listOf(false,true)) {
+                assertEquals(debug && privateBuild && !preview && !checkout,
+                    permitsDeveloperTest(debug, privateBuild, preview, checkout))
+            }
     }
 }

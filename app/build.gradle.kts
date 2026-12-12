@@ -1,15 +1,18 @@
 plugins {
     id("com.android.application")
-    id("com.google.gms.google-services") apply false
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.serialization")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
 val preview = providers.gradleProperty("offlinePreview").orNull == "true"
-if (!preview) apply(plugin = "com.google.gms.google-services")
 val arm64Only = providers.gradleProperty("arm64Only").orNull == "true"
-val productionAds = !preview && providers.gradleProperty("productionAds").orNull == "true"
+val privateDeveloperTest = providers.gradleProperty("cloudDeveloperTest").orNull == "true"
+val playLicenseKey = providers.gradleProperty("cloudPlayLicenseKey").orNull.orEmpty().trim()
+require(playLicenseKey.isEmpty() || playLicenseKey.matches(Regex("[A-Za-z0-9+/=]+"))) { "Invalid Cloud Play public key" }
+val playCheckout = !preview && !privateDeveloperTest && providers.gradleProperty("premiumCheckout").orNull == "true"
+require(!playCheckout || playLicenseKey.isNotEmpty()) { "Set cloudPlayLicenseKey before enabling Play checkout" }
+val productionAds = !preview && !privateDeveloperTest && providers.gradleProperty("productionAds").orNull == "true"
 
 val cloudKeystorePath = System.getenv("CLOUD_KEYSTORE_PATH")
 val cloudKeystorePassword = System.getenv("CLOUD_KEYSTORE_PASSWORD")
@@ -28,10 +31,9 @@ android {
         versionCode = 3
         versionName = if (preview) "0.1.2-sync-test-preview" else "0.1.2-sync-test"
         buildConfigField("boolean", "OFFLINE_PREVIEW", preview.toString())
-        buildConfigField("boolean", "PREMIUM_CHECKOUT_ENABLED", (!preview && providers.gradleProperty("premiumCheckout").orNull == "true").toString())
-        buildConfigField("boolean", "PREMIUM_TRIAL_SERVER_ENABLED",
-            (!preview && (providers.gradleProperty("premiumTrialServer").orNull == "true" ||
-                providers.gradleProperty("premiumCheckout").orNull == "true")).toString())
+        buildConfigField("boolean", "PREMIUM_CHECKOUT_ENABLED", playCheckout.toString())
+        buildConfigField("boolean", "CLOUD_DEVELOPER_TEST", (!preview && privateDeveloperTest).toString())
+        buildConfigField("String", "CLOUD_PLAY_LICENSE_KEY", "\"$playLicenseKey\"")
         manifestPlaceholders["cloudAdMobAppId"] = if (!preview) "ca-app-pub-5274592019802045~8397178305" else "ca-app-pub-3940256099942544~3347511713"
         buildConfigField("String", "CLOUD_BANNER_ID", if (productionAds) "\"ca-app-pub-5274592019802045/9861021951\"" else "\"ca-app-pub-3940256099942544/6300978111\"")
         buildConfigField("String", "PDF_INTERSTITIAL_ID", if (productionAds) "\"ca-app-pub-5274592019802045/8565581148\"" else "\"ca-app-pub-3940256099942544/1033173712\"")
@@ -77,12 +79,7 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
     implementation(project(":tarkastus"))
-    implementation(platform("com.google.firebase:firebase-bom:33.12.0"))
-    implementation("com.google.firebase:firebase-auth")
-    implementation("com.google.firebase:firebase-functions")
-    implementation("com.google.firebase:firebase-appcheck-playintegrity")
     implementation("com.android.billingclient:billing:8.1.0")
-    implementation("com.google.android.gms:play-services-auth:21.3.0")
     implementation("com.google.android.gms:play-services-ads:24.7.0")
     implementation("com.google.android.ump:user-messaging-platform:3.2.0")
     implementation("androidx.core:core-ktx:1.15.0")

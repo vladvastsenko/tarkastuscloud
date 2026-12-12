@@ -100,11 +100,6 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (!BuildConfig.OFFLINE_PREVIEW && (BuildConfig.PREMIUM_CHECKOUT_ENABLED || BuildConfig.PREMIUM_TRIAL_SERVER_ENABLED)) {
-            com.google.firebase.appcheck.FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
-                com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory.getInstance()
-            )
-        }
         val recovery = runCatching {
             fi.vladi.valvontapoytakirja.cloud.recoverInterruptedRestore(java.io.File(applicationInfo.dataDir, "files"))
         }
@@ -170,11 +165,8 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                                 FirstLaunchGuideDialog(onContinue = { guideContinued = true })
                             } else {
                                 val consent = remember { if (BuildConfig.OFFLINE_PREVIEW) null else AdConsentManager(this@MainActivity) }
-                                if (BuildConfig.OFFLINE_PREVIEW) UnifiedLauncher(onSignOut = {}, consent = consent)
-                                else CloudAuthGate { signOut, purchase, startTrialAccount, checkout, finished, declined ->
-                                    UnifiedLauncher(onSignOut = signOut, onGuestPurchase = purchase, onGuestTrial = startTrialAccount, registrationCheckout = checkout,
-                                        onCheckoutFinished = finished, onCheckoutDeclined = declined, consent = consent)
-                                }
+                                if (BuildConfig.OFFLINE_PREVIEW) UnifiedLauncher(consent)
+                                else BiometricSessionGate { UnifiedLauncher(consent) }
                             }
                         }
                     }
@@ -246,58 +238,41 @@ private fun FirstLaunchLanguageScreen(onContinue: (String) -> Unit) {
 }
 
 @Composable
-private fun UnifiedLauncher(onSignOut: () -> Unit, onGuestPurchase: () -> Unit = {}, onGuestTrial: (Long) -> Unit = {}, registrationCheckout: Boolean = false, onCheckoutFinished: () -> Unit = {}, onCheckoutDeclined: () -> Unit = {}, consent: AdConsentManager?) {
+private fun UnifiedLauncher(consent: AdConsentManager?) {
     val context = LocalContext.current
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) { SharedDocumentsArchive.ensureFolder(context) }
     }
     val premium = rememberPremiumController()
     val trial = rememberPremiumTrial()
-    val cloudTrial = rememberTrialCloudController()
-    val work = rememberLocalWorkGate(premium, trial, cloudTrial)
-    // Ads/consent are never a prerequisite for starting local work or reads.
-    LaunchedEffect(consent, work.validated, cloudTrial) {
-        if (work.validated) {
-            consent?.requestForLaunch {}
-            cloudTrial.refresh()
-        }
+    val work = rememberLocalWorkGate(premium, trial)
+    // Ads and Play are separate; consent is not a prerequisite for using local editors.
+    val localTrialEnabled = !isDeveloperTestAccount()
+    LaunchedEffect(work.validated) { if (work.validated) premium.refresh() }
+    val automaticConsentEligible = work.validated && !(localTrialEnabled && trial.status.active) &&
+        permitsCloudAds(BuildConfig.OFFLINE_PREVIEW, premium.active || premium.offlineActive,
+            premium.adsStatusKnown, premium.subscriptionState)
+    LaunchedEffect(consent, automaticConsentEligible) {
+        if (automaticConsentEligible) consent?.requestForLaunch {}
     }
-    val trialAvailable = !registrationCheckout && !premium.active && !premium.offlineActive && !isDeveloperTestAccount()
-    val guestAccount = BuildConfig.OFFLINE_PREVIEW || com.google.firebase.auth.FirebaseAuth.getInstance().currentUser == null
-    val holdTrialAds = !isDeveloperTestAccount()
-    val installTrialActive = holdTrialAds && (trial.status.active || cloudTrial.localActive)
-    val joinTrialDrive: () -> Unit = {
-        trial.proposedCloudEnd()?.let { proposed ->
-            if (guestAccount) onGuestTrial(proposed) else cloudTrial.start(proposed)
-        }
-    }
+    val trialAvailable = !premium.active && !premium.offlineActive && localTrialEnabled
     var offlinePremiumDetails by rememberSaveable { mutableStateOf(false) }
-    var showPremium by rememberSaveable { mutableStateOf(registrationCheckout) }
-    LaunchedEffect(registrationCheckout, premium.active) {
-        if (registrationCheckout) {
-            showPremium = true
-            if (premium.active) onCheckoutFinished()
-        }
-    }
-    val closePremium: () -> Unit = {
-        showPremium = false
-        if (registrationCheckout && !premium.active) onCheckoutDeclined()
-    }
+    var showPremium by rememberSaveable { mutableStateOf(false) }
+    val closePremium: () -> Unit = { showPremium = false }
     var showLocalBackup by rememberSaveable { mutableStateOf(false) }
-    val checkoutState = androidx.compose.runtime.rememberUpdatedState(registrationCheckout)
-    val trialAdBlock = androidx.compose.runtime.rememberUpdatedState(holdTrialAds)
     val interstitial = remember(context, premium, consent, trial) {
         PdfInterstitialManager(context as ComponentActivity) {
-            !(trialAdBlock.value && (trial.activeNow() || cloudTrial.localNow())) && !premium.offlineActive && pdfAdsAllowed(premium, consent, checkoutState.value)
+            hasValidatedWorkConnection(context) && !(localTrialEnabled && trial.activeNow()) &&
+                pdfAdsAllowed(premium, consent)
         }
     }
-    val pdfAdsEnabled = !installTrialActive && !premium.offlineActive && pdfAdsAllowed(premium, consent, registrationCheckout)
+    val pdfAdsEnabled = work.validated && !(localTrialEnabled && trial.status.active) && pdfAdsAllowed(premium, consent)
     androidx.compose.runtime.SideEffect { interstitial.updateAllowed(pdfAdsEnabled) }
     DisposableEffect(interstitial) { onDispose { interstitial.close() } }
     var showSharedSettings by rememberSaveable { mutableStateOf(false) }
     var showManagement by rememberSaveable { mutableStateOf(false) }
     var showCloudBackup by rememberSaveable { mutableStateOf(false) }
-    val driveEntitled = !guestAccount && (premium.active || cloudTrial.cloudActive)
+    val driveEntitled = premium.active && work.validated && PremiumAccess.canUseDrive()
     LaunchedEffect(driveEntitled) {
         if (!driveEntitled) showCloudBackup = false
     }
@@ -313,11 +288,10 @@ private fun UnifiedLauncher(onSignOut: () -> Unit, onGuestPurchase: () -> Unit =
             showManagement -> showManagement = false
         }
     }
-    if (trialAvailable && !installTrialActive && (trial.status.needsOffer || cloudTrial.expiryOffer)) {
-        fun dismissTrialOffer() { trial.dismissOffer(); cloudTrial.dismissOffer() }
+    if (trialAvailable && trial.status.needsOffer) {
         PremiumTrialOffer(
-            onBuy = { dismissTrialOffer(); if (guestAccount) { showPremium = false; onGuestPurchase() } else showPremium = true },
-            onFree = ::dismissTrialOffer,
+            onBuy = { trial.dismissOffer(); showPremium = true },
+            onFree = trial::dismissOffer,
             purchaseAvailable = BuildConfig.PREMIUM_CHECKOUT_ENABLED
         )
     }
@@ -330,10 +304,8 @@ private fun UnifiedLauncher(onSignOut: () -> Unit, onGuestPurchase: () -> Unit =
     if (offlinePremiumDetails) {
         androidx.compose.ui.window.Dialog(onDismissRequest = { offlinePremiumDetails = false }) {
             Surface(modifier = Modifier.fillMaxSize(.88f), shape = MaterialTheme.shapes.extraLarge) {
-                PremiumManagementScreen(premium, onBack = { offlinePremiumDetails = false }, onSignIn = onSignOut,
-                    trial = trial.takeIf { trialAvailable }, verifiedTrialActive = cloudTrial.localActive,
-                    trialDriveConnected = cloudTrial.cloudActive, onTrialDrive = joinTrialDrive,
-                    onGuestPurchase = onGuestPurchase, online = work.validated)
+                PremiumManagementScreen(premium, onBack = { offlinePremiumDetails = false },
+                    trial = trial.takeIf { trialAvailable }, online = work.validated)
             }
         }
     }
@@ -341,10 +313,8 @@ private fun UnifiedLauncher(onSignOut: () -> Unit, onGuestPurchase: () -> Unit =
     if (showLocalBackup) {
         LocalBackupScreen(onBack = { showLocalBackup = false })
     } else if (showPremium) {
-        PremiumManagementScreen(premium, onBack = closePremium, onSignIn = onSignOut,
-            registrationCheckout = registrationCheckout, trial = trial.takeIf { trialAvailable },
-            verifiedTrialActive = cloudTrial.localActive, trialDriveConnected = cloudTrial.cloudActive,
-            onTrialDrive = joinTrialDrive, onGuestPurchase = onGuestPurchase, online = work.validated)
+        PremiumManagementScreen(premium, onBack = closePremium,
+            trial = trial.takeIf { trialAvailable }, online = work.validated)
     } else if (showUserGuide) {
         Column(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.weight(1f)) { UserGuideScreen(onBack = { showUserGuide = false }) }
@@ -354,7 +324,7 @@ private fun UnifiedLauncher(onSignOut: () -> Unit, onGuestPurchase: () -> Unit =
         Column(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.weight(1f)) {
                 CloudBackupScreen(
-                    hasDriveEntitlement = { premium.active || cloudTrial.cloudActive },
+                    hasDriveEntitlement = PremiumAccess::canUseDrive,
                     onBack = { showCloudBackup = false }
                 )
             }
@@ -373,7 +343,6 @@ private fun UnifiedLauncher(onSignOut: () -> Unit, onGuestPurchase: () -> Unit =
             onPremium = { showPremium = true },
             onUserGuide = { showUserGuide = true },
             onBack = { showManagement = false },
-            onSignOut = onSignOut,
             consent = consent
                 )
             }
@@ -451,22 +420,10 @@ private fun ManagementScreen(
     onPremium: () -> Unit,
     onUserGuide: () -> Unit,
     onBack: () -> Unit,
-    onSignOut: () -> Unit,
     consent: AdConsentManager?
 ) {
     val context = LocalContext.current
-    val guestMode = BuildConfig.OFFLINE_PREVIEW || com.google.firebase.auth.FirebaseAuth.getInstance().currentUser == null
     var languageMenu by remember { mutableStateOf(false) }
-    var confirmSignOut by remember { mutableStateOf(false) }
-    if (confirmSignOut) {
-        AlertDialog(
-            onDismissRequest = { confirmSignOut = false },
-            title = { Text(stringResource(R.string.sign_out)) },
-            text = { Text(stringResource(R.string.logout_confirm)) },
-            confirmButton = { TextButton(onClick = { confirmSignOut = false; onSignOut() }) { Text(stringResource(R.string.confirm)) } },
-            dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text(stringResource(R.string.cancel)) } }
-        )
-    }
     SuiteCloudPage {
         Text(stringResource(R.string.settings_sync), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text(stringResource(R.string.language), fontWeight = FontWeight.Bold)
@@ -486,32 +443,18 @@ private fun ManagementScreen(
         }
         PdfPhotoQualitySetting()
         SuiteCloudMenuCard("Premium", SuiteCloudSymbol.Premium, onPremium)
-        if (!guestMode) BiometricSettingsControl()
-        else {
-            Text(stringResource(R.string.bio_title))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.bio_disabled), Modifier.weight(1f).padding(end = 8.dp))
-                Switch(checked = false, onCheckedChange = {}, enabled = false)
-            }
-        }
+        if (!BuildConfig.OFFLINE_PREVIEW) BiometricSettingsControl()
         SuiteCloudMenuCard(stringResource(R.string.shared_settings), SuiteCloudSymbol.Settings, onSettings)
         SuiteCloudMenuCard(stringResource(R.string.user_guide_title), SuiteCloudSymbol.Guide, onUserGuide)
         SuiteCloudMenuCard(CloudDriveTitle, SuiteCloudSymbol.Drive,
-            onClick = { if (guestMode) onSignOut() else onCloudBackup() }, enabled = !BuildConfig.OFFLINE_PREVIEW)
-        if (guestMode) Text(stringResource(R.string.guest_local_notice))
+            onClick = onCloudBackup, enabled = !BuildConfig.OFFLINE_PREVIEW)
         OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
             Text("← " + stringResource(R.string.back))
-        }
-        OutlinedButton(onClick = { if (guestMode) onSignOut() else confirmSignOut = true },
-            enabled = !BuildConfig.OFFLINE_PREVIEW, modifier = Modifier.fillMaxWidth()) {
-            Text(if (guestMode) stringResource(R.string.guest_sign_in) else stringResource(R.string.sign_out))
         }
         val policyUri = androidx.compose.ui.platform.LocalUriHandler.current
         OutlinedButton(onClick = { policyUri.openUri("https://vladi.fi/tarkastus-cloud/privacy/") },
             modifier = Modifier.fillMaxWidth()) { Text(privacyPolicyLabel(fi.vladi.tarkastuspoytakirja.AppLanguage.selected(context))) }
         AdPrivacySettingsButton(consent)
-        if (!guestMode) DeleteAccountControl(onDeleted = onSignOut)
     }
 }
 

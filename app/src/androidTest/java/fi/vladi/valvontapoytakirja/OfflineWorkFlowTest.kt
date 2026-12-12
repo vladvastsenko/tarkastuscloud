@@ -86,24 +86,21 @@ class OfflineWorkFlowTest {
         }
     }
 
-    @Test fun offlineCacheIsSignedOwnerScopedAndDoesNotGrantDriveLease() {
+    @Test fun offlineCacheIsSignedBoundedAndDoesNotGrantDriveLease() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val timestamp = System.currentTimeMillis()
-        val before = android.os.SystemClock.elapsedRealtime()
-        val store = OfflineWorkStore(context)
+        val initial = OfflineWorkClock(System.currentTimeMillis(), 10_000L, 3)
+        var now = initial
+        val store = OfflineWorkStore(context) { now }
         try {
             store.clear()
-            assertFalse(store.permits("owner"))
-            store.update(VerifiedSubscription("owner", SubscriptionState.ACTIVE, timestamp + 60_000), before)
-            assertFalse(OfflineWorkStore(context).permits("owner"))
-            store.update(VerifiedSubscription("owner", SubscriptionState.ACTIVE,
-                timestamp + 60_000, timestamp + 600_000, timestamp), before)
-            assertTrue(store.permits("owner"))
-            val reopened = OfflineWorkStore(context)
-            assertTrue(reopened.permits("owner"))
-            assertFalse(reopened.permits(null))
-            assertFalse(reopened.permits("other"))
-            assertFalse(permitsCloudLease(false, null, "owner", timestamp, before, Long.MAX_VALUE))
+            assertFalse(store.permits())
+            store.acceptActivePlayCheck()
+            assertTrue(store.permits())
+            val reopened = OfflineWorkStore(context) { now }
+            assertTrue(reopened.permits())
+            assertFalse(PremiumAccess.canUseDrive())
+            now = initial.copy(wall = initial.wall - 1, elapsed = initial.elapsed + PLAY_OFFLINE_WINDOW_MS)
+            assertFalse(reopened.permits())
         } finally {
             store.clear()
         }

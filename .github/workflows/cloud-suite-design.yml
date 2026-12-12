@@ -31,6 +31,16 @@ jobs:
         run: python3 scripts/check-cloud-locales.py --require-all
       - name: Compile app and library, run JVM policy tests
         run: gradle :app:compileDebugKotlin :tarkastus:compileDebugKotlin :app:testDebugUnitTest :tarkastus:testDebugUnitTest --no-daemon -PofflinePreview=true -PpremiumCheckout=false -PproductionAds=false
+      - name: Compile explicit Play checkout without Firebase configuration
+        shell: bash
+        run: |
+          set -eu
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$RUNNER_TEMP/cloud-fixture.pem"
+          fixture=$(openssl pkey -in "$RUNNER_TEMP/cloud-fixture.pem" -pubout -outform DER | base64 -w0)
+          gradle :app:compileReleaseKotlin :app:processReleaseMainManifest --no-daemon -PofflinePreview=false -PpremiumCheckout=true -PcloudPlayLicenseKey="$fixture" -PproductionAds=false
+          manifest=$(find app/build/intermediates/merged_manifest/release -name AndroidManifest.xml -print -quit)
+          test -s "$manifest"
+          ! grep -qi firebase "$manifest"
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -46,6 +56,9 @@ jobs:
             gradle :app:connectedDebugAndroidTest --no-daemon -PofflinePreview=true -PpremiumCheckout=false -PproductionAds=false -Pandroid.testInstrumentationRunnerArguments.class=fi.vladi.valvontapoytakirja.OfflineWorkFlowTest,fi.vladi.valvontapoytakirja.PremiumTrialFlowTest,fi.vladi.valvontapoytakirja.GuideReminderFlowTest,fi.vladi.valvontapoytakirja.CloudSuiteDesignAndroidTest,fi.vladi.valvontapoytakirja.CloudSuiteCardScaleAndroidTest,fi.vladi.valvontapoytakirja.ReportCollectionFlowTest,fi.vladi.valvontapoytakirja.CustomPdfExportTest,fi.vladi.valvontapoytakirja.CloudLocaleActivationAndroidTest,fi.vladi.valvontapoytakirja.PdfPhotoQualityAndroidTest
             mkdir -p suite-cloud-screenshots
             for screen in home settings editor landscape; do adb pull "/data/local/tmp/suite-cloud-$screen.png" "suite-cloud-screenshots/$screen.png" && python3 -c 'import sys; assert open(sys.argv[1], "rb").read(8) == bytes.fromhex("89504e470d0a1a0a")' "suite-cloud-screenshots/$screen.png" || exit 1; done
+            mkdir -p cloud-preview-results
+            cp -R app/build/outputs/androidTest-results/. cloud-preview-results/
+            gradle :app:connectedDebugAndroidTest --no-daemon -PofflinePreview=false -PpremiumCheckout=false -PcloudDeveloperTest=true -PproductionAds=false -Pandroid.testInstrumentationRunnerArguments.class=fi.vladi.valvontapoytakirja.CloudPlayOnlyFlowTest
       - name: Upload emulator screenshots
         uses: actions/upload-artifact@v4
         with:
@@ -61,4 +74,5 @@ jobs:
             app/build/test-results/testDebugUnitTest/
             tarkastus/build/test-results/testDebugUnitTest/
             app/build/outputs/androidTest-results/
+            cloud-preview-results/
           if-no-files-found: warn

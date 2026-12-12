@@ -59,9 +59,7 @@ private fun foldersOverlap(first: String?, second: String?): Boolean {
 @Composable
 internal fun CloudBackupScreen(hasDriveEntitlement: () -> Boolean, onBack: () -> Unit) {
     val context = LocalContext.current
-    val auth = com.google.firebase.auth.FirebaseAuth.getInstance()
-    val uid = auth.currentUser?.uid
-    fun stillEntitled(): Boolean = uid != null && auth.currentUser?.uid == uid && hasDriveEntitlement()
+    fun stillEntitled(): Boolean = hasDriveEntitlement()
     fun requireDriveAccess(): Boolean {
         if (!stillEntitled()) return false
         if (fi.vladi.valvontapoytakirja.hasValidatedWorkConnection(context)) return true
@@ -70,14 +68,14 @@ internal fun CloudBackupScreen(hasDriveEntitlement: () -> Boolean, onBack: () ->
             android.widget.Toast.LENGTH_SHORT).show()
         return false
     }
-    if (uid == null || !hasDriveEntitlement()) {
+    if (!hasDriveEntitlement()) {
         Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.guest_cloud_required))
+            Text("Premium")
             Button(onClick = onBack) { Text(stringResource(R.string.back)) }
         }
         return
     }
-    val preferences = remember(uid) { context.getSharedPreferences("${BACKUP_PREFS}_$uid", Context.MODE_PRIVATE) }
+    val preferences = remember(context) { context.getSharedPreferences("${BACKUP_PREFS}_device_v2", Context.MODE_PRIVATE) }
     var folderUri by remember { mutableStateOf(preferences.getString(DRIVE_TREE_URI, null)) }
     var privateBackupUri by remember { mutableStateOf(preferences.getString(PRIVATE_BACKUP_TREE_URI, null)) }
     var backups by remember { mutableStateOf<List<CloudBackupManager.BackupFile>>(emptyList()) }
@@ -113,7 +111,7 @@ internal fun CloudBackupScreen(hasDriveEntitlement: () -> Boolean, onBack: () ->
         "uk" -> listOf("Особисті резервні копії")
         else -> listOf("Personal backups")
     }
-    var syncStatus by remember(uid, folderUri) { mutableStateOf("") }
+    var syncStatus by remember(folderUri) { mutableStateOf("") }
     var sharedName by remember(folderUri) { mutableStateOf<String?>(null) }
     var privateName by remember(privateBackupUri) { mutableStateOf<String?>(null) }
     LaunchedEffect(folderUri, privateBackupUri) {
