@@ -62,9 +62,10 @@ jobs:
           bt=${bt%/*}
           mkdir dist
           out="dist/Tarkastus-Cloud-0.1.10-arm64-test.apk"
-          "$bt/apksigner" sign --ks "$key" --ks-key-alias "$CLOUD_KEY_ALIAS" --ks-pass env:CLOUD_KEYSTORE_PASSWORD --key-pass env:CLOUD_KEYSTORE_PASSWORD --out "$out" app/build/outputs/apk/debug/app-debug.apk
+          "$bt/zipalign" -f -P 16 4 app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/cloud-aligned.apk"
+          "$bt/apksigner" sign --ks "$key" --ks-key-alias "$CLOUD_KEY_ALIAS" --ks-pass env:CLOUD_KEYSTORE_PASSWORD --key-pass env:CLOUD_KEYSTORE_PASSWORD --out "$out" "$RUNNER_TEMP/cloud-aligned.apk"
           "$bt/apksigner" verify --verbose --print-certs "$out" | tee dist/certificate.txt
-          grep -Eq '^Signer #1 certificate SHA-256 digest: 5ae050fda66bdd28efbd178c811fceb3aeb3669c0f8a0b6ae8e279c6a87612d7$' dist/certificate.txt
+          grep -Eq '^(Signer #1|V[0-9]+([.][0-9]+)? Signer:) certificate SHA-256 digest: 5ae050fda66bdd28efbd178c811fceb3aeb3669c0f8a0b6ae8e279c6a87612d7$' dist/certificate.txt
           "$bt/zipalign" -c -P 16 4 "$out"
           "$bt/aapt" dump badging "$out" > "$RUNNER_TEMP/cloud-badging.txt"
           grep -F "package: name='fi.vladi.tarkastuscloud' versionCode='11' versionName='0.1.10'" "$RUNNER_TEMP/cloud-badging.txt"
