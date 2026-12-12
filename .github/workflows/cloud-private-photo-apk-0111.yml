@@ -1,0 +1,82 @@
+name: Tarkastus Cloud private APK 0.1.11
+on:
+  push:
+    branches: [test/cloud-photo-apk-0111]
+    paths: ['.github/workflows/cloud-private-photo-apk-0111.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: e0b11bbb63186bafa99c0bab432307474a39dc06
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Confirm source and set test upgrade version
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = e0b11bbb63186bafa99c0bab432307474a39dc06
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('app/build.gradle.kts')
+          s = p.read_text()
+          assert s.count('versionCode = 3') == 1
+          old = 'versionName = if (preview) "0.1.2-sync-test-preview" else "0.1.2-sync-test"'
+          assert s.count(old) == 1
+          p.write_text(s.replace('versionCode = 3', 'versionCode = 12').replace(old, 'versionName = "0.1.11"'))
+          PY
+      - name: Assemble ARM64 with private test override
+        run: |
+          set -euo pipefail
+          test -f "$ANDROID_HOME/platforms/android-36/android.jar"
+          for attempt in 1 2 3; do
+            if gradle :app:assembleDebug --no-daemon -Parm64Only=true -PofflinePreview=false -PpremiumCheckout=false -PcloudDeveloperTest=true -PproductionAds=false; then break; fi
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            sleep $((attempt * 30))
+          done
+          config=$(find app/build/generated/source/buildConfig/debug -name BuildConfig.java -print -quit)
+          grep -q 'CLOUD_DEVELOPER_TEST = true' "$config"
+          grep -q 'PREMIUM_CHECKOUT_ENABLED = false' "$config"
+      - name: Sign and validate permanent-key APK
+        env:
+          CLOUD_KEYSTORE_B64: ${{ secrets.CLOUD_KEYSTORE_B64 }}
+          CLOUD_KEYSTORE_PASSWORD: ${{ secrets.CLOUD_KEYSTORE_PASSWORD }}
+          CLOUD_KEY_ALIAS: ${{ secrets.CLOUD_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/cloud-signing.p12"
+          trap 'rm -f -- "$key"' EXIT
+          test -n "$CLOUD_KEYSTORE_B64" && test -n "$CLOUD_KEYSTORE_PASSWORD" && test -n "$CLOUD_KEY_ALIAS"
+          printf '%s' "$CLOUD_KEYSTORE_B64" | tr -d '[:space:]' | base64 --decode > "$key"
+          bt=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          bt=${bt%/*}
+          mkdir dist
+          out="dist/Tarkastus-Cloud-0.1.11-arm64-test.apk"
+          "$bt/zipalign" -f -P 16 4 app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/cloud-aligned.apk"
+          "$bt/apksigner" sign --ks "$key" --ks-key-alias "$CLOUD_KEY_ALIAS" --ks-pass env:CLOUD_KEYSTORE_PASSWORD --key-pass env:CLOUD_KEYSTORE_PASSWORD --out "$out" "$RUNNER_TEMP/cloud-aligned.apk"
+          "$bt/apksigner" verify --verbose --print-certs "$out" | tee dist/certificate.txt
+          grep -Eq '^(Signer #1|V[0-9]+([.][0-9]+)? Signer:) certificate SHA-256 digest: 5ae050fda66bdd28efbd178c811fceb3aeb3669c0f8a0b6ae8e279c6a87612d7$' dist/certificate.txt
+          "$bt/zipalign" -c -P 16 4 "$out"
+          "$bt/aapt" dump badging "$out" > "$RUNNER_TEMP/cloud-badging.txt"
+          grep -F "package: name='fi.vladi.tarkastuscloud' versionCode='12' versionName='0.1.11'" "$RUNNER_TEMP/cloud-badging.txt"
+          test "$(unzip -Z1 "$out" | awk -F/ '$1 == "lib" && $NF ~ /[.]so$/ { print $2 }' | sort -u)" = arm64-v8a
+          echo 'Verified ABI: arm64-v8a'
+          rm -f -- "$out.idsig"
+          (cd dist && sha256sum ./*.apk > sha256.txt)
+          printf '%s\n' e0b11bbb63186bafa99c0bab432307474a39dc06 > dist/source.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tarkastus-Cloud-0.1.11-arm64-test
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
