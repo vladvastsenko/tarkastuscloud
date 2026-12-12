@@ -81,6 +81,9 @@ class CloudPhotoSystemLaunchTest {
                 assertTrue("New blank inspection must be flushed before Android picker",
                     repository.listReports().any { it.id !in before && it.id != saved.id && it.observations.size == 1 })
                 scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+                compose.waitUntil(20_000) {
+                    compose.onAllNodesWithText(saved.siteName).fetchSemanticsNodes().isNotEmpty()
+                }
                 compose.onNodeWithText(saved.siteName).performScrollTo().performClick()
                 compose.onNodeWithText(galleryLabel).performScrollTo().performClick()
                 externalWindow("Existing inspection photo picker")
