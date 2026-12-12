@@ -80,7 +80,7 @@ internal class OfflineWorkStore(context: Context, clockOverride: (() -> OfflineW
 
     private companion object {
         const val KEY_ALIAS = "tarkastus_cloud_play_local_work_v1"
-        const val PLAY_OWNER = "5a65f3f7430263ab08e369f3ad7abb13223557efd5fcc236e0ea2b8a1627b5ca1"
+        const val PLAY_OWNER = "b95122305185437f34ccef9f6901e7c1c3c7ad012c4d5690c2ce1b5d34365577"
         val keyLock = Any()
     }
 }

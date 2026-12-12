@@ -21,7 +21,7 @@ internal fun validPlaySignature(publicKey: String, data: String, signature: Stri
 }.getOrDefault(false)
 
 internal class PremiumController(private val app: Context, private val offlineWork: OfflineWorkStore) {
-    var active by mutableStateOf(false)
+    var active by mutableStateOf(PremiumAccess.developerPremium())
         private set
     var offlineActive by mutableStateOf(BuildConfig.PREMIUM_CHECKOUT_ENABLED && offlineWork.permits())
         private set
@@ -29,7 +29,7 @@ internal class PremiumController(private val app: Context, private val offlineWo
         private set
     var error by mutableStateOf(false)
         private set
-    var subscriptionState by mutableStateOf(SubscriptionState.FREE)
+    var subscriptionState by mutableStateOf(if (active) SubscriptionState.ACTIVE else SubscriptionState.FREE)
         private set
     var simulatedState by mutableStateOf(SubscriptionState.FREE)
         private set
