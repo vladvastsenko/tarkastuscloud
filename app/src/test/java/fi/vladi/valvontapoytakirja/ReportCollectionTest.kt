@@ -11,7 +11,7 @@ import org.junit.Test
 class ReportCollectionTest {
     @Test fun searchesNameAddressDateAndLocalizedTitle() {
         val report = InspectionReport(customerName = "Rakennus Oy", siteAddress = "Katu 12 A 3",
-            inspectionDate = "2026-12-03", reportType = "defects")
+            createdAt = "2026-12-02", inspectionDate = "2026-12-03", reportType = "defects")
         assertTrue(ReportCollection.matches(report, "OY katu 03.12.2026", "fi"))
         assertTrue(ReportCollection.matches(report, "перечень дефектов", "ru"))
         assertTrue(ReportCollection.matches(report, "", "fi"))
