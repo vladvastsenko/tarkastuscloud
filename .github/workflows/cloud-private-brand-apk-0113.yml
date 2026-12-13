@@ -1,3 +1,4 @@
+# Signed developer test request for Tarkastus Cloud, 2026-12-13.
 name: Tarkastus Cloud private APK 0.1.13
 on:
   push:
