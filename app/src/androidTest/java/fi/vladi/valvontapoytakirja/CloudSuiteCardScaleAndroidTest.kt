@@ -34,7 +34,7 @@ class CloudSuiteCardScaleAndroidTest {
             CompositionLocalProvider(LocalDensity provides Density(current.density, fontScale = 1.5f)) {
                 SuiteCloudTheme {
                     Box(Modifier.width(320.dp)) {
-                        SuiteCloudPage(largeBrand = true, brandActions = { SuiteSettingsButton("Einstellungen") { settings = true } }) {
+                        SuiteCloudPage(brandActions = { SuiteSettingsButton("Einstellungen") { settings = true } }) {
                             SuiteCloudMenuCard(label, SuiteCloudSymbol.Collection, onClick = { selected = true })
                         }
                     }
@@ -44,7 +44,7 @@ class CloudSuiteCardScaleAndroidTest {
         val row = compose.onNodeWithText(label).assertHasClickAction().assertIsDisplayed()
         row.assertHeightIsAtLeast(88.dp)
         row.performClick()
-        compose.onNodeWithTag("suite-cloud-brand").assertTextEquals("T").assertIsDisplayed()
+        compose.onNodeWithTag("suite-cloud-brand").assertContentDescriptionEquals("Tarkastus Cloud").assertIsDisplayed().assertWidthIsEqualTo(32.dp).assertHeightIsEqualTo(32.dp)
         compose.onNodeWithTag("suite-management").assertHasClickAction().assertHeightIsAtLeast(48.dp).performClick()
         compose.runOnIdle {
             assertTrue(selected)

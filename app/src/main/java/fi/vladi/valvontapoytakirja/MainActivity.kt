@@ -5,6 +5,7 @@ import fi.vladi.tarkastuspoytakirja.pdf.PdfPhotoQuality
 import fi.vladi.tarkastuspoytakirja.SuiteCloudTheme
 import fi.vladi.tarkastuspoytakirja.SuiteCloudSystemBars
 import fi.vladi.tarkastuspoytakirja.SuiteCloudContent
+import fi.vladi.tarkastuspoytakirja.SuiteCloudHeaderBrand
 import fi.vladi.tarkastuspoytakirja.SuiteCloudPage
 import fi.vladi.tarkastuspoytakirja.SuiteCloudMenuCard
 import fi.vladi.tarkastuspoytakirja.SuiteCloudSymbol
@@ -357,12 +358,7 @@ private fun UnifiedStartScreen(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                "T",
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f)
-            )
+            Box(Modifier.weight(1f)) { SuiteCloudHeaderBrand() }
             androidx.compose.material3.IconButton(onClick = onManagement) {
                 Text("⚙", style = MaterialTheme.typography.headlineMedium)
             }

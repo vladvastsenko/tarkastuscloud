@@ -2,6 +2,7 @@ package fi.vladi.valvontapoytakirja
 
 import android.content.Context
 import androidx.compose.ui.test.*
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -32,9 +33,9 @@ class CloudPlayOnlyFlowTest {
                 compose.waitUntil(20_000) {
                     compose.onAllNodesWithTag("suite-management").fetchSemanticsNodes().isNotEmpty()
                 }
-                compose.onNodeWithTag("suite-cloud-brand").assertTextEquals("T").assertIsDisplayed()
+                compose.onNodeWithTag("suite-cloud-brand").assertContentDescriptionEquals("Tarkastus Cloud").assertIsDisplayed().assertWidthIsEqualTo(32.dp).assertHeightIsEqualTo(32.dp)
                 compose.onNodeWithTag("suite-management").performClick()
-                compose.onNodeWithTag("suite-cloud-brand").assertTextEquals("T").assertIsDisplayed()
+                compose.onNodeWithTag("suite-cloud-brand").assertContentDescriptionEquals("Tarkastus Cloud").assertIsDisplayed().assertWidthIsEqualTo(32.dp).assertHeightIsEqualTo(32.dp)
                 compose.onNodeWithText("Sign in").assertDoesNotExist()
                 compose.onNodeWithText("Premium").performScrollTo().performClick()
                 compose.onNodeWithText("DEVELOPER · TEST").assertExists()

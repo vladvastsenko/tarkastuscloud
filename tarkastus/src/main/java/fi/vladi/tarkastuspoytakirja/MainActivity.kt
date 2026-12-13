@@ -521,7 +521,6 @@ private fun HomeScreen(
     homeFooter: @Composable () -> Unit = {}
 ) {
     SuiteCloudPage(
-        largeBrand = true,
         brandActions = {
             if (onManagement != null) {
                 SuiteSettingsButton(stringResource(R.string.settings_settings), onManagement)
