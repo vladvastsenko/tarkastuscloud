@@ -32,7 +32,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.ButtonDefaults
@@ -62,7 +61,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -176,7 +174,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     }
 }
 
-/** Preserve the original artwork, text metrics and full-size first-launch surfaces. */
+/** Keep the first-launch typography distinct from the main interface. */
 @Composable
 private fun CloudWelcomeTheme(content: @Composable () -> Unit) = MaterialTheme(
     colorScheme = fi.vladi.tarkastuspoytakirja.TarkastusBlueColors,
@@ -189,49 +187,34 @@ private fun CloudWelcomeTheme(content: @Composable () -> Unit) = MaterialTheme(
 private fun FirstLaunchLanguageScreen(onContinue: (String) -> Unit) {
     val languages = AppLanguage.options
     val context = LocalContext.current
-    var selected by remember { mutableStateOf("en") }
+    var selected by rememberSaveable { mutableStateOf("en") }
     var expanded by remember { mutableStateOf(false) }
-    androidx.compose.foundation.layout.BoxWithConstraints(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-    ) {
-        val pictureWidth = minOf(maxWidth, maxHeight * (2f / 3f))
-        val pictureHeight = pictureWidth * 1.5f
-        Box(modifier = Modifier.width(pictureWidth).height(pictureHeight)) {
-            Image(
-                painter = androidx.compose.ui.res.painterResource(R.drawable.tarkastuscloud),
-                contentDescription = "Tarkastus Cloud — Inspect. Document. Share.",
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize()
-            )
-            Column(
-                modifier = Modifier.align(Alignment.BottomCenter)
-                    .width(pictureWidth * 0.78f)
-                    .padding(bottom = pictureHeight * 0.035f),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Box {
-                    androidx.compose.material3.OutlinedButton(
-                        onClick = { expanded = true },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = androidx.compose.ui.graphics.Color.White
-                        )
-                    ) {
-                        Text(AppLanguage.flaggedLabel(selected) + " ▾")
-                    }
-                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                        languages.forEach { (code, label) ->
-                            DropdownMenuItem(text = { Text(AppLanguage.flaggedLabel(code)) }, onClick = {
-                                selected = code
-                                expanded = false
-                            })
-                        }
+    CloudBrandWelcome {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Box {
+                androidx.compose.material3.OutlinedButton(
+                    onClick = { expanded = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = androidx.compose.ui.graphics.Color.White
+                    )
+                ) {
+                    Text(AppLanguage.flaggedLabel(selected) + " ▾")
+                }
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    languages.forEach { (code, _) ->
+                        DropdownMenuItem(text = { Text(AppLanguage.flaggedLabel(code)) }, onClick = {
+                            selected = code
+                            expanded = false
+                        })
                     }
                 }
-                androidx.compose.material3.Button(onClick = { onContinue(selected) }, modifier = Modifier.fillMaxWidth()) {
-                    Text(remember(context, selected) { AppLanguage.wrap(context, selected).getString(R.string.cloud_welcome_start) })
-                }
+            }
+            androidx.compose.material3.Button(onClick = { onContinue(selected) }, modifier = Modifier.fillMaxWidth()) {
+                Text(remember(context, selected) { AppLanguage.wrap(context, selected).getString(R.string.cloud_welcome_start) })
             }
         }
     }

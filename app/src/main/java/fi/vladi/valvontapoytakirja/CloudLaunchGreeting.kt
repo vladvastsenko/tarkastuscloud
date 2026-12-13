@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
@@ -27,6 +29,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -105,32 +108,46 @@ internal fun CloudLaunchGreetingScreen(language: String) {
         }
     }
     val message = CloudLaunchGreeting.message(language, hour, name)
+    CloudBrandWelcome(Modifier.safeDrawingPadding()) {
+        GreetingText(message, Modifier.fillMaxWidth().padding(vertical = 8.dp))
+    }
+}
+
+/** Fit all of the supplied artwork and keep text/controls off its logo and title. */
+@Composable
+internal fun CloudBrandWelcome(
+    modifier: Modifier = Modifier,
+    footer: @Composable () -> Unit
+) {
+    val aspect = 941f / 1672f
     Box(
         modifier = Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(Color(0xFF63B8FF), Color(0xFFE9F4FE), Color(0xFFB4DBFD)))
-        )
+            Brush.verticalGradient(listOf(Color(0xFF72B0F8), Color(0xFFE9F4FE), Color(0xFFBDD9FA)))
+        ).then(modifier)
     ) {
-        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.Center) {
+        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (maxWidth > maxHeight) {
-                val artWidth = minOf(maxWidth * 0.48f, maxHeight * (1024f / 1535f))
+                val artWidth = minOf(maxWidth * 0.46f, maxHeight * aspect)
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    GreetingArtwork(Modifier.width(artWidth).height(artWidth * (1535f / 1024f)))
-                    GreetingText(message, Modifier.weight(1f).padding(horizontal = 12.dp))
+                    CloudBrandArtwork(Modifier.width(artWidth).height(artWidth / aspect))
+                    Box(Modifier.weight(1f, fill = false).widthIn(max = 360.dp).padding(horizontal = 12.dp)) {
+                        footer()
+                    }
                 }
             } else {
-                val artWidth = minOf(maxWidth, maxHeight * (1024f / 1535f))
-                val artHeight = artWidth * (1535f / 1024f)
-                Box(Modifier.width(artWidth).height(artHeight)) {
-                    GreetingArtwork(Modifier.fillMaxSize())
-                    GreetingText(
-                        message,
-                        Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = artHeight * 0.075f)
-                    )
+                Column(
+                    Modifier.fillMaxSize().padding(bottom = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    CloudBrandArtwork(Modifier.weight(1f, fill = false).fillMaxWidth())
+                    Box(Modifier.widthIn(max = 360.dp).fillMaxWidth().padding(horizontal = 12.dp)) {
+                        footer()
+                    }
                 }
             }
         }
@@ -138,11 +155,11 @@ internal fun CloudLaunchGreetingScreen(language: String) {
 }
 
 @Composable
-private fun GreetingArtwork(modifier: Modifier) {
+private fun CloudBrandArtwork(modifier: Modifier) {
     Image(
         painter = painterResource(R.drawable.tarkastuscloud),
         contentDescription = null,
-        modifier = modifier,
+        modifier = modifier.testTag("cloud-brand-artwork"),
         contentScale = ContentScale.Fit
     )
 }
