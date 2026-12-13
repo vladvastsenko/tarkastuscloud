@@ -32,7 +32,9 @@ class CloudPlayOnlyFlowTest {
                 compose.waitUntil(20_000) {
                     compose.onAllNodesWithTag("suite-management").fetchSemanticsNodes().isNotEmpty()
                 }
+                compose.onNodeWithTag("suite-cloud-brand").assertTextEquals("T").assertIsDisplayed()
                 compose.onNodeWithTag("suite-management").performClick()
+                compose.onNodeWithTag("suite-cloud-brand").assertTextEquals("T").assertIsDisplayed()
                 compose.onNodeWithText("Sign in").assertDoesNotExist()
                 compose.onNodeWithText("Premium").performScrollTo().performClick()
                 compose.onNodeWithText("DEVELOPER · TEST").assertExists()

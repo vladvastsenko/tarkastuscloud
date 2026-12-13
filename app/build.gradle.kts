@@ -43,8 +43,8 @@ android {
         minSdk = 26
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         targetSdk = 36
-        versionCode = 3
-        versionName = if (preview) "0.1.2-sync-test-preview" else "0.1.2-sync-test"
+        versionCode = 14
+        versionName = if (preview) "0.1.13-preview" else "0.1.13"
         buildConfigField("boolean", "OFFLINE_PREVIEW", preview.toString())
         buildConfigField("boolean", "PREMIUM_CHECKOUT_ENABLED", playCheckout.toString())
         buildConfigField("boolean", "CLOUD_DEVELOPER_TEST", "false")

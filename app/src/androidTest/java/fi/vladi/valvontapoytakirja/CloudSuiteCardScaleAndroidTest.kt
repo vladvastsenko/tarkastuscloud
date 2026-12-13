@@ -44,7 +44,7 @@ class CloudSuiteCardScaleAndroidTest {
         val row = compose.onNodeWithText(label).assertHasClickAction().assertIsDisplayed()
         row.assertHeightIsAtLeast(88.dp)
         row.performClick()
-        compose.onNodeWithTag("suite-cloud-brand").assertTextEquals("Tarkastus Cloud").assertIsDisplayed()
+        compose.onNodeWithTag("suite-cloud-brand").assertTextEquals("T").assertIsDisplayed()
         compose.onNodeWithTag("suite-management").assertHasClickAction().assertHeightIsAtLeast(48.dp).performClick()
         compose.runOnIdle {
             assertTrue(selected)

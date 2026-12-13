@@ -93,7 +93,7 @@ fun SuiteCloudContent(content: @Composable () -> Unit) {
     }
 }
 
-/** The product name remains visible while long reports and settings scroll. */
+/** The compact product mark remains visible while long reports and settings scroll. */
 @Composable
 fun SuiteCloudPage(
     spacing: Dp = SuiteCloudLayout.gap,
@@ -113,7 +113,7 @@ fun SuiteCloudPage(
                 horizontalArrangement = Arrangement.spacedBy(SuiteCloudLayout.gap),
             ) {
                 Text(
-                    text = "Tarkastus Cloud",
+                    text = "T",
                     modifier = Modifier.weight(1f).testTag("suite-cloud-brand"),
                     style = if (largeBrand) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.labelLarge,
                     fontWeight = if (largeBrand) FontWeight.Bold else FontWeight.SemiBold,

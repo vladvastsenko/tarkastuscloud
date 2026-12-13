@@ -58,7 +58,7 @@ class CloudSuiteDesignAndroidTest {
                     }
                 }
                 fun assertBrandBar() {
-                    compose.onNodeWithTag("suite-cloud-brand").assertTextEquals("Tarkastus Cloud").assertIsDisplayed()
+                    compose.onNodeWithTag("suite-cloud-brand").assertTextEquals("T").assertIsDisplayed()
                 }
                 assertSystemBarContrast()
                 assertBrandBar()
