@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import androidx.compose.ui.test.*
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -58,7 +59,7 @@ class CloudSuiteDesignAndroidTest {
                     }
                 }
                 fun assertBrandBar() {
-                    compose.onNodeWithTag("suite-cloud-brand").assertTextEquals("T").assertIsDisplayed()
+                    compose.onNodeWithTag("suite-cloud-brand").assertContentDescriptionEquals("Tarkastus Cloud").assertIsDisplayed().assertWidthIsEqualTo(32.dp).assertHeightIsEqualTo(32.dp)
                 }
                 assertSystemBarContrast()
                 assertBrandBar()

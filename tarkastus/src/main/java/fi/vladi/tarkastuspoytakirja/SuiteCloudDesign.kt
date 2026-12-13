@@ -1,6 +1,7 @@
 package fi.vladi.tarkastuspoytakirja
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.BorderStroke
@@ -17,6 +18,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -93,11 +95,20 @@ fun SuiteCloudContent(content: @Composable () -> Unit) {
     }
 }
 
+/** Show the original color launcher artwork, without tinting or altering the launcher itself. */
+@Composable
+fun SuiteCloudHeaderBrand() {
+    Image(
+        painter = painterResource(R.drawable.tarkastus_cloud_header),
+        contentDescription = "Tarkastus Cloud",
+        modifier = Modifier.size(32.dp).testTag("suite-cloud-brand"),
+    )
+}
+
 /** The compact product mark remains visible while long reports and settings scroll. */
 @Composable
 fun SuiteCloudPage(
     spacing: Dp = SuiteCloudLayout.gap,
-    largeBrand: Boolean = false,
     brandActions: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -112,12 +123,7 @@ fun SuiteCloudPage(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(SuiteCloudLayout.gap),
             ) {
-                Text(
-                    text = "T",
-                    modifier = Modifier.weight(1f).testTag("suite-cloud-brand"),
-                    style = if (largeBrand) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.labelLarge,
-                    fontWeight = if (largeBrand) FontWeight.Bold else FontWeight.SemiBold,
-                )
+                Box(Modifier.weight(1f)) { SuiteCloudHeaderBrand() }
                 brandActions()
             }
         }
