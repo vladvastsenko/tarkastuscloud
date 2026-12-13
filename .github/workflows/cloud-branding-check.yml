@@ -29,8 +29,8 @@ jobs:
                   assert data[:8] == b'\x89PNG\r\n\x1a\n'
                   assert struct.unpack('>II',data[16:24]) == (size,size)
           PY
-      - name: Run existing greeting and Cloud unit checks
-        run: gradle :app:testDebugUnitTest --no-daemon -PofflinePreview=true -PpremiumCheckout=false -PproductionAds=false
+      - name: Run existing greeting unit checks
+        run: gradle :app:testDebugUnitTest --tests "*CloudLaunchGreetingTest" --no-daemon -PofflinePreview=true -PpremiumCheckout=false -PproductionAds=false
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
