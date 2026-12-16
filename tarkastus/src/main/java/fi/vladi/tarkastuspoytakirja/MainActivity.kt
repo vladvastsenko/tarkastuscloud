@@ -717,7 +717,7 @@ private fun EditorScreen(
 
         SuiteActionPair(
             first = { modifier -> OutlinedButton(onClick = onBack, modifier = modifier) { Text(stringResource(R.string.ui_back)) } },
-            second = { modifier -> Button(onClick = onExport, modifier = modifier, enabled = !pdfBusy) { Text(stringResource(R.string.ui_create_pdf)) } }
+            second = { modifier -> Button(onClick = onExport, modifier = modifier.testTag("report-create-pdf"), enabled = !pdfBusy) { Text(stringResource(R.string.ui_create_pdf)) } }
         )
         Text(ReportTypes.title(report, reportLanguage), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Field(stringResource(R.string.pro_document_title), report.documentTitle, semanticTag = "report-work-title") {

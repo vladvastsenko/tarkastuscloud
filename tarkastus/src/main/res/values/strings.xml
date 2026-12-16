@@ -129,4 +129,6 @@
     <string name="pro_document_title">Asiakirjan oma otsikko (valinnainen)</string>
     <string name="legacy_pdf_save">Tallenna PDF</string>
     <string name="legacy_pdf_save_message">Tallenna PDF sovelluksen ulkopuolelle, jotta se säilyy sovelluksen poistamisen jälkeen.</string>
+    <string name="pdf_local_saved">PDF tallennettu: %1$s</string>
+    <string name="pdf_local_permission_denied">PDF-tiedostoa ei tallennettu. Salli tallennustilan käyttö ja yritä uudelleen.</string>
 </resources>

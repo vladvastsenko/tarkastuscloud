@@ -129,4 +129,6 @@
     <string name="pro_document_title">Собственное название документа (необязательно)</string>
     <string name="legacy_pdf_save">Сохранить PDF</string>
     <string name="legacy_pdf_save_message">Сохраните PDF вне приложения, чтобы файл остался после удаления приложения.</string>
+    <string name="pdf_local_saved">PDF сохранён: %1$s</string>
+    <string name="pdf_local_permission_denied">PDF не сохранён. Разрешите доступ к хранилищу и повторите попытку.</string>
 </resources>
