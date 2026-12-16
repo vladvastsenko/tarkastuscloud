@@ -17,18 +17,15 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
-      - name: Run existing-model Kotlin vectors and produce only synthetic output
-        run: |
-          export CLOUD_DIRECTORY_CONFORMANCE_OUT="$RUNNER_TEMP/cloud-kotlin-records.json"
-          gradle :app:testDebugUnitTest --no-daemon -PofflinePreview=true -PpremiumCheckout=false -PproductionAds=false --tests fi.vladi.valvontapoytakirja.CloudDirectoryTransferTest
-          test -s "$CLOUD_DIRECTORY_CONFORMANCE_OUT"
       - uses: actions/checkout@v4
         with:
           repository: vladvastsenko/tarkastus-cloud-ios.
           ref: c0bd6c003ff5bd97b3bef102e63bc1a9a8dc981f
           path: ios-contract-reference
           persist-credentials: false
-      - name: Verify identical fixture bytes, Swift conformance and Kotlin-produced bytes
+      - name: Verify original Kotlin and Swift bytes in both directions
         run: |
           swift --version
-          bash scripts/check-cloud-directory-interop.sh ios-contract-reference "$RUNNER_TEMP/cloud-kotlin-records.json"
+          bash scripts/check-cloud-directory-interop.sh ios-contract-reference \
+            gradle :app:testDebugUnitTest --no-daemon -PofflinePreview=true -PpremiumCheckout=false -PproductionAds=false \
+            --tests fi.vladi.valvontapoytakirja.CloudDirectoryTransferTest

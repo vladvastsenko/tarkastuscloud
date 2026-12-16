@@ -2,7 +2,7 @@
 set -euo pipefail
 android="$(pwd)"
 ios="$(realpath "$1")"
-kotlin_output="$(realpath "$2")"
+shift
 reference="$android/app/src/test/resources/cloud-directory/records-v1.json"
 cmp "$reference" "$ios/tests/fixtures/cloud-directory/records-v1.json"
 (cd "$ios" && bash scripts/check_cloud_directory_transfer.sh)
@@ -25,4 +25,11 @@ Path(sys.argv[2]).write_text("import Foundation\n\n" + "\n\n".join(blocks) + "\n
 PY
 swiftc "$tmp/NativeCloudDirectory.swift" "$ios/TarkastusCloud/Migration/CloudDirectoryTransfer.swift" \
     "$android/tests/cloud-directory/KotlinToSwift.swift" -o "$tmp/kotlin-to-swift"
-"$tmp/kotlin-to-swift" "$reference" "$kotlin_output"
+swift_output="$tmp/cloud-swift-records.json"
+kotlin_output="$tmp/cloud-kotlin-records.json"
+"$tmp/kotlin-to-swift" emit "$reference" "$swift_output"
+test -s "$swift_output"
+CLOUD_DIRECTORY_CONFORMANCE_IN="$swift_output" CLOUD_DIRECTORY_CONFORMANCE_OUT="$kotlin_output" "$@"
+test -s "$kotlin_output"
+echo "Verified: Kotlin validator decoded and normalized the actual Swift-emitted synthetic bytes."
+"$tmp/kotlin-to-swift" verify "$reference" "$kotlin_output"

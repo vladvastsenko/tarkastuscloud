@@ -46,6 +46,11 @@ class CloudDirectoryTransferTest {
         assertTrue(expected.inspectors.single().signatureStrokes.isEmpty())
         assertFalse(first.decodeToString().contains("signature"))
         assertFalse(first.decodeToString().contains("/private"))
+        System.getenv("CLOUD_DIRECTORY_CONFORMANCE_IN")?.let { path ->
+            val swiftBytes = File(path).readBytes()
+            assertFalse("Expected bytes emitted by Swift, not a duplicate of the checked-in fixture", source.contentEquals(swiftBytes))
+            assertEquals("Swift native encoder and Kotlin validator must agree on every field", expected, decode(swiftBytes))
+        }
         // Test-only output: the paired Swift CLI consumes these exact bytes in CI.
         System.getenv("CLOUD_DIRECTORY_CONFORMANCE_OUT")?.let { File(it).writeBytes(first) }
     }
