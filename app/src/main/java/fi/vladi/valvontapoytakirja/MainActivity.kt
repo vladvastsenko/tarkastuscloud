@@ -292,7 +292,7 @@ private fun UnifiedLauncher(consent: AdConsentManager?) {
     }
     Box(Modifier.weight(1f).fillMaxWidth()) {
     if (showLocalBackup) {
-        LocalBackupScreen(onBack = { showLocalBackup = false })
+        LocalBackupScreen(onBack = { showLocalBackup = false }, paidAccess = premium::localWorkEntitled)
     } else if (showPremium) {
         PremiumManagementScreen(premium, onBack = closePremium,
             trial = trial.takeIf { trialAvailable }, online = work.validated)

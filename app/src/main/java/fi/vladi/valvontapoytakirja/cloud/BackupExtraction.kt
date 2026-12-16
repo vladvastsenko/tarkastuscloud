@@ -3,7 +3,7 @@ import java.io.*
 import java.util.zip.ZipFile
 import java.util.zip.CRC32
 
-internal fun extractBackup(input: InputStream, staging: File, maxEntries: Int = 20000, maxBytes: Long = 2L * 1024 * 1024 * 1024) {
+internal fun extractBackup(input: InputStream, staging: File, maxEntries: Int = 20000, maxBytes: Long = 2L * 1024 * 1024 * 1024, allowScoped: Boolean = false): BackupScope {
     val archive = File.createTempFile("restore-", ".zip", staging.parentFile)
     try {
         input.use { source ->
@@ -19,10 +19,10 @@ internal fun extractBackup(input: InputStream, staging: File, maxEntries: Int = 
                 }
             }
         }
-        ZipFile(archive).use { zip ->
+        return ZipFile(archive).use { zip ->
             require(zip.size() in 1..maxEntries)
             val seen = hashSetOf<String>()
-            var manifest = false
+            var manifest: BackupScope? = null
             var total = 0L
             val entries = zip.entries()
             while (entries.hasMoreElements()) {
@@ -58,11 +58,14 @@ internal fun extractBackup(input: InputStream, staging: File, maxEntries: Int = 
                 }
                 require(size == entry.size && crc.value == entry.crc) { "ZIP checksum mismatch" }
                 if (marker) {
-                    require(bytes.toString("UTF-8").trim() == "TARKASTUSCLOUD_BACKUP_V1")
-                    manifest = true
+                    val value = bytes.toString("UTF-8").trim()
+                    manifest = BackupScope.entries.singleOrNull { it.marker == value && (allowScoped || it == BackupScope.FULL) }
+                    require(manifest != null) { "Unsupported backup format" }
                 }
             }
-            check(manifest)
+            val scope = checkNotNull(manifest)
+            check(scope == BackupScope.GROUP || !File(staging, SCOPE_MANIFEST).exists())
+            scope
         }
     } catch (e: java.util.zip.ZipException) {
         throw IllegalStateException("Invalid ZIP archive", e)

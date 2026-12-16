@@ -1,0 +1,5 @@
+<resources>
+    <string name="report_group_no_customer">Nincs megrendelő</string>
+    <string name="report_group_no_site">Nincs helyszín</string>
+    <string name="report_group_all">Mind</string>
+</resources>

@@ -566,8 +566,16 @@ private fun HomeScreen(
             singleLine = true, modifier = Modifier.fillMaxWidth(),
             trailingIcon = { if (search.isNotBlank()) TextButton(onClick = { search = "" }) { Text("×") } })
         SuiteCloudMenuCard(collectionLabels.bundle, SuiteCloudSymbol.Collection, onCollection, enabled = reports.isNotEmpty())
-        val visibleReports = remember(reports, search, language) {
-            reports.filter { fi.vladi.tarkastuspoytakirja.model.ReportCollection.matches(it, search, language) }
+        val groups = remember(reports) { fi.vladi.tarkastuspoytakirja.model.ReportCollection.groups(reports) }
+        var groupCustomer by rememberSaveable { mutableStateOf<String?>(null) }
+        var groupSite by rememberSaveable { mutableStateOf<String?>(null) }
+        if (reports.isNotEmpty()) ReportGroupPicker(groups, groupCustomer, groupSite, enabled = true,
+            onCustomer = { if (groupCustomer != it) { groupCustomer = it; groupSite = null } },
+            onSite = { groupSite = it })
+        val visibleReports = remember(reports, groups, groupCustomer, groupSite, search, language) {
+            val collection = fi.vladi.tarkastuspoytakirja.model.ReportCollection
+            val allowed = collection.filtered(groups, groupCustomer, groupSite).mapTo(hashSetOf()) { it.id }
+            reports.filter { it.id in allowed && collection.matches(it, search, language) }
         }
         if (reports.isEmpty()) {
             Text(stringResource(R.string.ui_no_reports))

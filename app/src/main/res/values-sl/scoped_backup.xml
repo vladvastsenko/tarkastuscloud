@@ -1,0 +1,9 @@
+<resources>
+    <string name="backup_group_action">Kopija enega naročnika in objekta</string>
+    <string name="backup_group_empty">Ni poročil.</string>
+    <string name="backup_group_report_count">Poročila: %1$d</string>
+    <string name="backup_group_save">Shrani kopijo</string>
+    <string name="backup_group_restore_note">Skupinska kopija doda poročila brez zamenjave obstoječih podatkov. Celotna kopija nadomesti trenutne podatke.</string>
+    <string name="backup_group_conflict">Skupinska kopija je v sporu z obstoječimi podatki. Nič se ni spremenilo.</string>
+    <string name="backup_group_cross_customer">Skupina vsebuje podatke drugega naročnika. Uporabi celotno varnostno kopijo.</string>
+</resources>

@@ -1,0 +1,5 @@
+<resources>
+    <string name="report_group_no_customer">Bez zákazníka</string>
+    <string name="report_group_no_site">Bez objektu</string>
+    <string name="report_group_all">Vše</string>
+</resources>

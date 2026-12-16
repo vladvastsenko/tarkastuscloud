@@ -1,0 +1,9 @@
+<resources>
+    <string name="backup_group_action">Egy megrendelő és helyszín mentése</string>
+    <string name="backup_group_empty">Nincsenek jelentések.</string>
+    <string name="backup_group_report_count">Jelentések: %1$d</string>
+    <string name="backup_group_save">Másolat mentése</string>
+    <string name="backup_group_restore_note">A csoportmentés a meglévő adatok felülírása nélkül ad hozzá jelentéseket. A teljes mentés felülírja a jelenlegi adatokat.</string>
+    <string name="backup_group_conflict">A csoportmentés ütközik a meglévő adatokkal. Nem történt változás.</string>
+    <string name="backup_group_cross_customer">A csoport másik megrendelőhöz kapcsolódó adatokat tartalmaz. Használj teljes mentést.</string>
+</resources>

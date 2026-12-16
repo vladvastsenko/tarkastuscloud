@@ -1,0 +1,5 @@
+<resources>
+    <string name="report_group_no_customer">Kliendita</string>
+    <string name="report_group_no_site">Objektita</string>
+    <string name="report_group_all">Kõik</string>
+</resources>

@@ -1,0 +1,9 @@
+<resources>
+    <string name="backup_group_action">Αντίγραφο ενός πελάτη και έργου</string>
+    <string name="backup_group_empty">Δεν υπάρχουν αναφορές.</string>
+    <string name="backup_group_report_count">Αναφορές: %1$d</string>
+    <string name="backup_group_save">Αποθήκευση αντιγράφου</string>
+    <string name="backup_group_restore_note">Το αντίγραφο ομάδας προσθέτει αναφορές χωρίς αντικατάσταση δεδομένων. Το πλήρες αντίγραφο αντικαθιστά τα τρέχοντα δεδομένα.</string>
+    <string name="backup_group_conflict">Το αντίγραφο ομάδας συγκρούεται με υπάρχοντα δεδομένα. Δεν άλλαξε τίποτα.</string>
+    <string name="backup_group_cross_customer">Η ομάδα περιέχει δεδομένα άλλου πελάτη. Χρησιμοποιήστε πλήρες αντίγραφο ασφαλείας.</string>
+</resources>

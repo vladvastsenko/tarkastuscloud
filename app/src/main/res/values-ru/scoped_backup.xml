@@ -1,0 +1,9 @@
+<resources>
+    <string name="backup_group_action">Копия одного клиента и объекта</string>
+    <string name="backup_group_empty">Нет отчётов.</string>
+    <string name="backup_group_report_count">Отчётов: %1$d</string>
+    <string name="backup_group_save">Сохранить копию</string>
+    <string name="backup_group_restore_note">Копия группы добавляет отчёты, не заменяя имеющиеся данные. Полная копия заменяет текущие данные.</string>
+    <string name="backup_group_conflict">В копии группы есть конфликт с имеющимися данными. Ничего не изменилось.</string>
+    <string name="backup_group_cross_customer">В группе есть данные, связанные с другим клиентом. Используйте полную резервную копию.</string>
+</resources>

@@ -1,0 +1,5 @@
+<resources>
+    <string name="report_group_no_customer">Geen klant</string>
+    <string name="report_group_no_site">Geen projectlocatie</string>
+    <string name="report_group_all">Alle</string>
+</resources>

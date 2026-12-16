@@ -1,0 +1,9 @@
+<resources>
+    <string name="backup_group_action">Copia di un singolo cliente e sito</string>
+    <string name="backup_group_empty">Nessun rapporto.</string>
+    <string name="backup_group_report_count">Rapporti: %1$d</string>
+    <string name="backup_group_save">Salva copia</string>
+    <string name="backup_group_restore_note">Una copia di gruppo aggiunge i rapporti senza sostituire i dati esistenti. Una copia completa sostituisce i dati attuali.</string>
+    <string name="backup_group_conflict">La copia di gruppo è in conflitto con dati esistenti. Nessuna modifica applicata.</string>
+    <string name="backup_group_cross_customer">Il gruppo contiene dati di un altro cliente. Utilizza un backup completo.</string>
+</resources>

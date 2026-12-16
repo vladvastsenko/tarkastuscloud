@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -24,46 +25,38 @@ internal fun ReportCollectionScreen(reports: List<InspectionReport>, busy: Boole
     val language = AppLanguage.selected(LocalContext.current)
     val l = reportCollectionLabels(language)
     val groups = remember(reports) { ReportCollection.groups(reports) }
-    var selectedSite by remember { mutableStateOf<ReportCollection.SiteKey?>(null) }
-    var expanded by remember { mutableStateOf(false) }
-    var selected by remember { mutableStateOf(emptyList<String>()) }
+    var customer by rememberSaveable { mutableStateOf<String?>(null) }
+    var site by rememberSaveable { mutableStateOf<String?>(null) }
+    var selected by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    val selectedSite = customer?.let { customerKey -> site?.let { ReportCollection.SiteKey(customerKey, it) } }
     val candidates = selectedSite?.let { groups[it] }.orEmpty()
     val chosen = ReportCollection.orderedSelection(candidates, selected)
-    fun siteLabel(report: InspectionReport): String =
-        listOf(report.customerName, report.siteName, report.siteAddress).filter { it.isNotBlank() }
-            .distinct().joinToString(" · ").ifBlank { ReportTypes.title(report, language) + " · " + report.inspectionDate }
+    fun choose(ids: List<String>) {
+        selected = ArrayList(ReportCollection.replaceSelection(selected, candidates, ids))
+    }
     fun move(id: String, delta: Int) {
-        val index = selected.indexOf(id)
+        val ordered = chosen.map { it.id }.toMutableList()
+        val index = ordered.indexOf(id)
         val target = index + delta
-        if (index >= 0 && target in selected.indices) selected = selected.toMutableList().apply { add(target, removeAt(index)) }
+        if (index >= 0 && target in ordered.indices) { ordered.add(target, ordered.removeAt(index)); choose(ordered) }
     }
     BackHandler { if (!busy) onBack() }
     SuiteCloudPage(spacing = 10.dp) {
         OutlinedButton(onClick = onBack, enabled = !busy) { Text(l.back) }
         Text(l.bundle, style = MaterialTheme.typography.headlineSmall)
         Text(l.currentData, style = MaterialTheme.typography.bodySmall)
-        Text(l.customer + " / " + l.site)
-        Box {
-            OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
-                Text(candidates.firstOrNull()?.let { siteLabel(it) + " (${candidates.size})" } ?: (l.site + " ▾"))
-            }
-            DropdownMenu(expanded, { expanded = false }) {
-                groups.forEach { (key, items) ->
-                    DropdownMenuItem(text = { Text(siteLabel(items.first()) + " (${items.size})") }, onClick = {
-                        expanded = false; selectedSite = key; selected = emptyList()
-                    })
-                }
-            }
-        }
+        ReportGroupPicker(groups, customer, site, enabled = !busy,
+            onCustomer = { if (customer != it) { customer = it; site = null } },
+            onSite = { site = it })
         if (candidates.isNotEmpty()) {
             Text(l.selectReports, style = MaterialTheme.typography.titleMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { selected = candidates.map { it.id } }, enabled = !busy) { Text(l.all) }
-                TextButton(onClick = { selected = emptyList() }, enabled = !busy) { Text(l.clear) }
+                TextButton(onClick = { choose(candidates.map { it.id }) }, enabled = !busy) { Text(l.all) }
+                TextButton(onClick = { choose(emptyList()) }, enabled = !busy) { Text(l.clear) }
             }
             val ordered = chosen + candidates.filter { it.id !in selected }
             ordered.forEach { report -> key(report.id) {
-                val index = selected.indexOf(report.id)
+                val index = chosen.indexOfFirst { it.id == report.id }
                 Card(Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Row(
@@ -71,8 +64,8 @@ internal fun ReportCollectionScreen(reports: List<InspectionReport>, busy: Boole
                                 .testTag("report-collection-choice-${report.id}")
                                 .toggleable(value = index >= 0, enabled = !busy, role = Role.Checkbox,
                                     onValueChange = { checked ->
-                                        selected = if (checked) (selected + report.id).distinct()
-                                            else selected.filterNot { it == report.id }
+                                        val ids = chosen.map { it.id }
+                                        choose(if (checked) ids + report.id else ids.filterNot { it == report.id })
                                     }).padding(horizontal = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -85,7 +78,7 @@ internal fun ReportCollectionScreen(reports: List<InspectionReport>, busy: Boole
                         }
                         if (index >= 0) {
                             TextButton(onClick = { move(report.id, -1) }, enabled = !busy && index > 0) { Text("↑") }
-                            TextButton(onClick = { move(report.id, 1) }, enabled = !busy && index < selected.lastIndex) { Text("↓") }
+                            TextButton(onClick = { move(report.id, 1) }, enabled = !busy && index < chosen.lastIndex) { Text("↓") }
                         }
                     }
                 }

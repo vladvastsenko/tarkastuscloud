@@ -43,15 +43,38 @@ class ReportCollectionFlowTest {
                 java.io.File(reportsDir, "${it.id}.json").writeText(
                     kotlinx.serialization.json.Json.encodeToString(InspectionReport.serializer(), it))
             }
-            compose.setContent { MaterialTheme { TarkastusApp() } }
+            compose.setContent {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    fi.vladi.tarkastuspoytakirja.LocalRequestWork provides { false },
+                    fi.vladi.tarkastuspoytakirja.LocalWorkAvailable provides false
+                ) { MaterialTheme { TarkastusApp() } }
+            }
+            // The folder view is available even when no work/Premium access is granted.
+            compose.onNodeWithTag("report-group-customer").performScrollTo().performClick()
+            compose.onNodeWithTag("report-group-customer-option-id:collection-customer").performClick()
+            compose.onNodeWithTag("report-group-site").performScrollTo().performClick()
+            compose.onNodeWithTag("report-group-site-option-id:collection-north").performClick()
+            compose.onNodeWithText("Unrelated report QA").assertDoesNotExist()
+            compose.onNodeWithText("North inspection QA").assertExists()
             compose.onNodeWithText(l.bundle).performScrollTo().performClick()
-            compose.onNodeWithText(l.site + " ▾").performScrollTo().performClick()
-            compose.onNode(hasText("Combined QA 42", substring = true) and hasText("(2)", substring = true))
-                .performClick()
+            compose.onNodeWithTag("report-group-customer").performScrollTo().performClick()
+            compose.onNodeWithTag("report-group-customer-option-id:collection-customer").performClick()
+            compose.onNodeWithTag("report-group-site").performScrollTo().performClick()
+            compose.onNodeWithTag("report-group-site-option-id:collection-north").performClick()
             fun row(report: InspectionReport) = compose.onNodeWithTag("report-collection-choice-${report.id}")
             row(outside).assertDoesNotExist()
             row(linked).performScrollTo().assertIsOff().performTouchInput { click(center) }
             row(manual).performScrollTo().assertIsOff().performTouchInput { click(center) }
+            row(linked).assertIsOn()
+            row(manual).assertIsOn()
+            compose.onNodeWithText(l.create + " (2)").performScrollTo().assertIsEnabled()
+            compose.onNodeWithTag("report-group-site").performScrollTo().performClick()
+            compose.onNodeWithTag("report-group-site-option-id:collection-south").performClick()
+            row(linked).assertDoesNotExist()
+            row(outside).performScrollTo().assertIsOff().performTouchInput { click(center) }
+            compose.onNodeWithText(l.create + " (1)").performScrollTo().assertIsEnabled()
+            compose.onNodeWithTag("report-group-site").performScrollTo().performClick()
+            compose.onNodeWithTag("report-group-site-option-id:collection-north").performClick()
             row(linked).assertIsOn()
             row(manual).assertIsOn()
             compose.onNodeWithText(l.create + " (2)").performScrollTo().assertIsEnabled()

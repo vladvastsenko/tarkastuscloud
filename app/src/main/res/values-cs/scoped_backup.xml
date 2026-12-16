@@ -1,0 +1,9 @@
+<resources>
+    <string name="backup_group_action">Záloha jednoho zákazníka a objektu</string>
+    <string name="backup_group_empty">Žádné zprávy.</string>
+    <string name="backup_group_report_count">Zprávy: %1$d</string>
+    <string name="backup_group_save">Uložit kopii</string>
+    <string name="backup_group_restore_note">Skupinová záloha přidá zprávy bez nahrazení stávajících dat. Úplná záloha nahradí aktuální data.</string>
+    <string name="backup_group_conflict">Skupinová záloha je v konfliktu se stávajícími daty. Nic se nezměnilo.</string>
+    <string name="backup_group_cross_customer">Skupina obsahuje data jiného zákazníka. Použijte úplnou zálohu.</string>
+</resources>

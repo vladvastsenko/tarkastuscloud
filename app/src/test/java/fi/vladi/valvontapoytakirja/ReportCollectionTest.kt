@@ -29,7 +29,7 @@ class ReportCollectionTest {
     @Test fun linksManuallyEnteredReportsOnlyToALinkedSiteWithCorroboratingDetails() {
         val linked = InspectionReport(id = "linked", customerId = "customer", siteId = "site",
             customerName = "Customer", siteName = "North", siteAddress = "Katu 1", reportType = "inspection")
-        val entered = linked.copy(id = "manual", customerId = "", siteId = "",
+        val entered = linked.copy(id = "manual", siteId = "",
             customerName = " customer ", siteName = " north ", siteAddress = "KATU  1", reportType = "handover")
         val addressOnly = linked.copy(id = "address-only", siteId = "", siteName = "", reportType = "freeform")
         val sameSiteWithEditedSnapshot = linked.copy(id = "edited", siteAddress = "Changed site address")
@@ -42,6 +42,8 @@ class ReportCollectionTest {
         assertEquals(listOf(entered, linked), selected)
         assertTrue(ReportCollection.canCombine(selected, source))
         assertFalse(ReportCollection.canCombine(listOf(entered, distinctSite), source))
+        val noClientId = entered.copy(customerId = "")
+        assertFalse(ReportCollection.canCombine(listOf(noClientId, linked), source + noClientId))
         assertFalse(ReportCollection.canCombine(listOf(linked, linked), source))
     }
 

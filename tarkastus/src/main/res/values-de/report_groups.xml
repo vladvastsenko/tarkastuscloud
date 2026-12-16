@@ -1,0 +1,5 @@
+<resources>
+    <string name="report_group_no_customer">Kein Kunde</string>
+    <string name="report_group_no_site">Kein Objekt</string>
+    <string name="report_group_all">Alle</string>
+</resources>

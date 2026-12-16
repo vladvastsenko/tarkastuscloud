@@ -1,0 +1,9 @@
+<resources>
+    <string name="backup_group_action">Säkerhetskopiera en kund och ett objekt</string>
+    <string name="backup_group_empty">Inga rapporter.</string>
+    <string name="backup_group_report_count">Rapporter: %1$d</string>
+    <string name="backup_group_save">Spara kopia</string>
+    <string name="backup_group_restore_note">En gruppkopia lägger till rapporter utan att ersätta befintliga data. En full kopia ersätter aktuella data.</string>
+    <string name="backup_group_conflict">Gruppkopian står i konflikt med befintliga data. Inget ändrades.</string>
+    <string name="backup_group_cross_customer">Gruppen innehåller data som tillhör en annan kund. Använd en fullständig säkerhetskopia.</string>
+</resources>
