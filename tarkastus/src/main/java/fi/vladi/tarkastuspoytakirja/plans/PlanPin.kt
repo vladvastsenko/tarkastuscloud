@@ -20,7 +20,13 @@ data class PlanPin(
         x.isFinite() && y.isFinite() && x in 0f..1f && y in 0f..1f
 }
 
-data class NumberedPlanPin(val number: Int, val pin: PlanPin, val status: String = "", val description: String = "")
+data class NumberedPlanPin(
+    val number: Int, val pin: PlanPin, val status: String = "", val description: String = "",
+    val photoNumber: Int? = null, val photoId: String? = null
+) {
+    val label: String get() = photoNumber?.let { "$number.$it" } ?: number.toString()
+    fun sameTarget(number: Int, photoNumber: Int?) = this.number == number && this.photoNumber == photoNumber
+}
 
 object PlanPinStore {
     fun validName(name: String): Boolean {

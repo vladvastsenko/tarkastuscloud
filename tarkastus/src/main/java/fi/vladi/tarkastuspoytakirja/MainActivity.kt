@@ -5,6 +5,7 @@ import fi.vladi.tarkastuspoytakirja.SuiteOutlinedButton as OutlinedButton
 import fi.vladi.tarkastuspoytakirja.SuiteButton as Button
 import fi.vladi.tarkastuspoytakirja.pdf.PdfFileNames
 import fi.vladi.tarkastuspoytakirja.storage.PdfExportDialog
+import fi.vladi.tarkastuspoytakirja.storage.pdfToast
 import android.app.Activity
 import android.content.ClipData
 import android.content.Context
@@ -23,6 +24,8 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import fi.vladi.tarkastuspoytakirja.plans.selectedPlanPages
+import fi.vladi.tarkastuspoytakirja.plans.numberedPlanPins
+import fi.vladi.tarkastuspoytakirja.plans.withInspectionPlanPin
 import fi.vladi.tarkastuspoytakirja.plans.withPlanPages
 import fi.vladi.tarkastuspoytakirja.plans.withoutSitePlanPages
 import androidx.activity.result.PickVisualMediaRequest
@@ -86,6 +89,7 @@ import fi.vladi.tarkastuspoytakirja.model.AppSettings
 import fi.vladi.tarkastuspoytakirja.model.CustomerProfile
 import fi.vladi.tarkastuspoytakirja.model.CustomerSite
 import fi.vladi.tarkastuspoytakirja.model.CustomReportField
+import fi.vladi.tarkastuspoytakirja.model.SiteFieldSnapshots
 import fi.vladi.tarkastuspoytakirja.model.InspectionObservation
 import fi.vladi.tarkastuspoytakirja.model.InspectorProfile
 import fi.vladi.tarkastuspoytakirja.model.ReportTypes
@@ -172,8 +176,7 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
                 throw cancelled
             } catch (error: Exception) {
                 android.util.Log.e("TarkastusPdf", "PDF operation failed", error)
-                android.widget.Toast.makeText(context, pdfProgressText(AppLanguage.selected(context)).error,
-                    android.widget.Toast.LENGTH_LONG).show()
+                context.pdfToast(pdfProgressText(AppLanguage.selected(context)).error)
             } finally {
                 pdfBusy = false
             }
@@ -337,9 +340,7 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
                             fi.vladi.tarkastuspoytakirja.pdf.PdfCreationCounter.recordSuccess(context)
                     }
                 }
-                if (archived == null) android.widget.Toast.makeText(context,
-                    fi.vladi.tarkastuspoytakirja.storage.pdfArchiveFailureMessage(context),
-                    android.widget.Toast.LENGTH_LONG).show()
+                if (archived == null) context.pdfToast(fi.vladi.tarkastuspoytakirja.storage.pdfArchiveFailureMessage(context))
                 val uri = archived ?: FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", pdf)
                 deliverPdf(uri, chosen.first())
             }
@@ -476,9 +477,7 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
                             fi.vladi.tarkastuspoytakirja.pdf.PdfCreationCounter.recordSuccess(context)
                         } }
                     }
-                    if (archived == null) android.widget.Toast.makeText(context,
-                        fi.vladi.tarkastuspoytakirja.storage.pdfArchiveFailureMessage(context),
-                        android.widget.Toast.LENGTH_LONG).show()
+                    if (archived == null) context.pdfToast(fi.vladi.tarkastuspoytakirja.storage.pdfArchiveFailureMessage(context))
                     val uri = archived ?: FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", pdf)
                     deliverPdf(uri, latest)
                 }
@@ -584,7 +583,7 @@ private fun HomeScreen(
         } else {
             visibleReports.forEach { report ->
                 Card(
-                    modifier = Modifier.fillMaxWidth().clickable { onOpen(report) },
+                    modifier = Modifier.fillMaxWidth().testTag("cloud-saved-report-${report.id}").clickable { onOpen(report) },
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -638,9 +637,32 @@ private fun EditorScreen(
         report.observations.associate { it.id to BringIntoViewRequester() }
     }
     val attachedPages = report.selectedPlanPages()
-    val numberedPins = report.observations.mapIndexedNotNull { i, item -> item.planPin?.takeIf { pin -> attachedPages.any { it.snapshotName == pin.snapshotName } }?.let {
-        fi.vladi.tarkastuspoytakirja.plans.NumberedPlanPin(i + 1, it, item.status, item.description)
-    } }
+    val numberedPins = report.numberedPlanPins(attachedPages)
+    val photoIds = report.observations.flatMap { it.photos }.map { it.id }
+    val photoRequesters = remember(report.id, photoIds) { photoIds.associateWith { BringIntoViewRequester() } }
+    var requestedAddPlan by remember(report.id) { mutableStateOf(0) }
+    // Keep a single picker outside nested, scrolling cards. Its identity is the
+    // stored observation/photo ID, not the current list position.
+    var pinTarget by remember(report.id) { mutableStateOf<Pair<String, String?>?>(null) }
+    pinTarget?.let { target ->
+        val itemIndex = report.observations.indexOfFirst { it.id == target.first }
+        val item = report.observations.getOrNull(itemIndex)
+        val photoIndex = if (target.second != null) item?.photos?.indexOfFirst { it.id == target.second } ?: -1 else -1
+        if (item != null && attachedPages.isNotEmpty() && (target.second == null || photoIndex >= 0)) {
+            androidx.compose.runtime.key(target) {
+                val photo = item.photos.getOrNull(photoIndex)
+                fi.vladi.tarkastuspoytakirja.plans.PlanPinEditorDialog(
+                    report.id, itemIndex + 1, if (photo == null) item.planPin else photo.planPin,
+                    attachedPages, numberedPins, photoNumber = if (photo == null) null else photoIndex + 1,
+                    onBack = { pinTarget = null }
+                ) { pin ->
+                    pinTarget = null
+                    onAcceptedChange(report.withInspectionPlanPin(target.first, target.second, pin))
+                }
+            }
+        }
+    }
+
     var photoBeingEdited by remember(report.id) { mutableStateOf<ReportPhoto?>(null) }
     if (photoBeingEdited != null) {
         val photo = photoBeingEdited!!
@@ -659,6 +681,7 @@ private fun EditorScreen(
         )
         return
     }
+    var cannotSwitchSite by remember(report.id) { mutableStateOf(false) }
     val defaultTemplateName = stringResource(R.string.new_template_fallback)
     SuiteCloudPage(spacing = 10.dp) {
         var reportLanguageMenu by remember(report.id) { mutableStateOf(false) }
@@ -717,7 +740,7 @@ private fun EditorScreen(
 
         SuiteActionPair(
             first = { modifier -> OutlinedButton(onClick = onBack, modifier = modifier) { Text(stringResource(R.string.ui_back)) } },
-            second = { modifier -> Button(onClick = onExport, modifier = modifier, enabled = !pdfBusy) { Text(stringResource(R.string.ui_create_pdf)) } }
+            second = { modifier -> Button(onClick = onExport, modifier = modifier.testTag("report-create-pdf"), enabled = !pdfBusy) { Text(stringResource(R.string.ui_create_pdf)) } }
         )
         Text(ReportTypes.title(report, reportLanguage), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Field(stringResource(R.string.pro_document_title), report.documentTitle, semanticTag = "report-work-title") {
@@ -745,8 +768,14 @@ private fun EditorScreen(
         ChoiceField(
             label = stringResource(R.string.audit_saved_customer),
             selectedId = report.customerId,
+            semanticTag = "report-customer-picker",
             options = customers.map { it.id to it.name },
-            onSelected = { id ->
+            onSelected = selected@{ id ->
+                if (id == report.customerId) return@selected
+                if (SiteFieldSnapshots.hasFilledSiteFields(report.customFields)) {
+                    cannotSwitchSite = true
+                    return@selected
+                }
                 val customer = customers.firstOrNull { it.id == id }
                 onChange(report.withoutSitePlanPages().copy(
                     customerId = id,
@@ -761,7 +790,7 @@ private fun EditorScreen(
                     clientEmail = customer?.email.orEmpty(),
                     siteName = "",
                     siteAddress = "",
-                    customFields = if (freeform) report.customFields else emptyList()
+                    customFields = SiteFieldSnapshots.independentFields(report.customFields)
                 ))
             }
         )
@@ -775,16 +804,26 @@ private fun EditorScreen(
                 ChoiceField(
                     label = stringResource(R.string.audit_site),
                     selectedId = report.siteId,
+                    semanticTag = "report-site-picker",
                     options = customerSites.map { it.id to (it.name + " — " + it.address) },
-                    onSelected = { id ->
-                        val site = customerSites.firstOrNull { it.id == id }
-                        onChange((if (report.siteId == id) report else report.withoutSitePlanPages()).copy(
+                    onSelected = selected@{ id ->
+                        val site = customerSites.firstOrNull { it.id == id } ?: return@selected
+                        if (id == report.siteId) {
+                            val fields = SiteFieldSnapshots.addMissing(report.customFields, site.fieldDefinitions)
+                            if (fields != report.customFields) onChange(report.copy(customFields = fields))
+                            return@selected
+                        }
+                        if (SiteFieldSnapshots.hasFilledSiteFields(report.customFields)) {
+                            cannotSwitchSite = true
+                            return@selected
+                        }
+                        onChange(report.withoutSitePlanPages().copy(
                             siteId = id,
-                            siteName = site?.name.orEmpty(),
-                            siteAddress = site?.address.orEmpty(),
-                            customFields = if (freeform) report.customFields else site?.fieldDefinitions?.map { definition ->
-                                CustomReportField(label = definition.label, sourceDefinitionId = definition.id)
-                            }.orEmpty()
+                            siteName = site.name,
+                            siteAddress = site.address,
+                            customFields = SiteFieldSnapshots.addMissing(
+                                SiteFieldSnapshots.independentFields(report.customFields), site.fieldDefinitions
+                            )
                         ))
                     }
                 )
@@ -826,29 +865,58 @@ private fun EditorScreen(
 
         }
         SectionTitle(stringResource(R.string.loc_custom_section))
+        val currentSite = sites.firstOrNull {
+            report.siteId.isNotBlank() && it.id == report.siteId && it.customerId == report.customerId
+        }
+        if ((!freeform || report.useSharedSettings) && currentSite != null &&
+            SiteFieldSnapshots.hasMissing(report.customFields, currentSite.fieldDefinitions)) {
+            OutlinedButton(
+                onClick = {
+                    onChange(report.copy(customFields = SiteFieldSnapshots.addMissing(
+                        report.customFields, currentSite.fieldDefinitions
+                    )))
+                },
+                modifier = Modifier.fillMaxWidth().testTag("report-add-site-fields")
+            ) { Text(stringResource(R.string.report_add_site_fields)) }
+        }
+        if (cannotSwitchSite) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { cannotSwitchSite = false },
+                modifier = Modifier.testTag("report-site-switch-blocked"),
+                title = { Text(stringResource(R.string.settings_site_fields)) },
+                text = { Text(stringResource(R.string.report_site_fields_switch_blocked)) },
+                confirmButton = {
+                    TextButton(onClick = { cannotSwitchSite = false }, modifier = Modifier.testTag("report-site-switch-dismiss")) {
+                        Text(stringResource(android.R.string.ok))
+                    }
+                }
+            )
+        }
         Field(stringResource(R.string.loc_pdf_heading), if (report.customFieldsTitle == "OMAT LISÄKENTÄT") stringResource(R.string.audit_custom_fields_title) else report.customFieldsTitle) {
             onChange(report.copy(customFieldsTitle = it))
         }
         report.customFields.forEach { customField ->
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    if (customField.sourceDefinitionId.isBlank()) {
-                        Field(stringResource(R.string.loc_field_title), customField.label) { value ->
+            key(customField.id) {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        if (customField.sourceDefinitionId.isBlank()) {
+                            Field(stringResource(R.string.loc_field_title), customField.label) { value ->
+                                onChange(report.copy(customFields = report.customFields.map {
+                                    if (it.id == customField.id) it.copy(label = value) else it
+                                }))
+                            }
+                        } else {
+                            Text(customField.label, fontWeight = FontWeight.SemiBold)
+                        }
+                        Field(stringResource(R.string.loc_field_content), customField.value, minLines = 3, semanticTag = "report-custom-value-${customField.id}") { value ->
                             onChange(report.copy(customFields = report.customFields.map {
-                                if (it.id == customField.id) it.copy(label = value) else it
+                                if (it.id == customField.id) it.copy(value = value) else it
                             }))
                         }
-                    } else {
-                        Text(customField.label, fontWeight = FontWeight.SemiBold)
+                        TextButton(onClick = {
+                            onChange(report.copy(customFields = report.customFields.filterNot { it.id == customField.id }))
+                        }) { Text(stringResource(R.string.ui_remove_field)) }
                     }
-                    Field(stringResource(R.string.loc_field_content), customField.value, minLines = 3) { value ->
-                        onChange(report.copy(customFields = report.customFields.map {
-                            if (it.id == customField.id) it.copy(value = value) else it
-                        }))
-                    }
-                    TextButton(onClick = {
-                        onChange(report.copy(customFields = report.customFields.filterNot { it.id == customField.id }))
-                    }) { Text(stringResource(R.string.ui_remove_field)) }
                 }
             }
         }
@@ -865,13 +933,14 @@ private fun EditorScreen(
             onChange(report.copy(measurements = items))
         }
         }
-        fi.vladi.tarkastuspoytakirja.plans.ReportPlanAttachments(report.siteId, report.id, attachedPages, pins = numberedPins) { pages ->
+        fi.vladi.tarkastuspoytakirja.plans.ReportPlanAttachments(report.siteId, report.id, attachedPages, pins = numberedPins, requestedAdd = requestedAddPlan) { pages ->
             onAcceptedChange(report.withPlanPages(pages))
         }
-        fi.vladi.tarkastuspoytakirja.plans.ReportPlanOverview(report.id, numberedPins, attachedPages) { number ->
-            report.observations.getOrNull(number - 1)?.let { item ->
-                planNavigationScope.launch { observationRequesters[item.id]?.bringIntoView() }
-            }
+        fi.vladi.tarkastuspoytakirja.plans.ReportPlanOverview(report.id, numberedPins, attachedPages) { marker ->
+            val owner = report.observations.getOrNull(marker.number - 1)
+            val requester = marker.photoId?.let(photoRequesters::get)
+                ?: owner?.let { observationRequesters[it.id] }
+            planNavigationScope.launch { requester?.bringIntoView() }
         }
         SectionTitle(stringResource(R.string.loc_observations_section))
         report.observations.forEachIndexed { index, observation ->
@@ -890,12 +959,12 @@ private fun EditorScreen(
                         }
                     }
                     fi.vladi.tarkastuspoytakirja.plans.PlanPinButton(
-                        report.id, index + 1, observation.planPin, attachedPages,
-                        numberedPins
+                        report.id, index + 1, observation.planPin, attachedPages, numberedPins,
+                        semanticTag = "cloud-observation-plan-pin-${observation.id}",
+                        onOpen = { pinTarget = observation.id to null },
+                        onNoPlan = { requestedAddPlan++ }
                     ) { pin ->
-                        onChange(report.copy(observations = report.observations.map {
-                            if (it.id == observation.id) it.copy(planPin = pin) else it
-                        }))
+                        onAcceptedChange(report.withInspectionPlanPin(observation.id, pin = pin))
                     }
                     Field(stringResource(R.string.loc4_location), observation.location) { value ->
                         onChange(report.copy(observations = report.observations.map {
@@ -917,9 +986,21 @@ private fun EditorScreen(
                             if (it.id == updated.id) updated else it
                         }))
                     }
-                    observation.photos.forEach { photo ->
+                    observation.photos.forEachIndexed { photoIndex, photo ->
                         PhotoCard(
                             photo = photo,
+                            modifier = Modifier.bringIntoViewRequester(photoRequesters.getValue(photo.id)),
+                            planAction = {
+                                fi.vladi.tarkastuspoytakirja.plans.PlanPinButton(
+                                    report.id, index + 1, photo.planPin, attachedPages, numberedPins,
+                                    photoNumber = photoIndex + 1,
+                                    semanticTag = "cloud-photo-plan-pin-${photo.id}",
+                                    onOpen = { pinTarget = observation.id to photo.id },
+                                    onNoPlan = { requestedAddPlan++ }
+                                ) { pin ->
+                                    onAcceptedChange(report.withInspectionPlanPin(observation.id, photo.id, pin))
+                                }
+                            },
                             onCategoryChange = { category ->
                                 onChange(report.copy(observations = report.observations.map { item ->
                                     if (item.id == observation.id) item.copy(photos = item.photos.map {
@@ -988,12 +1069,17 @@ private fun ChoiceField(
     label: String,
     selectedId: String,
     options: List<Pair<String, String>>,
+    semanticTag: String? = null,
     onSelected: (String) -> Unit
 ) {
     var expanded by remember(label, selectedId) { mutableStateOf(false) }
     val selectedLabel = options.firstOrNull { it.first == selectedId }?.second ?: stringResource(R.string.audit_choose)
     Column {
-        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth(), enabled = options.isNotEmpty()) {
+        OutlinedButton(
+            onClick = { expanded = true },
+            modifier = Modifier.fillMaxWidth().then(if (semanticTag != null) Modifier.testTag(semanticTag) else Modifier),
+            enabled = options.isNotEmpty()
+        ) {
             Column(Modifier.fillMaxWidth()) {
                 Text(label, style = MaterialTheme.typography.labelSmall)
                 Text(selectedLabel)
@@ -1003,6 +1089,7 @@ private fun ChoiceField(
             options.forEach { option ->
                 DropdownMenuItem(
                     text = { Text(option.second) },
+                    modifier = if (semanticTag != null) Modifier.testTag("$semanticTag-option-${option.first}") else Modifier,
                     onClick = {
                         onSelected(option.first)
                         expanded = false
@@ -1070,6 +1157,8 @@ private fun Field(
 @Composable
 private fun PhotoCard(
     photo: ReportPhoto,
+    modifier: Modifier = Modifier,
+    planAction: @Composable () -> Unit = {},
     onCaptionChange: (String) -> Unit,
     onCategoryChange: (String) -> Unit,
     onEdit: () -> Unit,
@@ -1086,7 +1175,7 @@ private fun PhotoCard(
         }
     }
     val loadedBitmap = bitmap
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (loadedBitmap != null) {
                 Image(
@@ -1098,6 +1187,7 @@ private fun PhotoCard(
             } else {
                 Text(stringResource(R.string.loc4_image_failed, File(photo.filePath).name))
             }
+            planAction()
             val language = AppLanguage.selected(LocalContext.current)
             var categoryMenu by remember(photo.id) { mutableStateOf(false) }
             Box {
