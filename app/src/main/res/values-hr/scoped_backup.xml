@@ -1,0 +1,9 @@
+<resources>
+    <string name="backup_group_action">Kopija jednog klijenta i lokacije</string>
+    <string name="backup_group_empty">Nema izvješća.</string>
+    <string name="backup_group_report_count">Izvješća: %1$d</string>
+    <string name="backup_group_save">Spremi kopiju</string>
+    <string name="backup_group_restore_note">Grupna kopija dodaje izvješća bez zamjene postojećih podataka. Potpuna kopija zamjenjuje trenutačne podatke.</string>
+    <string name="backup_group_conflict">Grupna kopija nije usklađena s postojećim podacima. Ništa nije promijenjeno.</string>
+    <string name="backup_group_cross_customer">Grupa sadrži podatke drugog klijenta. Upotrijebi potpunu kopiju.</string>
+</resources>

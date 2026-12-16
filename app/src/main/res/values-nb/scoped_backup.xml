@@ -1,0 +1,9 @@
+<resources>
+    <string name="backup_group_action">Sikkerhetskopier én kunde og byggeplass</string>
+    <string name="backup_group_empty">Ingen rapporter.</string>
+    <string name="backup_group_report_count">Rapporter: %1$d</string>
+    <string name="backup_group_save">Lagre kopi</string>
+    <string name="backup_group_restore_note">En gruppekopi legger til rapporter uten å erstatte eksisterende data. En full kopi erstatter gjeldende data.</string>
+    <string name="backup_group_conflict">Gruppekopien er i konflikt med eksisterende data. Ingenting ble endret.</string>
+    <string name="backup_group_cross_customer">Gruppen inneholder data knyttet til en annen kunde. Bruk en fullstendig sikkerhetskopi.</string>
+</resources>

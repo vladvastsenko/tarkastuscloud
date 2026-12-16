@@ -1,0 +1,9 @@
+<resources>
+    <string name="backup_group_action">Varunda üks klient ja objekt</string>
+    <string name="backup_group_empty">Aruandeid pole.</string>
+    <string name="backup_group_report_count">Aruandeid: %1$d</string>
+    <string name="backup_group_save">Salvesta koopia</string>
+    <string name="backup_group_restore_note">Rühma varukoopia lisab aruanded olemasolevaid andmeid asendamata. Täielik koopia asendab praegused andmed.</string>
+    <string name="backup_group_conflict">Rühma varukoopia on olemasolevate andmetega vastuolus. Midagi ei muudetud.</string>
+    <string name="backup_group_cross_customer">Rühm sisaldab teise kliendiga seotud andmeid. Kasuta täisvarukoopiat.</string>
+</resources>

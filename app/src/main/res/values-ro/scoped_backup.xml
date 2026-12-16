@@ -1,0 +1,9 @@
+<resources>
+    <string name="backup_group_action">Copia unui singur client și obiectiv</string>
+    <string name="backup_group_empty">Nu sunt rapoarte.</string>
+    <string name="backup_group_report_count">Rapoarte: %1$d</string>
+    <string name="backup_group_save">Salvează copia</string>
+    <string name="backup_group_restore_note">O copie de grup adaugă rapoarte fără a înlocui datele existente. O copie completă înlocuiește datele actuale.</string>
+    <string name="backup_group_conflict">Copia de grup intră în conflict cu datele existente. Nu s-a modificat nimic.</string>
+    <string name="backup_group_cross_customer">Grupul conține date asociate altui client. Folosește o copie completă.</string>
+</resources>

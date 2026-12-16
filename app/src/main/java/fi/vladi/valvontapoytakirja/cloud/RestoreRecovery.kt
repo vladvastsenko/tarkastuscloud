@@ -13,9 +13,11 @@ internal fun recoverInterruptedRestore(current: File) {
             error("Both restored and original data exist")
         }
     }
-    if (staging.exists()) {
-        check(current.isDirectory) { "No original data; staged data retained" }
-        check(staging.deleteRecursively()) { "Cannot remove incomplete staging" }
+    listOf(staging, File(current.parentFile, "tarkastus_group_restore_staging")).forEach { pending ->
+        if (pending.exists()) {
+            check(current.isDirectory) { "No original data; staged data retained" }
+            check(pending.deleteRecursively()) { "Cannot remove incomplete staging" }
+        }
     }
 }
 

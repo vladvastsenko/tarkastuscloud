@@ -15,6 +15,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import fi.vladi.tarkastuspoytakirja.AppLanguage
@@ -56,7 +57,7 @@ internal class CreateLocalZip : ActivityResultContracts.CreateDocument("applicat
 }
 
 @Composable
-internal fun LocalBackupScreen(onBack: () -> Unit) {
+internal fun LocalBackupScreen(onBack: () -> Unit, paidAccess: () -> Boolean = { false }) {
     val context = LocalContext.current
     val requestWork = fi.vladi.tarkastuspoytakirja.LocalRequestWork.current
     val l = localBackupLabels(AppLanguage.selected(context))
@@ -71,7 +72,11 @@ internal fun LocalBackupScreen(onBack: () -> Unit) {
             catch (e: CancellationException) { throw e }
             catch (e: Exception) {
                 android.util.Log.w("LocalBackup", "Backup operation failed", e)
-                status = l[5]
+                status = if (e is fi.vladi.valvontapoytakirja.cloud.ScopedBackupConflict)
+                    context.getString(R.string.backup_group_conflict)
+                else if (e is fi.vladi.valvontapoytakirja.cloud.ScopedBackupCrossCustomer)
+                    context.getString(R.string.backup_group_cross_customer)
+                else l[5]
             }
             finally { busy = false }
         }
@@ -82,6 +87,28 @@ internal fun LocalBackupScreen(onBack: () -> Unit) {
             // The picker already created the file: finish the accepted local write even if
             // connectivity changed after the user opened the picker.
             else operate { CloudBackupManager.backupToDocument(context, uri) }
+        }
+    }
+    var showScoped by rememberSaveable { mutableStateOf(false) }
+    var pendingCustomer by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingSite by rememberSaveable { mutableStateOf<String?>(null) }
+    val saveGroup = rememberLauncherForActivityResult(CreateLocalZip()) { uri ->
+        val key = pendingCustomer?.let { c -> pendingSite?.let { s ->
+            fi.vladi.tarkastuspoytakirja.model.ReportCollection.SiteKey(c, s)
+        } }
+        pendingCustomer = null
+        pendingSite = null
+        if (uri != null && key != null) {
+            if (isGoogleDriveZipDestination(uri)) status = l[5]
+            else operate { CloudBackupManager.backupGroupToDocument(context, uri, key, paidAccess) }
+        }
+    }
+    if (showScoped && paidAccess()) fi.vladi.valvontapoytakirja.cloud.ScopedBackupDialog(onDismiss = { showScoped = false }) {
+        showScoped = false
+        if (paidAccess() && requestWork()) {
+            pendingCustomer = it.customer
+            pendingSite = it.site
+            saveGroup.launch("TarkastusCloud_backup_group_${System.currentTimeMillis()}.zip")
         }
     }
     val retained = remember { CloudBackupManager.retainedCopies(context) }
@@ -100,6 +127,10 @@ internal fun LocalBackupScreen(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(l[0], style = MaterialTheme.typography.headlineMedium)
         Button(onClick = { if (requestWork()) save.launch("TarkastusCloud_backup_${System.currentTimeMillis()}.zip") }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(l[1]) }
+        if (paidAccess()) OutlinedButton(onClick = { if (requestWork()) showScoped = true }, enabled = !busy,
+            modifier = Modifier.fillMaxWidth().testTag("scoped-local-backup")) {
+            Text(stringResource(R.string.backup_group_action))
+        }
         OutlinedButton(onClick = { if (requestWork()) open.launch(arrayOf("application/zip","application/octet-stream")) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(l[2]) }
         retained.forEach { copy ->
             OutlinedButton(onClick = {
@@ -116,7 +147,7 @@ internal fun LocalBackupScreen(onBack: () -> Unit) {
         OutlinedButton(onClick = onBack, enabled = !busy) { Text(stringResource(R.string.back)) }
     }
     restore?.let { uri ->
-        AlertDialog(onDismissRequest = { restore = null }, text = { Text(l[3]) },
+        AlertDialog(onDismissRequest = { restore = null }, text = { Text(l[3] + "\n\n" + stringResource(R.string.backup_group_restore_note)) },
             confirmButton = { TextButton(onClick = { if (requestWork()) { restore = null; operate(reload = true) { CloudBackupManager.restoreFromUri(context, uri) } } }) { Text(stringResource(R.string.cloud_restore)) } },
             dismissButton = { TextButton(onClick = { restore = null }) { Text(stringResource(R.string.cancel)) } })
     }

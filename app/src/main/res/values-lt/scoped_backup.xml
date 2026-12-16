@@ -1,0 +1,9 @@
+<resources>
+    <string name="backup_group_action">Vieno kliento ir objekto kopija</string>
+    <string name="backup_group_empty">Ataskaitų nėra.</string>
+    <string name="backup_group_report_count">Ataskaitos: %1$d</string>
+    <string name="backup_group_save">Įrašyti kopiją</string>
+    <string name="backup_group_restore_note">Grupės kopija prideda ataskaitas nepakeisdama esamų duomenų. Visa kopija pakeičia dabartinius duomenis.</string>
+    <string name="backup_group_conflict">Grupės kopija nesuderinama su esamais duomenimis. Nieko nepakeista.</string>
+    <string name="backup_group_cross_customer">Grupėje yra su kitu klientu susietų duomenų. Naudokite visą atsarginę kopiją.</string>
+</resources>

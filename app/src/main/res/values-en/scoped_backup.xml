@@ -1,0 +1,9 @@
+<resources>
+    <string name="backup_group_action">Back up one customer and site</string>
+    <string name="backup_group_empty">No reports available.</string>
+    <string name="backup_group_report_count">Reports: %1$d</string>
+    <string name="backup_group_save">Save copy</string>
+    <string name="backup_group_restore_note">A group backup adds reports without replacing existing data. A full backup replaces current data.</string>
+    <string name="backup_group_conflict">This group backup conflicts with existing data. Nothing was changed.</string>
+    <string name="backup_group_cross_customer">This group includes data linked to another customer. Use a full backup instead.</string>
+</resources>

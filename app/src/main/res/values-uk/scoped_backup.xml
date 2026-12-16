@@ -1,0 +1,9 @@
+<resources>
+    <string name="backup_group_action">Копія одного клієнта й об’єкта</string>
+    <string name="backup_group_empty">Немає звітів.</string>
+    <string name="backup_group_report_count">Звітів: %1$d</string>
+    <string name="backup_group_save">Зберегти копію</string>
+    <string name="backup_group_restore_note">Копія групи додає звіти без заміни наявних даних. Повна копія замінює поточні дані.</string>
+    <string name="backup_group_conflict">Копія групи конфліктує з наявними даними. Нічого не змінено.</string>
+    <string name="backup_group_cross_customer">У групі є дані, пов’язані з іншим клієнтом. Скористайтеся повною резервною копією.</string>
+</resources>

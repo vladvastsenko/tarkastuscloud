@@ -34,6 +34,7 @@ object ReportCollection {
         val name = normalize(report.siteName)
         val site = when {
             report.siteId.isNotBlank() -> "id:" + report.siteId
+            report.customerId.isBlank() && report.customerName.isBlank() -> "report:" + report.id
             address.isNotBlank() -> "address:" + address + "|name:" + name
             name.isNotBlank() -> "name:" + name
             else -> "report:" + report.id
@@ -77,10 +78,26 @@ object ReportCollection {
         val name = normalize(manual.siteName)
         val linkedName = normalize(linked.siteName)
         if (name.isNotBlank() && linkedName.isNotBlank() && name != linkedName) return false
-        if (manual.customerId.isNotBlank()) return manual.customerId == linked.customerId
-        val customer = normalize(manual.customerName)
-        return customer.isNotBlank() && customer == normalize(linked.customerName) &&
-            name.isNotBlank() && name == linkedName
+        // A text-only name never proves the customer ID. Keep those legacy rows
+        // in a separate manual group, even when a registered group looks identical.
+        return manual.customerId.isNotBlank() && manual.customerId == linked.customerId
+    }
+
+    fun filtered(
+        groups: Map<SiteKey, List<InspectionReport>>,
+        customer: String?,
+        site: String?
+    ): List<InspectionReport> = groups.asSequence()
+        .filter { (key, _) -> (customer == null || key.customer == customer) && (site == null || key.site == site) }
+        .flatMap { it.value.asSequence() }.toList()
+
+    fun replaceSelection(
+        prior: List<String>,
+        candidates: List<InspectionReport>,
+        chosen: List<String>
+    ): List<String> {
+        val candidateIds = candidates.mapTo(hashSetOf()) { it.id }
+        return (prior.filterNot { it in candidateIds } + chosen.filter { it in candidateIds }).distinct()
     }
 
     fun orderedSelection(candidates: List<InspectionReport>, ids: List<String>): List<InspectionReport> {

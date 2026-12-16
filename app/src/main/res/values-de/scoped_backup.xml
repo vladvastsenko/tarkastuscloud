@@ -1,0 +1,9 @@
+<resources>
+    <string name="backup_group_action">Einen Kunden und ein Objekt sichern</string>
+    <string name="backup_group_empty">Keine Berichte.</string>
+    <string name="backup_group_report_count">Berichte: %1$d</string>
+    <string name="backup_group_save">Kopie speichern</string>
+    <string name="backup_group_restore_note">Eine Gruppensicherung fügt Berichte hinzu, ohne vorhandene Daten zu ersetzen. Eine Vollsicherung ersetzt die aktuellen Daten.</string>
+    <string name="backup_group_conflict">Die Gruppensicherung steht im Konflikt mit vorhandenen Daten. Es wurde nichts geändert.</string>
+    <string name="backup_group_cross_customer">Die Gruppe enthält Daten eines anderen Kunden. Verwende eine Vollsicherung.</string>
+</resources>

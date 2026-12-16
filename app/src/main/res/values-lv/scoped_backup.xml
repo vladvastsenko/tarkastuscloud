@@ -1,0 +1,9 @@
+<resources>
+    <string name="backup_group_action">Viena klienta un objekta kopija</string>
+    <string name="backup_group_empty">Nav pārskatu.</string>
+    <string name="backup_group_report_count">Pārskati: %1$d</string>
+    <string name="backup_group_save">Saglabāt kopiju</string>
+    <string name="backup_group_restore_note">Grupas kopija pievieno pārskatus, neaizstājot esošos datus. Pilna kopija aizstāj pašreizējos datus.</string>
+    <string name="backup_group_conflict">Grupas kopijā ir pretrunas ar esošajiem datiem. Nekas netika mainīts.</string>
+    <string name="backup_group_cross_customer">Grupā ir ar citu klientu saistīti dati. Izmantojiet pilnu dublējumu.</string>
+</resources>

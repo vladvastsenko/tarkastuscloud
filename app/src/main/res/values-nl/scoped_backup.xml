@@ -1,0 +1,9 @@
+<resources>
+    <string name="backup_group_action">Kopie van één klant en projectlocatie</string>
+    <string name="backup_group_empty">Geen rapporten.</string>
+    <string name="backup_group_report_count">Rapporten: %1$d</string>
+    <string name="backup_group_save">Kopie opslaan</string>
+    <string name="backup_group_restore_note">Een groepskopie voegt rapporten toe zonder bestaande gegevens te vervangen. Een volledige kopie vervangt de huidige gegevens.</string>
+    <string name="backup_group_conflict">De groepskopie is strijdig met bestaande gegevens. Er is niets gewijzigd.</string>
+    <string name="backup_group_cross_customer">De groep bevat gegevens die aan een andere klant zijn gekoppeld. Gebruik een volledige back-up.</string>
+</resources>

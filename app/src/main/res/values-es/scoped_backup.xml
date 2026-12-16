@@ -1,0 +1,9 @@
+<resources>
+    <string name="backup_group_action">Copia de un solo cliente y obra</string>
+    <string name="backup_group_empty">No hay informes.</string>
+    <string name="backup_group_report_count">Informes: %1$d</string>
+    <string name="backup_group_save">Guardar copia</string>
+    <string name="backup_group_restore_note">Una copia de grupo añade informes sin sustituir los datos existentes. Una copia completa sustituye los datos actuales.</string>
+    <string name="backup_group_conflict">La copia de grupo tiene datos en conflicto. No se ha modificado nada.</string>
+    <string name="backup_group_cross_customer">El grupo contiene datos vinculados a otro cliente. Utiliza una copia completa.</string>
+</resources>

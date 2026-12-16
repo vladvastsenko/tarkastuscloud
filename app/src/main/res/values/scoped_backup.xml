@@ -1,0 +1,9 @@
+<resources>
+    <string name="backup_group_action">Kopioi yksi asiakas ja kohde</string>
+    <string name="backup_group_empty">Ei raportteja.</string>
+    <string name="backup_group_report_count">Raportteja: %1$d</string>
+    <string name="backup_group_save">Tallenna kopio</string>
+    <string name="backup_group_restore_note">Ryhmäkopio lisää raportit korvaamatta nykyisiä tietoja. Täysi kopio korvaa nykyiset tiedot.</string>
+    <string name="backup_group_conflict">Ryhmäkopiossa on ristiriitaisia tietoja. Mitään ei muutettu.</string>
+    <string name="backup_group_cross_customer">Ryhmällä on tietoja toiselta asiakkaalta. Käytä täyttä varmuuskopiota.</string>
+</resources>

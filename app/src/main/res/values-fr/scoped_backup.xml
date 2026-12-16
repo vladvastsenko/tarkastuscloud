@@ -1,0 +1,9 @@
+<resources>
+    <string name="backup_group_action">Sauvegarder un seul client et chantier</string>
+    <string name="backup_group_empty">Aucun rapport.</string>
+    <string name="backup_group_report_count">Rapports : %1$d</string>
+    <string name="backup_group_save">Enregistrer la copie</string>
+    <string name="backup_group_restore_note">Une sauvegarde de groupe ajoute les rapports sans remplacer les données existantes. Une sauvegarde complète remplace les données actuelles.</string>
+    <string name="backup_group_conflict">La sauvegarde de groupe est en conflit avec des données existantes. Rien n’a été modifié.</string>
+    <string name="backup_group_cross_customer">Ce groupe contient des données liées à un autre client. Utilisez une sauvegarde complète.</string>
+</resources>
