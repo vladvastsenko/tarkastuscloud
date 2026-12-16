@@ -1,0 +1,17 @@
+<resources>
+    <string name="pdf_placement_defaults">PDF-i vaikepaigutus</string>
+    <string name="pdf_placement_report">Selle aruande PDF-i paigutus</string>
+    <string name="pdf_placement_inherit">Kasuta vaikeseadeid</string>
+    <string name="pdf_placement_show">Kuva PDF-is</string>
+    <string name="pdf_placement_left">Vasakul</string>
+    <string name="pdf_placement_right">Paremal</string>
+    <string name="pdf_placement_top">Ülal</string>
+    <string name="pdf_placement_bottom">All</string>
+    <string name="pdf_placement_first">Esimene lehekülg</string>
+    <string name="pdf_placement_last">Viimane lehekülg</string>
+    <string name="pdf_placement_all">Kõik leheküljed</string>
+    <string name="pdf_placement_reset">Taasta eelmine paigutus</string>
+    <string name="pdf_placement_save">Salvesta</string>
+    <string name="pdf_placement_cancel">Loobu</string>
+    <string name="pdf_placement_customize">Kohanda asukohta ja nähtavust</string>
+</resources>

@@ -1,0 +1,17 @@
+<resources>
+    <string name="pdf_placement_defaults">Mise en page PDF par défaut</string>
+    <string name="pdf_placement_report">Mise en page PDF de ce rapport</string>
+    <string name="pdf_placement_inherit">Utiliser les paramètres par défaut</string>
+    <string name="pdf_placement_show">Afficher dans le PDF</string>
+    <string name="pdf_placement_left">À gauche</string>
+    <string name="pdf_placement_right">À droite</string>
+    <string name="pdf_placement_top">En haut</string>
+    <string name="pdf_placement_bottom">En bas</string>
+    <string name="pdf_placement_first">Première page</string>
+    <string name="pdf_placement_last">Dernière page</string>
+    <string name="pdf_placement_all">Toutes les pages</string>
+    <string name="pdf_placement_reset">Rétablir la mise en page précédente</string>
+    <string name="pdf_placement_save">Enregistrer</string>
+    <string name="pdf_placement_cancel">Annuler</string>
+    <string name="pdf_placement_customize">Personnaliser le placement et la visibilité</string>
+</resources>

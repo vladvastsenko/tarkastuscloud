@@ -1,0 +1,17 @@
+<resources>
+    <string name="pdf_placement_defaults">Aspect PDF implicit</string>
+    <string name="pdf_placement_report">Aspectul PDF al acestui raport</string>
+    <string name="pdf_placement_inherit">Folosește setările implicite</string>
+    <string name="pdf_placement_show">Afișează în PDF</string>
+    <string name="pdf_placement_left">Stânga</string>
+    <string name="pdf_placement_right">Dreapta</string>
+    <string name="pdf_placement_top">Sus</string>
+    <string name="pdf_placement_bottom">Jos</string>
+    <string name="pdf_placement_first">Prima pagină</string>
+    <string name="pdf_placement_last">Ultima pagină</string>
+    <string name="pdf_placement_all">Toate paginile</string>
+    <string name="pdf_placement_reset">Restabilește aspectul anterior</string>
+    <string name="pdf_placement_save">Salvează</string>
+    <string name="pdf_placement_cancel">Anulează</string>
+    <string name="pdf_placement_customize">Personalizează poziția și vizibilitatea</string>
+</resources>

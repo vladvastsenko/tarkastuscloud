@@ -1,0 +1,17 @@
+<resources>
+    <string name="pdf_placement_defaults">Diseño PDF predeterminado</string>
+    <string name="pdf_placement_report">Diseño PDF de este informe</string>
+    <string name="pdf_placement_inherit">Usar ajustes predeterminados</string>
+    <string name="pdf_placement_show">Mostrar en PDF</string>
+    <string name="pdf_placement_left">Izquierda</string>
+    <string name="pdf_placement_right">Derecha</string>
+    <string name="pdf_placement_top">Arriba</string>
+    <string name="pdf_placement_bottom">Abajo</string>
+    <string name="pdf_placement_first">Primera página</string>
+    <string name="pdf_placement_last">Última página</string>
+    <string name="pdf_placement_all">Todas las páginas</string>
+    <string name="pdf_placement_reset">Restaurar el diseño anterior</string>
+    <string name="pdf_placement_save">Guardar</string>
+    <string name="pdf_placement_cancel">Cancelar</string>
+    <string name="pdf_placement_customize">Personalizar ubicación y visibilidad</string>
+</resources>

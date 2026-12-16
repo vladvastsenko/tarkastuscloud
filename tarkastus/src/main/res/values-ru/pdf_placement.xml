@@ -1,0 +1,17 @@
+<resources>
+    <string name="pdf_placement_defaults">Оформление PDF по умолчанию</string>
+    <string name="pdf_placement_report">Оформление PDF этого отчёта</string>
+    <string name="pdf_placement_inherit">Использовать настройки по умолчанию</string>
+    <string name="pdf_placement_show">Показывать в PDF</string>
+    <string name="pdf_placement_left">Слева</string>
+    <string name="pdf_placement_right">Справа</string>
+    <string name="pdf_placement_top">Сверху</string>
+    <string name="pdf_placement_bottom">Снизу</string>
+    <string name="pdf_placement_first">Первая страница</string>
+    <string name="pdf_placement_last">Последняя страница</string>
+    <string name="pdf_placement_all">Все страницы</string>
+    <string name="pdf_placement_reset">Вернуть прежнее оформление</string>
+    <string name="pdf_placement_save">Сохранить</string>
+    <string name="pdf_placement_cancel">Отмена</string>
+    <string name="pdf_placement_customize">Настроить размещение и видимость</string>
+</resources>

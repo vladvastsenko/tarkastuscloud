@@ -1,0 +1,17 @@
+<resources>
+    <string name="pdf_placement_defaults">Προεπιλεγμένη διάταξη PDF</string>
+    <string name="pdf_placement_report">Διάταξη PDF για αυτή την αναφορά</string>
+    <string name="pdf_placement_inherit">Χρήση προεπιλεγμένων ρυθμίσεων</string>
+    <string name="pdf_placement_show">Εμφάνιση στο PDF</string>
+    <string name="pdf_placement_left">Αριστερά</string>
+    <string name="pdf_placement_right">Δεξιά</string>
+    <string name="pdf_placement_top">Επάνω</string>
+    <string name="pdf_placement_bottom">Κάτω</string>
+    <string name="pdf_placement_first">Πρώτη σελίδα</string>
+    <string name="pdf_placement_last">Τελευταία σελίδα</string>
+    <string name="pdf_placement_all">Όλες οι σελίδες</string>
+    <string name="pdf_placement_reset">Επαναφορά προηγούμενης διάταξης</string>
+    <string name="pdf_placement_save">Αποθήκευση</string>
+    <string name="pdf_placement_cancel">Ακύρωση</string>
+    <string name="pdf_placement_customize">Προσαρμογή θέσης και ορατότητας</string>
+</resources>

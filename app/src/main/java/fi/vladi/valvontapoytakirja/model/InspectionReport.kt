@@ -1,5 +1,6 @@
 package fi.vladi.valvontapoytakirja.model
 
+import fi.vladi.tarkastuspoytakirja.model.PdfPlacementSettings
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
 import java.util.UUID
@@ -25,7 +26,8 @@ data class AppSettings(
     val inspectorPhone: String = "",
     val inspectorEmail: String = "",
     val signatureStrokes: List<SignatureStroke> = emptyList(),
-    val signatureImagePath: String = ""
+    val signatureImagePath: String = "",
+    val pdfPlacement: PdfPlacementSettings? = null
 )
 
 /** Shared inspector identity. Never overwrite the report's own inspector snapshot. */

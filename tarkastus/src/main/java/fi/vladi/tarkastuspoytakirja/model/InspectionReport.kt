@@ -46,7 +46,8 @@ data class InspectionReport(
     val measurements: List<MeasurementItem> = emptyList(),
     val useSharedSettings: Boolean = true,
     val planPages: List<fi.vladi.tarkastuspoytakirja.plans.ReportPlanPage>? = null,
-    val photosPerPdfPage: Int = 4
+    val photosPerPdfPage: Int = 4,
+    val pdfPlacementOverride: PdfPlacementSettings? = null
 )
 
 @Serializable
@@ -117,7 +118,8 @@ data class AppSettings(
     val inspectorPhone: String = "",
     val inspectorEmail: String = "",
     val signatureStrokes: List<SignatureStroke> = emptyList(),
-    val signatureImagePath: String = ""
+    val signatureImagePath: String = "",
+    val pdfPlacement: PdfPlacementSettings? = null
 )
 
 @Serializable

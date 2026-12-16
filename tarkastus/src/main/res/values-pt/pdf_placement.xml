@@ -1,0 +1,17 @@
+<resources>
+    <string name="pdf_placement_defaults">Disposição predefinida do PDF</string>
+    <string name="pdf_placement_report">Disposição do PDF deste relatório</string>
+    <string name="pdf_placement_inherit">Usar as definições predefinidas</string>
+    <string name="pdf_placement_show">Mostrar no PDF</string>
+    <string name="pdf_placement_left">Esquerda</string>
+    <string name="pdf_placement_right">Direita</string>
+    <string name="pdf_placement_top">Em cima</string>
+    <string name="pdf_placement_bottom">Em baixo</string>
+    <string name="pdf_placement_first">Primeira página</string>
+    <string name="pdf_placement_last">Última página</string>
+    <string name="pdf_placement_all">Todas as páginas</string>
+    <string name="pdf_placement_reset">Repor a disposição anterior</string>
+    <string name="pdf_placement_save">Guardar</string>
+    <string name="pdf_placement_cancel">Cancelar</string>
+    <string name="pdf_placement_customize">Personalizar posição e visibilidade</string>
+</resources>

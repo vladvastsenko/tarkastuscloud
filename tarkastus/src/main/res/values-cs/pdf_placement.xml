@@ -1,0 +1,17 @@
+<resources>
+    <string name="pdf_placement_defaults">Výchozí rozvržení PDF</string>
+    <string name="pdf_placement_report">Rozvržení PDF této zprávy</string>
+    <string name="pdf_placement_inherit">Použít výchozí nastavení</string>
+    <string name="pdf_placement_show">Zobrazit v PDF</string>
+    <string name="pdf_placement_left">Vlevo</string>
+    <string name="pdf_placement_right">Vpravo</string>
+    <string name="pdf_placement_top">Nahoře</string>
+    <string name="pdf_placement_bottom">Dole</string>
+    <string name="pdf_placement_first">První stránka</string>
+    <string name="pdf_placement_last">Poslední stránka</string>
+    <string name="pdf_placement_all">Všechny stránky</string>
+    <string name="pdf_placement_reset">Obnovit předchozí rozvržení</string>
+    <string name="pdf_placement_save">Uložit</string>
+    <string name="pdf_placement_cancel">Zrušit</string>
+    <string name="pdf_placement_customize">Přizpůsobit umístění a viditelnost</string>
+</resources>

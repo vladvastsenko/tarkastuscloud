@@ -1,0 +1,17 @@
+<resources>
+    <string name="pdf_placement_defaults">Alapértelmezett PDF-elrendezés</string>
+    <string name="pdf_placement_report">A jelentés PDF-elrendezése</string>
+    <string name="pdf_placement_inherit">Alapértelmezett beállítások használata</string>
+    <string name="pdf_placement_show">Megjelenítés a PDF-ben</string>
+    <string name="pdf_placement_left">Bal oldalon</string>
+    <string name="pdf_placement_right">Jobb oldalon</string>
+    <string name="pdf_placement_top">Felül</string>
+    <string name="pdf_placement_bottom">Alul</string>
+    <string name="pdf_placement_first">Első oldal</string>
+    <string name="pdf_placement_last">Utolsó oldal</string>
+    <string name="pdf_placement_all">Minden oldal</string>
+    <string name="pdf_placement_reset">Korábbi elrendezés visszaállítása</string>
+    <string name="pdf_placement_save">Mentés</string>
+    <string name="pdf_placement_cancel">Mégse</string>
+    <string name="pdf_placement_customize">Elhelyezés és láthatóság testreszabása</string>
+</resources>

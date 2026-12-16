@@ -1,0 +1,17 @@
+<resources>
+    <string name="pdf_placement_defaults">PDF-asettelun oletukset</string>
+    <string name="pdf_placement_report">Tämän raportin PDF-asettelu</string>
+    <string name="pdf_placement_inherit">Käytä oletusasetuksia</string>
+    <string name="pdf_placement_show">Näytä PDF:ssä</string>
+    <string name="pdf_placement_left">Vasemmalla</string>
+    <string name="pdf_placement_right">Oikealla</string>
+    <string name="pdf_placement_top">Ylhäällä</string>
+    <string name="pdf_placement_bottom">Alhaalla</string>
+    <string name="pdf_placement_first">Ensimmäinen sivu</string>
+    <string name="pdf_placement_last">Viimeinen sivu</string>
+    <string name="pdf_placement_all">Kaikki sivut</string>
+    <string name="pdf_placement_reset">Palauta aiempi asettelu</string>
+    <string name="pdf_placement_save">Tallenna</string>
+    <string name="pdf_placement_cancel">Peruuta</string>
+    <string name="pdf_placement_customize">Muokkaa sijaintia ja näkyvyyttä</string>
+</resources>

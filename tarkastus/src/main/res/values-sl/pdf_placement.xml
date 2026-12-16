@@ -1,0 +1,17 @@
+<resources>
+    <string name="pdf_placement_defaults">Privzeta postavitev PDF-ja</string>
+    <string name="pdf_placement_report">Postavitev PDF-ja tega poročila</string>
+    <string name="pdf_placement_inherit">Uporabi privzete nastavitve</string>
+    <string name="pdf_placement_show">Prikaži v PDF-ju</string>
+    <string name="pdf_placement_left">Levo</string>
+    <string name="pdf_placement_right">Desno</string>
+    <string name="pdf_placement_top">Zgoraj</string>
+    <string name="pdf_placement_bottom">Spodaj</string>
+    <string name="pdf_placement_first">Prva stran</string>
+    <string name="pdf_placement_last">Zadnja stran</string>
+    <string name="pdf_placement_all">Vse strani</string>
+    <string name="pdf_placement_reset">Obnovi prejšnjo postavitev</string>
+    <string name="pdf_placement_save">Shrani</string>
+    <string name="pdf_placement_cancel">Prekliči</string>
+    <string name="pdf_placement_customize">Prilagodi položaj in vidnost</string>
+</resources>

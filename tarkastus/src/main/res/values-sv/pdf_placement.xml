@@ -1,0 +1,17 @@
+<resources>
+    <string name="pdf_placement_defaults">Standardlayout för PDF</string>
+    <string name="pdf_placement_report">PDF-layout för den här rapporten</string>
+    <string name="pdf_placement_inherit">Använd standardinställningar</string>
+    <string name="pdf_placement_show">Visa i PDF</string>
+    <string name="pdf_placement_left">Vänster</string>
+    <string name="pdf_placement_right">Höger</string>
+    <string name="pdf_placement_top">Överst</string>
+    <string name="pdf_placement_bottom">Nederst</string>
+    <string name="pdf_placement_first">Första sidan</string>
+    <string name="pdf_placement_last">Sista sidan</string>
+    <string name="pdf_placement_all">Alla sidor</string>
+    <string name="pdf_placement_reset">Återställ tidigare layout</string>
+    <string name="pdf_placement_save">Spara</string>
+    <string name="pdf_placement_cancel">Avbryt</string>
+    <string name="pdf_placement_customize">Anpassa placering och synlighet</string>
+</resources>

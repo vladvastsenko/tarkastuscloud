@@ -1,0 +1,17 @@
+<resources>
+    <string name="pdf_placement_defaults">Standaard PDF-indeling</string>
+    <string name="pdf_placement_report">PDF-indeling voor dit rapport</string>
+    <string name="pdf_placement_inherit">Standaardinstellingen gebruiken</string>
+    <string name="pdf_placement_show">Tonen in PDF</string>
+    <string name="pdf_placement_left">Links</string>
+    <string name="pdf_placement_right">Rechts</string>
+    <string name="pdf_placement_top">Boven</string>
+    <string name="pdf_placement_bottom">Onder</string>
+    <string name="pdf_placement_first">Eerste pagina</string>
+    <string name="pdf_placement_last">Laatste pagina</string>
+    <string name="pdf_placement_all">Alle pagina’s</string>
+    <string name="pdf_placement_reset">Vorige indeling herstellen</string>
+    <string name="pdf_placement_save">Opslaan</string>
+    <string name="pdf_placement_cancel">Annuleren</string>
+    <string name="pdf_placement_customize">Plaatsing en zichtbaarheid aanpassen</string>
+</resources>

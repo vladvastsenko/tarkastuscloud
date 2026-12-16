@@ -1,0 +1,17 @@
+<resources>
+    <string name="pdf_placement_defaults">Numatytasis PDF išdėstymas</string>
+    <string name="pdf_placement_report">Šios ataskaitos PDF išdėstymas</string>
+    <string name="pdf_placement_inherit">Naudoti numatytuosius nustatymus</string>
+    <string name="pdf_placement_show">Rodyti PDF faile</string>
+    <string name="pdf_placement_left">Kairėje</string>
+    <string name="pdf_placement_right">Dešinėje</string>
+    <string name="pdf_placement_top">Viršuje</string>
+    <string name="pdf_placement_bottom">Apačioje</string>
+    <string name="pdf_placement_first">Pirmas puslapis</string>
+    <string name="pdf_placement_last">Paskutinis puslapis</string>
+    <string name="pdf_placement_all">Visi puslapiai</string>
+    <string name="pdf_placement_reset">Atkurti ankstesnį išdėstymą</string>
+    <string name="pdf_placement_save">Išsaugoti</string>
+    <string name="pdf_placement_cancel">Atšaukti</string>
+    <string name="pdf_placement_customize">Tinkinti vietą ir matomumą</string>
+</resources>
