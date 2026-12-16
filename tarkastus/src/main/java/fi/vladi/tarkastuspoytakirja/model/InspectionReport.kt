@@ -105,7 +105,8 @@ data class ReportPhoto(
     val filePath: String,
     val caption: String = "",
     val annotatedPath: String = "",
-    val category: String = ""
+    val category: String = "",
+    val planPin: fi.vladi.tarkastuspoytakirja.plans.PlanPin? = null
 )
 
 @Serializable

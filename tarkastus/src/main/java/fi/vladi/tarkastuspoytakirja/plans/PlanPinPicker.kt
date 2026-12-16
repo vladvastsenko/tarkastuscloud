@@ -66,29 +66,55 @@ private fun pinLabels(language: String): Pair<String, String> = when(language.su
 }
 
 @Composable
-fun PlanPinButton(reportId: String, number: Int, pin: PlanPin?, pages: List<ReportPlanPage>,
-    allPins: List<NumberedPlanPin>, onChange: (PlanPin?) -> Unit) {
+fun PlanPinButton(
+    reportId: String, number: Int, pin: PlanPin?, pages: List<ReportPlanPage>,
+    allPins: List<NumberedPlanPin>, photoNumber: Int? = null, semanticTag: String = "",
+    onNoPlan: (() -> Unit)? = null, onOpen: (() -> Unit)? = null, onChange: (PlanPin?) -> Unit
+) {
     val available = pages.filter { it.valid() }.distinctBy { it.snapshotName }
-    if (available.isEmpty()) return
     val context = LocalContext.current
     val requestWork = fi.vladi.tarkastuspoytakirja.LocalRequestWork.current
     val language = AppLanguage.selected(context)
     val words = pinLabels(language)
-    val current = pin?.takeIf { saved -> available.any { it.snapshotName == saved.snapshotName } }
-    var open by remember { mutableStateOf(false) }
+    val targetName = if (photoNumber == null) words.first else words.first + " · " +
+        androidx.compose.ui.res.stringResource(fi.vladi.tarkastuspoytakirja.R.string.ui_photos)
+    val label = photoNumber?.let { "$number.$it" } ?: number.toString()
+    val tag = if (semanticTag.isEmpty()) Modifier else Modifier.testTag(semanticTag)
+    if (available.isEmpty()) {
+        if (onNoPlan != null) OutlinedButton(onClick = { if (requestWork()) onNoPlan() },
+            modifier = Modifier.fillMaxWidth().then(tag)) { Text("$targetName · " + planLabels(language).add) }
+        return
+    }
+    val current = pin?.takeIf { saved -> saved.valid() && available.any { it.snapshotName == saved.snapshotName && it.page == saved.page } }
+    var open by remember(reportId, semanticTag) { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedButton(onClick = { if (requestWork()) open = true }, modifier = Modifier.weight(1f)) {
-            Text(if (current == null) words.first else "#$number · ${current.title} · ${current.page + 1}")
+        OutlinedButton(onClick = { if (requestWork()) { if (onOpen == null) open = true else onOpen() } },
+            modifier = Modifier.weight(1f).then(tag)) {
+            Text(if (current == null) targetName else "#$label · ${current.title} · ${current.page + 1}")
         }
         if (current != null) TextButton(onClick = { if (requestWork()) onChange(null) }) { Text(FollowUpLabels.text("clear", language)) }
     }
-    if (open) PinPicker(reportId, number, current, available, allPins, onBack = { open = false },
-        onSave = { updated -> onChange(updated); open = false })
+    if (open) PinPicker(reportId, number, current, available, allPins, photoNumber, targetName,
+        onBack = { open = false }, onSave = { updated -> onChange(updated); open = false })
+}
+
+@Composable
+internal fun PlanPinEditorDialog(
+    reportId: String, number: Int, pin: PlanPin?, pages: List<ReportPlanPage>,
+    allPins: List<NumberedPlanPin>, photoNumber: Int?, onBack: () -> Unit, onSave: (PlanPin) -> Unit
+) {
+    val context = LocalContext.current
+    val name = pinLabels(AppLanguage.selected(context)).first
+    val targetName = if (photoNumber == null) name else name + " · " +
+        androidx.compose.ui.res.stringResource(fi.vladi.tarkastuspoytakirja.R.string.ui_photos)
+    val existing = pin?.takeIf { saved -> saved.valid() && pages.any { it.snapshotName == saved.snapshotName && it.page == saved.page } }
+    PinPicker(reportId, number, existing, pages, allPins, photoNumber, targetName, onBack, onSave)
 }
 
 @Composable
 private fun PinPicker(reportId: String, number: Int, original: PlanPin?, pages: List<ReportPlanPage>,
-    allPins: List<NumberedPlanPin>, onBack: () -> Unit, onSave: (PlanPin) -> Unit) {
+    allPins: List<NumberedPlanPin>, photoNumber: Int?, targetName: String,
+    onBack: () -> Unit, onSave: (PlanPin) -> Unit) {
     val context = LocalContext.current
     val language = AppLanguage.selected(context)
     val labels = planLabels(language)
@@ -96,16 +122,26 @@ private fun PinPicker(reportId: String, number: Int, original: PlanPin?, pages: 
     val requestWork = fi.vladi.tarkastuspoytakirja.LocalRequestWork.current
     var selected by remember { mutableStateOf(pages.firstOrNull { it.snapshotName == original?.snapshotName } ?: pages.first()) }
     var point by remember { mutableStateOf(original?.let { Offset(it.x, it.y) }) }
-    val result by produceState<Result<Bitmap>?>(null, reportId, selected.snapshotName, selected.annotatedSnapshotName) {
-        value = null
-        value = withContext(Dispatchers.IO) { runCatching { checkNotNull(PlanPinStore.loadDisplay(context, reportId, selected)) } }
-    }
     Dialog(onDismissRequest = onBack, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        // Load in the visible dialog's composition. Each page owns a fresh state;
+        // a superseded request cannot publish into the next page or marker.
+        val requestedPage = selected
+        var loadedBitmap by remember(reportId, requestedPage) { mutableStateOf<Bitmap?>(null) }
+        var loadFailed by remember(reportId, requestedPage) { mutableStateOf(false) }
+        LaunchedEffect(reportId, requestedPage) {
+            val decoded = kotlinx.coroutines.withTimeoutOrNull(12000) {
+                withContext(Dispatchers.IO) {
+                    runCatching { PlanPinStore.loadDisplay(context, reportId, requestedPage) }.getOrNull()
+                }
+            }
+            loadedBitmap = decoded
+            loadFailed = decoded == null
+        }
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = onBack) { Text("← " + labels.back) }
-                    Text(words.first + " #$number", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    Text(targetName + " #" + (photoNumber?.let { "$number.$it" } ?: number.toString()), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 }
                 var menu by remember { mutableStateOf(false) }
                 Box {
@@ -124,7 +160,7 @@ private fun PinPicker(reportId: String, number: Int, original: PlanPin?, pages: 
                         }
                     }
                 }
-                val bitmap = result?.getOrNull()
+                val bitmap = loadedBitmap
                 Button(onClick = {
                     if (!requestWork()) return@Button
                     val position = point ?: return@Button
@@ -132,16 +168,20 @@ private fun PinPicker(reportId: String, number: Int, original: PlanPin?, pages: 
                     if (pin.valid()) onSave(pin)
                 }, modifier = Modifier.fillMaxWidth().testTag("plan-pin-save"), enabled = bitmap != null && point != null) { Text(labels.save) }
                 if (bitmap != null) {
-                    val otherPins = allPins.filter { it.number != number && it.pin.snapshotName == selected.snapshotName && it.pin.valid() }
+                    val otherPins = allPins.filter { !it.sameTarget(number, photoNumber) && it.pin.snapshotName == selected.snapshotName && it.pin.valid() }
                     val current = point?.let {
-                        NumberedPlanPin(number, selected.pin(it.x, it.y), allPins.firstOrNull { marker -> marker.number == number }?.status.orEmpty())
+                        NumberedPlanPin(number, selected.pin(it.x, it.y), allPins.firstOrNull { marker -> marker.sameTarget(number, photoNumber) }?.status.orEmpty(), photoNumber = photoNumber)
                     }
                     Text(words.second, style = MaterialTheme.typography.bodySmall)
                     key(selected.snapshotName) {
                         PlanPinCanvas(bitmap, otherPins + listOfNotNull(current), Modifier.weight(1f).testTag("plan-pin-canvas")) { x, y -> point = Offset(x, y) }
                     }
                 } else Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    if (result?.isFailure == true) Text(labels.error) else CircularProgressIndicator()
+                    if (loadFailed) Text(labels.error)
+                    else LinearProgressIndicator(
+                        progress = { 0f },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
+                    )
                 }
 
             }
@@ -184,7 +224,10 @@ internal fun PlanPinCanvas(bitmap: Bitmap, pins: List<NumberedPlanPin>, modifier
                     val center = Offset(size.width * marker.pin.x, size.height * marker.pin.y)
                     drawCircle(Color.White, radius + 1.5.dp.toPx() / zoom, center)
                     drawCircle(Color(PlanPinStore.color(marker.status)), radius, center)
-                    drawIntoCanvas { canvas -> canvas.nativeCanvas.drawText(marker.number.toString(), center.x,
+                    paint.textSize = radius
+                    val measured = paint.measureText(marker.label)
+                    if (measured > 1.7f * radius) paint.textSize *= 1.7f * radius / measured
+                    drawIntoCanvas { canvas -> canvas.nativeCanvas.drawText(marker.label, center.x,
                         center.y - (paint.ascent() + paint.descent()) / 2f, paint) }
                 }
             }
@@ -193,7 +236,7 @@ internal fun PlanPinCanvas(bitmap: Bitmap, pins: List<NumberedPlanPin>, modifier
 }
 
 @Composable
-fun ReportPlanOverview(reportId: String, pins: List<NumberedPlanPin>, pages: List<ReportPlanPage>, onSelect: (Int) -> Unit) {
+fun ReportPlanOverview(reportId: String, pins: List<NumberedPlanPin>, pages: List<ReportPlanPage>, onSelect: (NumberedPlanPin) -> Unit) {
     val valid = pins.filter { it.pin.valid() }
     if (valid.isEmpty()) return
     val context = LocalContext.current
@@ -249,7 +292,7 @@ fun ReportPlanOverview(reportId: String, pins: List<NumberedPlanPin>, pages: Lis
                                 val threshold = maxOf(image.width, image.height) * 0.06f
                                 if (dx * dx + dy * dy <= threshold * threshold) {
                                     open = false
-                                    onSelect(closest.number)
+                                    onSelect(closest)
                                 }
                             }
                         }
@@ -258,8 +301,8 @@ fun ReportPlanOverview(reportId: String, pins: List<NumberedPlanPin>, pages: Lis
                     }
                     Column(Modifier.heightIn(max = 160.dp).verticalScroll(rememberScrollState())) {
                         group.forEach { marker ->
-                            TextButton(onClick = { open = false; onSelect(marker.number) }, modifier = Modifier.fillMaxWidth()) {
-                                Text(listOf("#${marker.number}", FollowUpLabels.value(marker.status, language), marker.description)
+                            TextButton(onClick = { open = false; onSelect(marker) }, modifier = Modifier.fillMaxWidth()) {
+                                Text(listOf("#${marker.label}", FollowUpLabels.value(marker.status, language), marker.description)
                                     .filter { it.isNotBlank() }.joinToString(" · "))
                             }
                         }

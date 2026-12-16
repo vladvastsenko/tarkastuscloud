@@ -5,6 +5,8 @@ import fi.vladi.tarkastuspoytakirja.model.MeasurementLabels
 import fi.vladi.tarkastuspoytakirja.model.ChecklistLabels
 import fi.vladi.tarkastuspoytakirja.model.FollowUpLabels
 import fi.vladi.tarkastuspoytakirja.plans.selectedPlanPages
+import fi.vladi.tarkastuspoytakirja.plans.numberedPlanPins
+import fi.vladi.tarkastuspoytakirja.plans.NumberedPlanPin
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -246,16 +248,19 @@ object ReportPdfGenerator {
         }
         val selectedPages = report.selectedPlanPages()
         val selectedNames = selectedPages.map { it.snapshotName }.toSet()
-        val filledObservations = report.observations.filter {
+        val markers = report.numberedPlanPins(selectedPages)
+        val byObservation = markers.groupBy { it.number }
+        val filledObservations = report.observations.withIndex().filter { (_, it) ->
             it.location.isNotBlank() || it.description.isNotBlank() || it.recommendedAction.isNotBlank() || it.photos.isNotEmpty() ||
                 it.status.isNotBlank() || it.priority.isNotBlank() || it.responsiblePerson.isNotBlank() ||
                 it.remediationDeadline.isNotBlank() || it.reinspectionDate.isNotBlank() || it.planPin?.let { pin -> pin.valid() && pin.snapshotName in selectedNames } == true
         }
         if (filledObservations.isNotEmpty()) {
             if (!freeform) writer.section("TARKASTUSKOHTEET")
-            filledObservations.forEach { observation ->
-                val markerNumber = if (observation.planPin?.let { it.valid() && it.snapshotName in selectedNames } == true) report.observations.indexOfFirst { it.id == observation.id } + 1 else null
-                writer.observation(observation, freeform, markerNumber)
+            filledObservations.forEach { (index, observation) ->
+                val itemMarkers = byObservation[index + 1].orEmpty()
+                writer.observation(observation, freeform, itemMarkers.firstOrNull { it.photoId == null },
+                    itemMarkers.mapNotNull { marker -> marker.photoId?.let { it to marker } }.toMap())
             }
         }
         if (!freeform && report.summary.isNotBlank()) {
@@ -276,11 +281,6 @@ object ReportPdfGenerator {
             }
             if (!freeform) writer.labeledField("Tarkastuspäivä", report.inspectionDate)
             writer.signature(signature, signatureImagePath)
-        }
-        val markers = report.observations.mapIndexedNotNull { index, observation ->
-            observation.planPin?.takeIf { it.valid() && it.snapshotName in selectedNames }?.let {
-                fi.vladi.tarkastuspoytakirja.plans.NumberedPlanPin(index + 1, it, observation.status, observation.description)
-            }
         }
         val byPage = markers.groupBy { it.pin.snapshotName }
         selectedPages.forEach { attachment ->
@@ -471,10 +471,13 @@ object ReportPdfGenerator {
             spacer(8f)
         }
 
-        fun observation(observation: InspectionObservation, freeform: Boolean = false, markerNumber: Int? = null) {
-            if (markerNumber != null) {
+        fun observation(
+            observation: InspectionObservation, freeform: Boolean = false,
+            itemMarker: NumberedPlanPin? = null, photoMarkers: Map<String, NumberedPlanPin> = emptyMap()
+        ) {
+            if (itemMarker != null) {
                 ensureSpace(40f)
-                drawWrapped("#$markerNumber · ${observation.planPin?.title.orEmpty()} (${(observation.planPin?.page ?: 0) + 1})", boldPaint, 14f)
+                drawWrapped("#${itemMarker.label} · ${itemMarker.pin.title} (${itemMarker.pin.page + 1})", boldPaint, 14f)
             }
             highlightedField("Tila / sijainti", observation.location)
             if (freeform) {
@@ -511,7 +514,7 @@ object ReportPdfGenerator {
                         continue
                     }
                     val pagePhotos = photos.subList(photoIndex, photoIndex + batch.count)
-                    drawPhotoGrid(pagePhotos, batch.cellHeight, photoLayout.columns)
+                    drawPhotoGrid(pagePhotos, batch.cellHeight, photoLayout.columns, photoMarkers)
                     photosOnPage += batch.count
                     photoIndex += batch.count
                     if (photoIndex < photos.size) nextPage()
@@ -521,7 +524,7 @@ object ReportPdfGenerator {
             spacer(8f)
         }
 
-        private fun drawPhotoGrid(photos: List<ReportPhoto>, cellHeight: Float, columns: Int) {
+        private fun drawPhotoGrid(photos: List<ReportPhoto>, cellHeight: Float, columns: Int, markers: Map<String, NumberedPlanPin>) {
             val rows = (photos.size + columns - 1) / columns
             val horizontalGap = photoGap
             val verticalGap = photoGap
@@ -531,13 +534,14 @@ object ReportPdfGenerator {
                 val column = index % columns
                 val left = photoMargin + column * (cellWidth + horizontalGap)
                 val top = y + row * (cellHeight + verticalGap)
-                drawObservationPhoto(photo, left, top, cellWidth, cellHeight)
+                drawObservationPhoto(photo, markers[photo.id], left, top, cellWidth, cellHeight)
             }
             y += rows * cellHeight + (rows - 1).coerceAtLeast(0) * verticalGap + 10f
         }
 
-        private fun drawObservationPhoto(photo: ReportPhoto, left: Float, top: Float, width: Float, height: Float) {
-            val captionHeight = if (photo.caption.isBlank()) 0f else 22f
+        private fun drawObservationPhoto(photo: ReportPhoto, marker: NumberedPlanPin?, left: Float, top: Float, width: Float, height: Float) {
+            // Keep the original caption's two lines; add a separate reference line only for a marked photo.
+            val captionHeight = (if (photo.caption.isBlank()) 0f else 22f) + (if (marker == null) 0f else 10f)
             val imageRect = RectF(left, top, left + width, top + height - captionHeight)
             val annotatedPath = photo.annotatedPath.takeIf { it.isNotBlank() && File(it).exists() }
             val displayPath = annotatedPath ?: photo.filePath
@@ -556,6 +560,10 @@ object ReportPdfGenerator {
                 photoQuality.drawPhoto(page.canvas, bitmap, destination, imagePaint, displayPath,
                     scaledPagePhotos, hasMarkup = annotatedPath != null)
                 } finally { bitmap.recycle() }
+            }
+            if (marker != null) {
+                val referencePaint = Paint(boldPaint).apply { textSize = 8.5f }
+                page.canvas.drawText("#${marker.label}", left, top + height - captionHeight + 8f, referencePaint)
             }
             if (photo.caption.isNotBlank()) {
                 val captionPaint = Paint(bodyPaint).apply { textSize = 8.5f }
@@ -691,7 +699,10 @@ object ReportPdfGenerator {
                     page.canvas.drawCircle(x, yy, 10.5f, dot)
                     dot.color = fi.vladi.tarkastuspoytakirja.plans.PlanPinStore.color(marker.status)
                     page.canvas.drawCircle(x, yy, 9f, dot)
-                    page.canvas.drawText(marker.number.toString(), x, yy - (text.ascent() + text.descent()) / 2f, text)
+                    text.textSize = 9f
+                    val measured = text.measureText(marker.label)
+                    if (measured > 15f) text.textSize *= 15f / measured
+                    page.canvas.drawText(marker.label, x, yy - (text.ascent() + text.descent()) / 2f, text)
                 }
                 y += height + 12f
             }
@@ -700,7 +711,7 @@ object ReportPdfGenerator {
             }
             pins.forEach { marker ->
                 val status = FollowUpLabels.value(marker.status, language)
-                drawWrapped(listOf("#${marker.number}", status, marker.description).filter { it.isNotBlank() }.joinToString(" · "), bodyPaint, 14f)
+                drawWrapped(listOf("#${marker.label}", status, marker.description).filter { it.isNotBlank() }.joinToString(" · "), bodyPaint, 14f)
             }
         }
 
