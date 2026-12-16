@@ -49,6 +49,24 @@ class BackupRoundTripTest {
     }
 
 
+    @Test fun localZipDoesNotWriteWhenPremiumWasLostWhileCreatingIt() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val target = File.createTempFile("existing-local-backup", ".zip", context.cacheDir)
+        try {
+            target.writeText("previous file")
+            val uri = android.net.Uri.fromFile(target)
+            var accessChecks = 0
+            val denied = runCatching { CloudBackupManager.backupToDocument(context, uri) { ++accessChecks == 1 } }
+            assertEquals("Premium required", denied.exceptionOrNull()?.message)
+            assertEquals(2, accessChecks)
+            assertEquals("previous file", target.readText())
+            val exportDenied = runCatching { CloudBackupManager.exportRetainedCopy(context, "unused", uri) { false } }
+            assertEquals("Premium required", exportDenied.exceptionOrNull()?.message)
+        } finally {
+            target.delete()
+        }
+    }
+
     @Test fun managerExportsRetainedCopyAndRestoresThroughContentResolver() {
         val context = org.robolectric.RuntimeEnvironment.getApplication()
         val root = context.filesDir
@@ -57,7 +75,7 @@ class BackupRoundTripTest {
         try {
             marker.writeText("original")
             val originalZip = File(base,"original.zip")
-            CloudBackupManager.backupToDocument(context, android.net.Uri.fromFile(originalZip))
+            CloudBackupManager.backupToDocument(context, android.net.Uri.fromFile(originalZip)) { true }
             marker.writeText("before restore")
             val existing = CloudBackupManager.retainedCopies(context).map { it.name }.toSet()
             CloudBackupManager.restoreFromUri(context, android.net.Uri.fromFile(originalZip))
@@ -65,7 +83,7 @@ class BackupRoundTripTest {
             val retained = CloudBackupManager.retainedCopies(context).single { it.name !in existing }
             assertEquals("before restore",File(retained,marker.name).readText())
             val exported = File(base,"retained.zip")
-            CloudBackupManager.exportRetainedCopy(context,retained.name,android.net.Uri.fromFile(exported))
+            CloudBackupManager.exportRetainedCopy(context,retained.name,android.net.Uri.fromFile(exported)) { true }
             assertTrue(exported.length() > 0)
             CloudBackupManager.restoreFromUri(context,android.net.Uri.fromFile(exported))
             assertEquals("before restore",marker.readText())

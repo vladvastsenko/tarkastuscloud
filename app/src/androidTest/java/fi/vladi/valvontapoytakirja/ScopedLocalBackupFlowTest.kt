@@ -14,15 +14,19 @@ import org.junit.runner.RunWith
 class ScopedLocalBackupFlowTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    @Test fun freeKeepsFullLocalBackupButGroupedCopyRequiresPremium() {
+    @Test fun fullAndGroupedLocalBackupBothRequirePremium() {
         val paid = mutableStateOf(false)
         val full = localBackupLabels(fi.vladi.tarkastuspoytakirja.AppLanguage.selected(compose.activity))[1]
         compose.setContent { MaterialTheme { LocalBackupScreen(onBack = {}, paidAccess = { paid.value }) } }
-        compose.onNodeWithText(full).assertIsEnabled()
+        compose.onNodeWithText(full).assertDoesNotExist()
         compose.onNodeWithTag("scoped-local-backup").assertDoesNotExist()
         compose.runOnIdle { paid.value = true }
         compose.onNodeWithText(full).assertIsEnabled()
         compose.onNodeWithTag("scoped-local-backup").performScrollTo().assertIsEnabled().performClick()
         compose.onNodeWithTag("scoped-backup-confirm").assertIsNotEnabled()
+        compose.runOnIdle { paid.value = false }
+        compose.onNodeWithText(full).assertDoesNotExist()
+        compose.onNodeWithTag("scoped-local-backup").assertDoesNotExist()
+        compose.onNodeWithTag("scoped-backup-confirm").assertDoesNotExist()
     }
 }

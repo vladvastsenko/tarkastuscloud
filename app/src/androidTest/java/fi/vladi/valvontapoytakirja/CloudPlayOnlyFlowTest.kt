@@ -18,6 +18,60 @@ import org.junit.runner.RunWith
 class CloudPlayOnlyFlowTest {
     @get:Rule val compose = createEmptyComposeRule()
 
+    @Test fun inspectorSettingsExposePdfOnFirstScreenAndBackupIsPremiumFromMainSettings() {
+        assumeTrue(BuildConfig.CLOUD_DEVELOPER_TEST && !BuildConfig.OFFLINE_PREVIEW)
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val language = context.getSharedPreferences("tarkastus_cloud_language", Context.MODE_PRIVATE)
+        val guide = context.getSharedPreferences("tarkastus_guide_reminder", Context.MODE_PRIVATE)
+        val previousLanguage = language.getString("ui_language", null)
+        val previousGuide = guide.getBoolean("acknowledged", false)
+        val repository = fi.vladi.valvontapoytakirja.data.ReportRepository(context)
+        val before = repository.loadSettings()
+        val local = localBackupLabels("en")
+        AppLanguage.save(context, "en")
+        GuideReminderPreferences.acknowledge(context)
+        PremiumAccess.setDeveloperFree(true)
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                compose.waitUntil(20_000) {
+                    compose.onAllNodesWithTag("suite-management").fetchSemanticsNodes().isNotEmpty()
+                }
+                compose.onNodeWithTag("suite-management").performClick()
+                compose.onNodeWithText(local[0]).assertDoesNotExist()
+                compose.onNodeWithText("Shared settings").performScrollTo().performClick()
+                compose.onNodeWithText(local[0]).assertDoesNotExist()
+                // No scrolling past contact fields, signature or logo.
+                compose.onNodeWithTag("pdf-placement-button").assertIsDisplayed().assertIsEnabled().performClick()
+                val customize = compose.onNodeWithTag("pdf-placement-customize")
+                if (before.pdfPlacement?.details?.containsKey(fi.vladi.tarkastuspoytakirja.model.PdfDetail.INSPECTOR) != true) {
+                    customize.performClick()
+                }
+                compose.onNodeWithTag("pdf-placement-show").performClick()
+                compose.onNodeWithTag("pdf-placement-save").performClick()
+                compose.runOnIdle {
+                    val field = fi.vladi.tarkastuspoytakirja.model.PdfDetail.INSPECTOR
+                    val original = before.pdfPlacement?.get(field)?.visible ?: true
+                    assertEquals(!original, requireNotNull(repository.loadSettings().pdfPlacement)[field].visible)
+                }
+                compose.onNodeWithText("← Back").performClick()
+                compose.onNodeWithText("Premium").performScrollTo().performClick()
+                compose.onNodeWithText("Premium").performScrollTo().performClick()
+                compose.onNodeWithText("Back").performScrollTo().performClick()
+                compose.onNodeWithText(local[0]).performScrollTo().performClick()
+                compose.onNodeWithText(local[1]).assertIsEnabled()
+                compose.onNodeWithText("Back").performScrollTo().performClick()
+                compose.onNodeWithText("Shared settings").performScrollTo().performClick()
+                compose.onNodeWithText(local[0]).assertDoesNotExist()
+            }
+        } finally {
+            repository.saveSettings(before)
+            PremiumAccess.setDeveloperFree(false)
+            if (previousLanguage == null) language.edit().remove("ui_language").commit()
+            else language.edit().putString("ui_language", previousLanguage).commit()
+            guide.edit().putBoolean("acknowledged", previousGuide).commit()
+        }
+    }
+
     @Test fun noRegistrationPrivateFreeAndPremiumAndDriveAreRealSettingsRoutes() {
         assumeTrue(BuildConfig.CLOUD_DEVELOPER_TEST && !BuildConfig.OFFLINE_PREVIEW)
         val context = InstrumentationRegistry.getInstrumentation().targetContext

@@ -61,8 +61,7 @@ fun SettingsScreen(
     onPickLogo: ((String) -> Unit) -> Unit,
     onPickSignature: ((String) -> Unit) -> Unit,
     onBack: () -> Unit,
-    privacySettings: @Composable () -> Unit = {},
-    localBackup: @Composable () -> Unit = {}
+    privacySettings: @Composable () -> Unit = {}
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val requestWork = fi.vladi.tarkastuspoytakirja.LocalRequestWork.current
@@ -84,7 +83,9 @@ fun SettingsScreen(
         }
 
         privacySettings()
-        localBackup()
+        fi.vladi.tarkastuspoytakirja.PdfPlacementButton(settings.pdfPlacement, enabled = personalDraft == null && editable) {
+            if (requestWork()) onSettingsChange(settings.copy(pdfPlacement = it))
+        }
         SettingsSection(stringResource(R.string.settings_personal))
         val shownPersonal = personalDraft ?: settings
         if (personalDraft == null) {
@@ -228,9 +229,6 @@ fun SettingsScreen(
             }
         }
 
-        fi.vladi.tarkastuspoytakirja.PdfPlacementButton(settings.pdfPlacement, enabled = personalDraft == null && editable) {
-            if (requestWork()) onSettingsChange(settings.copy(pdfPlacement = it))
-        }
         SettingsSection(stringResource(R.string.inspector_profiles))
         inspectors.forEach { inspector ->
             Card(modifier = Modifier.fillMaxWidth().clickable { editingInspector = inspector }) {

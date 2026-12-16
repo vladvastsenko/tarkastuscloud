@@ -256,6 +256,10 @@ private fun UnifiedLauncher(consent: AdConsentManager?) {
     var showSharedSettings by rememberSaveable { mutableStateOf(false) }
     var showManagement by rememberSaveable { mutableStateOf(false) }
     var showCloudBackup by rememberSaveable { mutableStateOf(false) }
+    val localBackupEntitled = premium.localWorkEntitled()
+    LaunchedEffect(localBackupEntitled) {
+        if (!localBackupEntitled) showLocalBackup = false
+    }
     val driveEntitled = premium.active && work.validated && PremiumAccess.canUseDrive()
     var showUserGuide by rememberSaveable { mutableStateOf(false) }
 
@@ -291,7 +295,7 @@ private fun UnifiedLauncher(consent: AdConsentManager?) {
         }
     }
     Box(Modifier.weight(1f).fillMaxWidth()) {
-    if (showLocalBackup) {
+    if (showLocalBackup && localBackupEntitled) {
         LocalBackupScreen(onBack = { showLocalBackup = false }, paidAccess = premium::localWorkEntitled)
     } else if (showPremium) {
         PremiumManagementScreen(premium, onBack = closePremium,
@@ -313,7 +317,7 @@ private fun UnifiedLauncher(consent: AdConsentManager?) {
             if ((pdfAdsEnabled)) CloudAdMobBanner()
         }
     } else if (showSharedSettings) {
-        SharedSettingsApp(onBack = { showSharedSettings = false }, onLocalBackup = { showLocalBackup = true })
+        SharedSettingsApp(onBack = { showSharedSettings = false })
     } else if (showManagement) {
         Column(modifier = Modifier.fillMaxSize()) {
             Box(modifier = Modifier.weight(1f)) {
@@ -321,6 +325,8 @@ private fun UnifiedLauncher(consent: AdConsentManager?) {
             onSettings = {
                 showSharedSettings = true
             },
+            localBackupAvailable = localBackupEntitled,
+            onLocalBackup = { if (premium.localWorkEntitled()) showLocalBackup = true },
             onCloudBackup = { if (driveEntitled && hasValidatedWorkConnection(context)) showCloudBackup = true else showPremium = true },
             onPremium = { showPremium = true },
             onUserGuide = { showUserGuide = true },
@@ -393,6 +399,8 @@ private fun CloudAdMobBanner() {
 @Composable
 private fun ManagementScreen(
     onSettings: () -> Unit,
+    localBackupAvailable: Boolean,
+    onLocalBackup: () -> Unit,
     onCloudBackup: () -> Unit,
     onPremium: () -> Unit,
     onUserGuide: () -> Unit,
@@ -423,6 +431,9 @@ private fun ManagementScreen(
         if (!BuildConfig.OFFLINE_PREVIEW) BiometricSettingsControl()
         SuiteCloudMenuCard(stringResource(R.string.shared_settings), SuiteCloudSymbol.Settings, onSettings)
         SuiteCloudMenuCard(stringResource(R.string.user_guide_title), SuiteCloudSymbol.Guide, onUserGuide)
+        if (localBackupAvailable) {
+            SuiteCloudMenuCard(localBackupLabels(AppLanguage.selected(context))[0], SuiteCloudSymbol.Backup, onLocalBackup)
+        }
         SuiteCloudMenuCard(CloudDriveTitle, SuiteCloudSymbol.Drive,
             onClick = onCloudBackup, enabled = !BuildConfig.OFFLINE_PREVIEW)
         OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
@@ -436,7 +447,7 @@ private fun ManagementScreen(
 }
 
 @Composable
-private fun SharedSettingsApp(onBack: () -> Unit, onLocalBackup: () -> Unit) {
+private fun SharedSettingsApp(onBack: () -> Unit) {
     val context = LocalContext.current
     val repository = remember { ReportRepository(context) }
     var appSettings by remember { mutableStateOf(repository.loadSettings()) }
@@ -526,10 +537,7 @@ private fun SharedSettingsApp(onBack: () -> Unit, onLocalBackup: () -> Unit) {
                 pendingSettingsSignature = onImported
                 settingsSignatureLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             },
-            onBack = onBack,
-            localBackup = {
-                SuiteCloudMenuCard(localBackupLabels(AppLanguage.selected(context))[0], SuiteCloudSymbol.Backup, onLocalBackup)
-            }
+            onBack = onBack
         )
 
 }
