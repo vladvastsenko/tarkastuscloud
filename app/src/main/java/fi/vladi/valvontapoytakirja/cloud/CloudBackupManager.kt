@@ -65,21 +65,25 @@ object CloudBackupManager {
                 it.canonicalFile.parentFile == File(context.applicationInfo.dataDir).canonicalFile
         }?.sortedByDescending { it.lastModified() }.orEmpty()
 
-    fun exportRetainedCopy(context: Context, name: String, uri: Uri) {
+    fun exportRetainedCopy(context: Context, name: String, uri: Uri, paidAccess: () -> Boolean) {
         require(!isGoogleDriveZipDestination(uri)) { "Use the Premium Google Drive backup" }
+        check(paidAccess()) { "Premium required" }
         val root = retainedCopies(context).firstOrNull { it.name == name } ?: error("Copy not found")
         val temp = File.createTempFile("retained-", ".zip", context.cacheDir)
         try {
             writeBackupArchive(root, temp, MAX_ENTRIES, MAX_UNPACKED_BYTES)
+            check(paidAccess()) { "Premium required" }
             writeVerifiedBackup(context, temp, uri)
         } finally { temp.delete() }
     }
 
-    fun backupToDocument(context: Context, uri: Uri) {
+    fun backupToDocument(context: Context, uri: Uri, paidAccess: () -> Boolean) {
         require(!isGoogleDriveZipDestination(uri)) { "Use the Premium Google Drive backup" }
+        check(paidAccess()) { "Premium required" }
         val temp = File.createTempFile("local-backup-", ".zip", context.cacheDir)
         try {
             writeArchive(context, temp)
+            check(paidAccess()) { "Premium required" }
             writeVerifiedBackup(context, temp, uri)
         } finally { temp.delete() }
     }
