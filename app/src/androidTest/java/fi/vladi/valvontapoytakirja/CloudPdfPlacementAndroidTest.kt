@@ -97,22 +97,32 @@ class CloudPdfPlacementAndroidTest {
                         assertTrue("CloudNameMarker" in joined)
                         assertEquals(last && certificateVisible, "CloudHiddenCert" in joined)
                         assertEquals(last, "CloudPhoneMarker" in joined)
-                        val name = content.first { "CloudNameMarker" in it.text }
-                        assertTrue(name.bounds.any { it.left > page.width / 2f && it.top < 100f })
-                        if (last) {
-                            val footer = content.first { "CloudLast" in it.text }
-                            assertTrue(footer.bounds.any { it.left < 100f && it.top > 690f })
-                            val raster = Bitmap.createBitmap(page.width, page.height, Bitmap.Config.ARGB_8888)
-                            try {
-                                raster.eraseColor(Color.WHITE)
-                                page.render(raster, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                                // Last-page signature band is above page numbers, aligned right.
+                        // PdfRenderer text boxes can describe merged lines. Check the actual raster
+                        // for placement and keep text extraction for page-scoping assertions.
+                        val raster = Bitmap.createBitmap(page.width, page.height, Bitmap.Config.ARGB_8888)
+                        try {
+                            raster.eraseColor(Color.WHITE)
+                            page.render(raster, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                            fun dark(x: IntRange, y: IntRange) = y.sumOf { row ->
+                                x.count { col ->
+                                    val c = raster.getPixel(col, row)
+                                    Color.red(c) < 100 && Color.green(c) < 100 && Color.blue(c) < 100
+                                }
+                            }
+                            assertTrue("Expected inspector at upper right on page ${index + 1}",
+                                dark(325..553, 20..37) > 20)
+                            if (last) {
+                                assertTrue("Expected footer at lower left on the last page",
+                                    dark(40..109, 789..800) > 20)
+                                assertTrue("Expected signature ink at lower right on the last page",
+                                    dark(460..550, 745..799) > 30)
                                 val pixels = (745..799).flatMap { y -> (460..550).map { x -> raster.getPixel(x, y) } }
-                                assertTrue(pixels.count { Color.red(it) < 70 && Color.green(it) < 70 && Color.blue(it) < 70 } > 30)
-                                assertTrue(pixels.none { Color.red(it) > 185 && Color.red(it) - Color.green(it) > 18 &&
-                                    Color.red(it) - Color.blue(it) > 12 })
-                            } finally { raster.recycle() }
-                        }
+                                assertTrue("Signature must not have a pink background", pixels.none {
+                                    Color.red(it) > 185 && Color.red(it) - Color.green(it) > 18 &&
+                                        Color.red(it) - Color.blue(it) > 12
+                                })
+                            }
+                        } finally { raster.recycle() }
                     }
                 }
             }
