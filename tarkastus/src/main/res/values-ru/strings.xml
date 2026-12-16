@@ -129,4 +129,6 @@
     <string name="pro_document_title">Собственное название документа (необязательно)</string>
     <string name="legacy_pdf_save">Сохранить PDF</string>
     <string name="legacy_pdf_save_message">Сохраните PDF вне приложения, чтобы файл остался после удаления приложения.</string>
+    <string name="report_add_site_fields">Добавить поля объекта</string>
+    <string name="report_site_fields_switch_blocked">В этом отчёте заполнены поля текущего объекта. Чтобы сменить клиента или объект, сначала очистите или удалите эти поля в разделе «Дополнительные поля». Отчёт не изменён.</string>
 </resources>

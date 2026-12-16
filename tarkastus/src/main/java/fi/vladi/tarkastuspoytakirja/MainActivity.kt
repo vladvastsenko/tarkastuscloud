@@ -86,6 +86,7 @@ import fi.vladi.tarkastuspoytakirja.model.AppSettings
 import fi.vladi.tarkastuspoytakirja.model.CustomerProfile
 import fi.vladi.tarkastuspoytakirja.model.CustomerSite
 import fi.vladi.tarkastuspoytakirja.model.CustomReportField
+import fi.vladi.tarkastuspoytakirja.model.SiteFieldSnapshots
 import fi.vladi.tarkastuspoytakirja.model.InspectionObservation
 import fi.vladi.tarkastuspoytakirja.model.InspectorProfile
 import fi.vladi.tarkastuspoytakirja.model.ReportTypes
@@ -659,6 +660,7 @@ private fun EditorScreen(
         )
         return
     }
+    var cannotSwitchSite by remember(report.id) { mutableStateOf(false) }
     val defaultTemplateName = stringResource(R.string.new_template_fallback)
     SuiteCloudPage(spacing = 10.dp) {
         var reportLanguageMenu by remember(report.id) { mutableStateOf(false) }
@@ -745,8 +747,14 @@ private fun EditorScreen(
         ChoiceField(
             label = stringResource(R.string.audit_saved_customer),
             selectedId = report.customerId,
+            semanticTag = "report-customer-picker",
             options = customers.map { it.id to it.name },
-            onSelected = { id ->
+            onSelected = selected@{ id ->
+                if (id == report.customerId) return@selected
+                if (SiteFieldSnapshots.hasFilledSiteFields(report.customFields)) {
+                    cannotSwitchSite = true
+                    return@selected
+                }
                 val customer = customers.firstOrNull { it.id == id }
                 onChange(report.withoutSitePlanPages().copy(
                     customerId = id,
@@ -761,7 +769,7 @@ private fun EditorScreen(
                     clientEmail = customer?.email.orEmpty(),
                     siteName = "",
                     siteAddress = "",
-                    customFields = if (freeform) report.customFields else emptyList()
+                    customFields = SiteFieldSnapshots.independentFields(report.customFields)
                 ))
             }
         )
@@ -775,16 +783,26 @@ private fun EditorScreen(
                 ChoiceField(
                     label = stringResource(R.string.audit_site),
                     selectedId = report.siteId,
+                    semanticTag = "report-site-picker",
                     options = customerSites.map { it.id to (it.name + " — " + it.address) },
-                    onSelected = { id ->
-                        val site = customerSites.firstOrNull { it.id == id }
-                        onChange((if (report.siteId == id) report else report.withoutSitePlanPages()).copy(
+                    onSelected = selected@{ id ->
+                        val site = customerSites.firstOrNull { it.id == id } ?: return@selected
+                        if (id == report.siteId) {
+                            val fields = SiteFieldSnapshots.addMissing(report.customFields, site.fieldDefinitions)
+                            if (fields != report.customFields) onChange(report.copy(customFields = fields))
+                            return@selected
+                        }
+                        if (SiteFieldSnapshots.hasFilledSiteFields(report.customFields)) {
+                            cannotSwitchSite = true
+                            return@selected
+                        }
+                        onChange(report.withoutSitePlanPages().copy(
                             siteId = id,
-                            siteName = site?.name.orEmpty(),
-                            siteAddress = site?.address.orEmpty(),
-                            customFields = if (freeform) report.customFields else site?.fieldDefinitions?.map { definition ->
-                                CustomReportField(label = definition.label, sourceDefinitionId = definition.id)
-                            }.orEmpty()
+                            siteName = site.name,
+                            siteAddress = site.address,
+                            customFields = SiteFieldSnapshots.addMissing(
+                                SiteFieldSnapshots.independentFields(report.customFields), site.fieldDefinitions
+                            )
                         ))
                     }
                 )
@@ -826,29 +844,58 @@ private fun EditorScreen(
 
         }
         SectionTitle(stringResource(R.string.loc_custom_section))
+        val currentSite = sites.firstOrNull {
+            report.siteId.isNotBlank() && it.id == report.siteId && it.customerId == report.customerId
+        }
+        if ((!freeform || report.useSharedSettings) && currentSite != null &&
+            SiteFieldSnapshots.hasMissing(report.customFields, currentSite.fieldDefinitions)) {
+            OutlinedButton(
+                onClick = {
+                    onChange(report.copy(customFields = SiteFieldSnapshots.addMissing(
+                        report.customFields, currentSite.fieldDefinitions
+                    )))
+                },
+                modifier = Modifier.fillMaxWidth().testTag("report-add-site-fields")
+            ) { Text(stringResource(R.string.report_add_site_fields)) }
+        }
+        if (cannotSwitchSite) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { cannotSwitchSite = false },
+                modifier = Modifier.testTag("report-site-switch-blocked"),
+                title = { Text(stringResource(R.string.settings_site_fields)) },
+                text = { Text(stringResource(R.string.report_site_fields_switch_blocked)) },
+                confirmButton = {
+                    TextButton(onClick = { cannotSwitchSite = false }, modifier = Modifier.testTag("report-site-switch-dismiss")) {
+                        Text(stringResource(android.R.string.ok))
+                    }
+                }
+            )
+        }
         Field(stringResource(R.string.loc_pdf_heading), if (report.customFieldsTitle == "OMAT LISÄKENTÄT") stringResource(R.string.audit_custom_fields_title) else report.customFieldsTitle) {
             onChange(report.copy(customFieldsTitle = it))
         }
         report.customFields.forEach { customField ->
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    if (customField.sourceDefinitionId.isBlank()) {
-                        Field(stringResource(R.string.loc_field_title), customField.label) { value ->
+            key(customField.id) {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        if (customField.sourceDefinitionId.isBlank()) {
+                            Field(stringResource(R.string.loc_field_title), customField.label) { value ->
+                                onChange(report.copy(customFields = report.customFields.map {
+                                    if (it.id == customField.id) it.copy(label = value) else it
+                                }))
+                            }
+                        } else {
+                            Text(customField.label, fontWeight = FontWeight.SemiBold)
+                        }
+                        Field(stringResource(R.string.loc_field_content), customField.value, minLines = 3, semanticTag = "report-custom-value-${customField.id}") { value ->
                             onChange(report.copy(customFields = report.customFields.map {
-                                if (it.id == customField.id) it.copy(label = value) else it
+                                if (it.id == customField.id) it.copy(value = value) else it
                             }))
                         }
-                    } else {
-                        Text(customField.label, fontWeight = FontWeight.SemiBold)
+                        TextButton(onClick = {
+                            onChange(report.copy(customFields = report.customFields.filterNot { it.id == customField.id }))
+                        }) { Text(stringResource(R.string.ui_remove_field)) }
                     }
-                    Field(stringResource(R.string.loc_field_content), customField.value, minLines = 3) { value ->
-                        onChange(report.copy(customFields = report.customFields.map {
-                            if (it.id == customField.id) it.copy(value = value) else it
-                        }))
-                    }
-                    TextButton(onClick = {
-                        onChange(report.copy(customFields = report.customFields.filterNot { it.id == customField.id }))
-                    }) { Text(stringResource(R.string.ui_remove_field)) }
                 }
             }
         }
@@ -988,12 +1035,17 @@ private fun ChoiceField(
     label: String,
     selectedId: String,
     options: List<Pair<String, String>>,
+    semanticTag: String? = null,
     onSelected: (String) -> Unit
 ) {
     var expanded by remember(label, selectedId) { mutableStateOf(false) }
     val selectedLabel = options.firstOrNull { it.first == selectedId }?.second ?: stringResource(R.string.audit_choose)
     Column {
-        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth(), enabled = options.isNotEmpty()) {
+        OutlinedButton(
+            onClick = { expanded = true },
+            modifier = Modifier.fillMaxWidth().then(if (semanticTag != null) Modifier.testTag(semanticTag) else Modifier),
+            enabled = options.isNotEmpty()
+        ) {
             Column(Modifier.fillMaxWidth()) {
                 Text(label, style = MaterialTheme.typography.labelSmall)
                 Text(selectedLabel)
@@ -1003,6 +1055,7 @@ private fun ChoiceField(
             options.forEach { option ->
                 DropdownMenuItem(
                     text = { Text(option.second) },
+                    modifier = if (semanticTag != null) Modifier.testTag("$semanticTag-option-${option.first}") else Modifier,
                     onClick = {
                         onSelected(option.first)
                         expanded = false
