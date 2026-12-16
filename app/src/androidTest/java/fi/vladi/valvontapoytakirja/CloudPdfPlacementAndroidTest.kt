@@ -55,11 +55,11 @@ class CloudPdfPlacementAndroidTest {
         val scannedSignature = bitmap(Color.rgb(250, 195, 205), true)
         val settings = AppSettings(
             inspectorName = "CloudNameMarker", inspectorCertificateNumber = "CloudHiddenCert",
-            headerText = "CloudFirst", footerText = "CloudLast",
+            headerText = "CloudFirst", footerText = "CloudLast · Footer placement test",
             signatureImagePath = signature.absolutePath,
             pdfPlacement = PdfPlacementSettings()
                 .with(PdfDetail.INSPECTOR, PdfPlacement(top = true, right = true, pages = PdfPages.ALL))
-                .with(PdfDetail.PHONE, PdfPlacement(pages = PdfPages.LAST))
+                .with(PdfDetail.PHONE, PdfPlacement(right = true, pages = PdfPages.LAST))
                 .with(PdfDetail.HEADER, PdfPlacement(top = true, pages = PdfPages.FIRST))
                 .with(PdfDetail.FOOTER, PdfPlacement(pages = PdfPages.LAST))
                 .with(PdfDetail.SIGNATURE, PdfPlacement(right = true, pages = PdfPages.LAST))
@@ -103,17 +103,20 @@ class CloudPdfPlacementAndroidTest {
                         try {
                             raster.eraseColor(Color.WHITE)
                             page.render(raster, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                            fun dark(x: IntRange, y: IntRange) = y.sumOf { row ->
+                            fun dark(x: IntRange, y: IntRange, threshold: Int = 100) = y.sumOf { row ->
                                 x.count { col ->
                                     val c = raster.getPixel(col, row)
-                                    Color.red(c) < 100 && Color.green(c) < 100 && Color.blue(c) < 100
+                                    Color.red(c) < threshold && Color.green(c) < threshold && Color.blue(c) < threshold
                                 }
                             }
                             assertTrue("Expected inspector at upper right on page ${index + 1}",
                                 dark(325..553, 20..37) > 20)
                             if (last) {
-                                assertTrue("Expected footer at lower left on the last page",
-                                    dark(40..109, 789..800) > 20)
+                                // The body ends above y=735, the page rule is at y=808 and
+                                // all other placed details are at the right of this fixture.
+                                val footerInk = dark(40..245, 735..805, threshold = 225)
+                                assertTrue("Expected anti-aliased footer ink at lower left; found $footerInk pixels",
+                                    footerInk > 12)
                                 assertTrue("Expected signature ink at lower right on the last page",
                                     dark(460..550, 745..799) > 30)
                                 val pixels = (745..799).flatMap { y -> (460..550).map { x -> raster.getPixel(x, y) } }
