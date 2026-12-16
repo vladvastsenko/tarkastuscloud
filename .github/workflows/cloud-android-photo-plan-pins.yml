@@ -31,7 +31,7 @@ jobs:
           api-level: 36
           arch: x86_64
           target: google_apis
-          script: gradle :app:connectedDebugAndroidTest --no-daemon -PofflinePreview=true -PpremiumCheckout=false -PproductionAds=false -Pandroid.testInstrumentationRunnerArguments.class=fi.vladi.valvontapoytakirja.CloudPhotoPlanPinFlowTest,fi.vladi.valvontapoytakirja.Android16PlanUiTest,fi.vladi.valvontapoytakirja.ScopedLocalBackupFlowTest
+          script: bash .github/scripts/check-cloud-photo-plan.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:

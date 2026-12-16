@@ -94,7 +94,7 @@ class CloudPhotoPlanPinFlowTest {
                 }
             } finally { oldPdf.delete() }
             compose.onNodeWithTag("cloud-observation-plan-pin-${emptyItem.id}").assertExists()
-            androidx.test.espresso.Espresso.pressBack()
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
             compose.onNodeWithText(report.documentTitle).performScrollTo().performClick()
             fun mark(tag: String, x: Float) {
                 compose.onNodeWithTag(tag).performScrollTo().performClick()

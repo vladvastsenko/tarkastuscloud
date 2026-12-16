@@ -49,6 +49,7 @@ fun ReportPlanAttachments(
     requestedAdd: Int = 0,
     onChange: (List<ReportPlanPage>) -> Unit
 ) {
+    var handledAddRequest by remember(reportId) { mutableStateOf(0) }
     key(siteId, reportId, root) {
         val context = LocalContext.current
         val requestWork = fi.vladi.tarkastuspoytakirja.LocalRequestWork.current
@@ -73,9 +74,12 @@ fun ReportPlanAttachments(
         var cameraPath by rememberSaveable { mutableStateOf<String?>(null) }
         var title by rememberSaveable { mutableStateOf("") }
         LaunchedEffect(requestedAdd) {
-            if (requestedAdd > 0 && !busy && pendingUri == null) {
-                choose = true
-                failed = false
+            if (requestedAdd > handledAddRequest) {
+                handledAddRequest = requestedAdd
+                if (!busy && pendingUri == null) {
+                    choose = true
+                    failed = false
+                }
             }
         }
 
