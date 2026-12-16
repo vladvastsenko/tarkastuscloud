@@ -39,6 +39,15 @@ fun Context.sharePdf(uri: Uri) {
     startActivity(Intent.createChooser(intent, getString(R.string.share_report)))
 }
 
+/** Safe for PDF operations completing from a background worker. */
+internal fun Context.pdfToast(message: String) {
+    val context = applicationContext
+    val main = android.os.Looper.getMainLooper()
+    val show = { Toast.makeText(context, message, Toast.LENGTH_LONG).show() }
+    if (android.os.Looper.myLooper() == main) show()
+    else android.os.Handler(main).post { show() }
+}
+
 @Composable
 fun LegacyPdfExportDialog(uri: Uri?, onDismiss: () -> Unit) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q || uri == null) return
@@ -62,14 +71,16 @@ internal fun PdfExportDialog(uri: Uri?, suggestedName: String, onDismiss: () -> 
         scope.launch {
             try {
                 val saved = withContext(Dispatchers.IO) { LocalPdfCopy.save(context, uri, suggestedName) }
-                Toast.makeText(context, context.getString(R.string.pdf_local_saved,
-                    "Download/${LocalPdfCopy.FOLDER}/${saved.name}"), Toast.LENGTH_LONG).show()
-                onDismiss()
+                withContext(Dispatchers.Main.immediate) {
+                    context.pdfToast(context.getString(R.string.pdf_local_saved,
+                        "Download/${LocalPdfCopy.FOLDER}/${saved.name}"))
+                    onDismiss()
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
                 android.util.Log.w("PdfArchive", "Could not save an on-device PDF copy", error)
-                Toast.makeText(context, pdfCopyFailureMessage(context), Toast.LENGTH_LONG).show()
+                context.pdfToast(pdfCopyFailureMessage(context))
             } finally {
                 copying = false
             }
@@ -78,7 +89,7 @@ internal fun PdfExportDialog(uri: Uri?, suggestedName: String, onDismiss: () -> 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         awaitingPermission = false
         if (granted) saveLocally()
-        else Toast.makeText(context, context.getString(R.string.pdf_local_permission_denied), Toast.LENGTH_LONG).show()
+        else context.pdfToast(context.getString(R.string.pdf_local_permission_denied))
     }
 
     AlertDialog(

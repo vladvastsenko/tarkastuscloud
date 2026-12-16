@@ -7,7 +7,9 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
+import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.io.File
 
 /**
@@ -95,9 +97,30 @@ object SharedDocumentsArchive {
                 source.inputStream().use { input -> check(input.copyTo(output) == source.length()) }
                 output.fd.sync()
             }
-            Files.createLink(target.toPath(), temporary.toPath())
+            try {
+                Files.createLink(target.toPath(), temporary.toPath())
+            } catch (failure: FileAlreadyExistsException) {
+                throw failure
+            } catch (failure: java.io.IOException) {
+                publishReservedPdf(temporary, target)
+            } catch (failure: UnsupportedOperationException) {
+                publishReservedPdf(temporary, target)
+            }
         } finally {
             temporary.delete()
+        }
+    }
+
+    // Android 8 SELinux can reject hard links even inside this app-owned directory.
+    private fun publishReservedPdf(temporary: File, target: File) {
+        if (!target.createNewFile()) throw FileAlreadyExistsException(target.absolutePath)
+        try {
+            // The reserved path belongs to this copy and replaces only its own placeholder.
+            Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE,
+                StandardCopyOption.REPLACE_EXISTING)
+        } catch (failure: Throwable) {
+            target.delete()
+            throw failure
         }
     }
 

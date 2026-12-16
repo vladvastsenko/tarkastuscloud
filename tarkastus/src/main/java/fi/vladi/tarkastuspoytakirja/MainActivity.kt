@@ -5,6 +5,7 @@ import fi.vladi.tarkastuspoytakirja.SuiteOutlinedButton as OutlinedButton
 import fi.vladi.tarkastuspoytakirja.SuiteButton as Button
 import fi.vladi.tarkastuspoytakirja.pdf.PdfFileNames
 import fi.vladi.tarkastuspoytakirja.storage.PdfExportDialog
+import fi.vladi.tarkastuspoytakirja.storage.pdfToast
 import android.app.Activity
 import android.content.ClipData
 import android.content.Context
@@ -172,8 +173,7 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
                 throw cancelled
             } catch (error: Exception) {
                 android.util.Log.e("TarkastusPdf", "PDF operation failed", error)
-                android.widget.Toast.makeText(context, pdfProgressText(AppLanguage.selected(context)).error,
-                    android.widget.Toast.LENGTH_LONG).show()
+                context.pdfToast(pdfProgressText(AppLanguage.selected(context)).error)
             } finally {
                 pdfBusy = false
             }
@@ -337,9 +337,7 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
                             fi.vladi.tarkastuspoytakirja.pdf.PdfCreationCounter.recordSuccess(context)
                     }
                 }
-                if (archived == null) android.widget.Toast.makeText(context,
-                    fi.vladi.tarkastuspoytakirja.storage.pdfArchiveFailureMessage(context),
-                    android.widget.Toast.LENGTH_LONG).show()
+                if (archived == null) context.pdfToast(fi.vladi.tarkastuspoytakirja.storage.pdfArchiveFailureMessage(context))
                 val uri = archived ?: FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", pdf)
                 deliverPdf(uri, chosen.first())
             }
@@ -476,9 +474,7 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
                             fi.vladi.tarkastuspoytakirja.pdf.PdfCreationCounter.recordSuccess(context)
                         } }
                     }
-                    if (archived == null) android.widget.Toast.makeText(context,
-                        fi.vladi.tarkastuspoytakirja.storage.pdfArchiveFailureMessage(context),
-                        android.widget.Toast.LENGTH_LONG).show()
+                    if (archived == null) context.pdfToast(fi.vladi.tarkastuspoytakirja.storage.pdfArchiveFailureMessage(context))
                     val uri = archived ?: FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", pdf)
                     deliverPdf(uri, latest)
                 }

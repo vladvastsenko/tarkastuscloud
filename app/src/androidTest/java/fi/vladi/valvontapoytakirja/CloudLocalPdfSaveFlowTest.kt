@@ -74,6 +74,7 @@ class CloudLocalPdfSaveFlowTest {
         val previous = language.getString("ui_language", null)
         val name = "Local PDF QA ${System.nanoTime()}"
         val report = InspectionReport(reportType = "inspection", documentTitle = name,
+            customerId = "local-pdf-customer", customerName = "Local PDF Customer", siteId = "local-pdf-site",
             siteName = name, siteAddress = "Address 1", pdfLanguage = "en")
         val file = File(File(context.filesDir, "tarkastus_reports").apply { mkdirs() }, "${report.id}.json")
         val archiveDirectory = if (combined) "Raportit/PDF/Kokonaisraportit" else "Raportit/PDF/Tarkastuspoytakirja"
@@ -93,6 +94,10 @@ class CloudLocalPdfSaveFlowTest {
             if (combined) {
                 val labels = reportCollectionLabels("en")
                 compose.onNodeWithText(labels.bundle).performScrollTo().performClick()
+                compose.onNodeWithTag("report-group-customer").performScrollTo().performClick()
+                compose.onNodeWithTag("report-group-customer-option-id:${report.customerId}").performClick()
+                compose.onNodeWithTag("report-group-site").performScrollTo().performClick()
+                compose.onNodeWithTag("report-group-site-option-id:${report.siteId}").performClick()
                 compose.onNodeWithTag("report-collection-choice-${report.id}").performScrollTo().performTouchInput { click(center) }
                 compose.onNodeWithText(labels.create + " (1)").performScrollTo().performClick()
             } else {
