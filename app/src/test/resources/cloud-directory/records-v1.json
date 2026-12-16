@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "application": "tarkastus.cloud",
+  "inspectors": [
+    {"id":"1ac43050-55a4-4d90-8734-200000000001","name":"Ääni Test","certificateNumber":"000123","phone":"+358 000 000","email":"inspector@example.invalid"}
+  ],
+  "clients": [
+    {"id":"0bc43050-55a4-4d90-8734-200000000001","name":"Клиент тест","businessId":"00123-4","address":"Esimerkkitie 1","postalCode":"00100","city":"Helsinki","contactPerson":"Łukasz","phone":"","email":"customer@example.invalid"}
+  ],
+  "sites": [
+    {"id":"2dc43050-55a4-4d90-8734-200000000001","clientId":"0bc43050-55a4-4d90-8734-200000000001","name":"Квартира","address":"A 1","fieldDefinitions":[{"id":"3ec43050-55a4-4d90-8734-200000000001","label":"Kerros"},{"id":"3ec43050-55a4-4d90-8734-200000000002","label":"Huone"}]},
+    {"id":"2dc43050-55a4-4d90-8734-200000000002","clientId":"0bc43050-55a4-4d90-8734-200000000001","name":"Квартира","address":"A 2","fieldDefinitions":[]}
+  ]
+}

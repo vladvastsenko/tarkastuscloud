@@ -1,0 +1,31 @@
+name: Cloud Android directory transfer conformance
+on:
+  push:
+    branches: [work/cloud-android-directory-transfer-v1]
+permissions:
+  contents: read
+jobs:
+  portable:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - uses: actions/checkout@v4
+        with:
+          repository: vladvastsenko/tarkastus-cloud-ios.
+          ref: c0bd6c003ff5bd97b3bef102e63bc1a9a8dc981f
+          path: ios-contract-reference
+          persist-credentials: false
+      - name: Verify original Kotlin and Swift bytes in both directions
+        run: |
+          swift --version
+          bash scripts/check-cloud-directory-interop.sh ios-contract-reference \
+            gradle :app:testDebugUnitTest --no-daemon -PofflinePreview=true -PpremiumCheckout=false -PproductionAds=false \
+            --tests fi.vladi.valvontapoytakirja.CloudDirectoryTransferTest
