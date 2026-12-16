@@ -228,6 +228,9 @@ fun SettingsScreen(
             }
         }
 
+        fi.vladi.tarkastuspoytakirja.PdfPlacementButton(settings.pdfPlacement, enabled = personalDraft == null && editable) {
+            if (requestWork()) onSettingsChange(settings.copy(pdfPlacement = it))
+        }
         SettingsSection(stringResource(R.string.inspector_profiles))
         inspectors.forEach { inspector ->
             Card(modifier = Modifier.fillMaxWidth().clickable { editingInspector = inspector }) {

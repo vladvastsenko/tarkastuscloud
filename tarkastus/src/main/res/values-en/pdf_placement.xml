@@ -1,0 +1,17 @@
+<resources>
+    <string name="pdf_placement_defaults">Default PDF layout</string>
+    <string name="pdf_placement_report">PDF layout for this report</string>
+    <string name="pdf_placement_inherit">Use default settings</string>
+    <string name="pdf_placement_show">Show in PDF</string>
+    <string name="pdf_placement_left">Left</string>
+    <string name="pdf_placement_right">Right</string>
+    <string name="pdf_placement_top">Top</string>
+    <string name="pdf_placement_bottom">Bottom</string>
+    <string name="pdf_placement_first">First page</string>
+    <string name="pdf_placement_last">Last page</string>
+    <string name="pdf_placement_all">All pages</string>
+    <string name="pdf_placement_reset">Restore previous layout</string>
+    <string name="pdf_placement_save">Save</string>
+    <string name="pdf_placement_cancel">Cancel</string>
+    <string name="pdf_placement_customize">Customize placement and visibility</string>
+</resources>

@@ -1,0 +1,17 @@
+<resources>
+    <string name="pdf_placement_defaults">Standardlayout for PDF</string>
+    <string name="pdf_placement_report">PDF-layout for denne rapport</string>
+    <string name="pdf_placement_inherit">Brug standardindstillinger</string>
+    <string name="pdf_placement_show">Vis i PDF</string>
+    <string name="pdf_placement_left">Venstre</string>
+    <string name="pdf_placement_right">Højre</string>
+    <string name="pdf_placement_top">Øverst</string>
+    <string name="pdf_placement_bottom">Nederst</string>
+    <string name="pdf_placement_first">Første side</string>
+    <string name="pdf_placement_last">Sidste side</string>
+    <string name="pdf_placement_all">Alle sider</string>
+    <string name="pdf_placement_reset">Gendan tidligere layout</string>
+    <string name="pdf_placement_save">Gem</string>
+    <string name="pdf_placement_cancel">Annuller</string>
+    <string name="pdf_placement_customize">Tilpas placering og synlighed</string>
+</resources>

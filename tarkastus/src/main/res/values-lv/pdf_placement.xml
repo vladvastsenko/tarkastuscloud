@@ -1,0 +1,17 @@
+<resources>
+    <string name="pdf_placement_defaults">PDF noklusējuma izkārtojums</string>
+    <string name="pdf_placement_report">Šī pārskata PDF izkārtojums</string>
+    <string name="pdf_placement_inherit">Izmantot noklusējuma iestatījumus</string>
+    <string name="pdf_placement_show">Rādīt PDF failā</string>
+    <string name="pdf_placement_left">Kreisajā pusē</string>
+    <string name="pdf_placement_right">Labajā pusē</string>
+    <string name="pdf_placement_top">Augšā</string>
+    <string name="pdf_placement_bottom">Apakšā</string>
+    <string name="pdf_placement_first">Pirmā lapa</string>
+    <string name="pdf_placement_last">Pēdējā lapa</string>
+    <string name="pdf_placement_all">Visas lapas</string>
+    <string name="pdf_placement_reset">Atjaunot iepriekšējo izkārtojumu</string>
+    <string name="pdf_placement_save">Saglabāt</string>
+    <string name="pdf_placement_cancel">Atcelt</string>
+    <string name="pdf_placement_customize">Pielāgot novietojumu un redzamību</string>
+</resources>

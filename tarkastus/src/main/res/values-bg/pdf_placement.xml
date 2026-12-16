@@ -1,0 +1,17 @@
+<resources>
+    <string name="pdf_placement_defaults">Оформление на PDF по подразбиране</string>
+    <string name="pdf_placement_report">Оформление на PDF за този отчет</string>
+    <string name="pdf_placement_inherit">Използвай настройките по подразбиране</string>
+    <string name="pdf_placement_show">Показвай в PDF</string>
+    <string name="pdf_placement_left">Вляво</string>
+    <string name="pdf_placement_right">Вдясно</string>
+    <string name="pdf_placement_top">Горе</string>
+    <string name="pdf_placement_bottom">Долу</string>
+    <string name="pdf_placement_first">Първа страница</string>
+    <string name="pdf_placement_last">Последна страница</string>
+    <string name="pdf_placement_all">Всички страници</string>
+    <string name="pdf_placement_reset">Възстанови предишното оформление</string>
+    <string name="pdf_placement_save">Запази</string>
+    <string name="pdf_placement_cancel">Отказ</string>
+    <string name="pdf_placement_customize">Промени позицията и видимостта</string>
+</resources>

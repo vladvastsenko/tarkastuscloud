@@ -1,0 +1,17 @@
+<resources>
+    <string name="pdf_placement_defaults">Predvolené rozloženie PDF</string>
+    <string name="pdf_placement_report">Rozloženie PDF tejto správy</string>
+    <string name="pdf_placement_inherit">Použiť predvolené nastavenia</string>
+    <string name="pdf_placement_show">Zobraziť v PDF</string>
+    <string name="pdf_placement_left">Vľavo</string>
+    <string name="pdf_placement_right">Vpravo</string>
+    <string name="pdf_placement_top">Hore</string>
+    <string name="pdf_placement_bottom">Dole</string>
+    <string name="pdf_placement_first">Prvá strana</string>
+    <string name="pdf_placement_last">Posledná strana</string>
+    <string name="pdf_placement_all">Všetky strany</string>
+    <string name="pdf_placement_reset">Obnoviť predchádzajúce rozloženie</string>
+    <string name="pdf_placement_save">Uložiť</string>
+    <string name="pdf_placement_cancel">Zrušiť</string>
+    <string name="pdf_placement_customize">Prispôsobiť umiestnenie a viditeľnosť</string>
+</resources>

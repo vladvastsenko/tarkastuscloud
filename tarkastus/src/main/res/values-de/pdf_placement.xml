@@ -1,0 +1,17 @@
+<resources>
+    <string name="pdf_placement_defaults">Standard-PDF-Layout</string>
+    <string name="pdf_placement_report">PDF-Layout für diesen Bericht</string>
+    <string name="pdf_placement_inherit">Standardeinstellungen verwenden</string>
+    <string name="pdf_placement_show">Im PDF anzeigen</string>
+    <string name="pdf_placement_left">Links</string>
+    <string name="pdf_placement_right">Rechts</string>
+    <string name="pdf_placement_top">Oben</string>
+    <string name="pdf_placement_bottom">Unten</string>
+    <string name="pdf_placement_first">Erste Seite</string>
+    <string name="pdf_placement_last">Letzte Seite</string>
+    <string name="pdf_placement_all">Alle Seiten</string>
+    <string name="pdf_placement_reset">Vorheriges Layout wiederherstellen</string>
+    <string name="pdf_placement_save">Speichern</string>
+    <string name="pdf_placement_cancel">Abbrechen</string>
+    <string name="pdf_placement_customize">Platzierung und Sichtbarkeit anpassen</string>
+</resources>

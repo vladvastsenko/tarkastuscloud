@@ -1,0 +1,17 @@
+<resources>
+    <string name="pdf_placement_defaults">Layout PDF predefinito</string>
+    <string name="pdf_placement_report">Layout PDF di questo rapporto</string>
+    <string name="pdf_placement_inherit">Usa le impostazioni predefinite</string>
+    <string name="pdf_placement_show">Mostra nel PDF</string>
+    <string name="pdf_placement_left">Sinistra</string>
+    <string name="pdf_placement_right">Destra</string>
+    <string name="pdf_placement_top">In alto</string>
+    <string name="pdf_placement_bottom">In basso</string>
+    <string name="pdf_placement_first">Prima pagina</string>
+    <string name="pdf_placement_last">Ultima pagina</string>
+    <string name="pdf_placement_all">Tutte le pagine</string>
+    <string name="pdf_placement_reset">Ripristina il layout precedente</string>
+    <string name="pdf_placement_save">Salva</string>
+    <string name="pdf_placement_cancel">Annulla</string>
+    <string name="pdf_placement_customize">Personalizza posizione e visibilità</string>
+</resources>

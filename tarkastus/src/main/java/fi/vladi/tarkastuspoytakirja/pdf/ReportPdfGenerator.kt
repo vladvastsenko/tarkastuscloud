@@ -18,6 +18,7 @@ import android.graphics.pdf.PdfDocument
 import fi.vladi.tarkastuspoytakirja.model.AppSettings
 import fi.vladi.tarkastuspoytakirja.model.InspectionObservation
 import fi.vladi.tarkastuspoytakirja.model.InspectionReport
+import fi.vladi.tarkastuspoytakirja.model.PdfDetail
 import fi.vladi.tarkastuspoytakirja.model.ReportPhoto
 import fi.vladi.tarkastuspoytakirja.model.SignatureStroke
 import java.io.File
@@ -135,11 +136,66 @@ object ReportPdfGenerator {
     private fun appendReport(document: PdfDocument, context: Context, report: InspectionReport,
         settings: AppSettings, totalPages: Int?, language: String, pageOffset: Int, photoQuality: PdfPhotoQuality): Int {
         val freeform = report.reportType == "freeform"
-        val logoPath = if (report.reportType == "freeform" && !report.useSharedSettings) "" else if (report.settingsSnapshotCreated) report.logoPath else report.logoPath.ifBlank { settings.logoPath }
-        val headerText = if (report.reportType == "freeform" && !report.useSharedSettings) "" else if (report.settingsSnapshotCreated) report.headerText else report.headerText.ifBlank { settings.headerText }
-        val footerText = if (report.reportType == "freeform" && !report.useSharedSettings) "" else if (report.settingsSnapshotCreated) report.footerText else report.footerText.ifBlank { settings.footerText }
-        val writer = PdfWriter(document, logoPath, headerText, footerText, totalPages, language,
-            fi.vladi.tarkastuspoytakirja.model.PdfPhotoLayout.forCount(report.photosPerPdfPage), pageOffset, photoQuality)
+        val includeDetails = !freeform || report.useSharedSettings
+        val placement = (report.pdfPlacementOverride ?: settings.pdfPlacement).takeIf { includeDetails }
+        val logoPath = if (!includeDetails) "" else if (report.settingsSnapshotCreated) report.logoPath else report.logoPath.ifBlank { settings.logoPath }
+        val headerText = if (!includeDetails) "" else if (report.settingsSnapshotCreated) report.headerText else report.headerText.ifBlank { settings.headerText }
+        val footerText = if (!includeDetails) "" else if (report.settingsSnapshotCreated) report.footerText else report.footerText.ifBlank { settings.footerText }
+        val inspectorName = if (!includeDetails) "" else if (report.settingsSnapshotCreated) report.inspectorName else report.inspectorName.ifBlank { settings.inspectorName }
+        val inspectorCertificate = if (!includeDetails) "" else if (report.settingsSnapshotCreated) report.inspectorCertificateNumber else report.inspectorCertificateNumber.ifBlank { settings.inspectorCertificateNumber }
+        val inspectorPhone = if (!includeDetails) "" else if (report.settingsSnapshotCreated) report.inspectorPhone else report.inspectorPhone.ifBlank { settings.inspectorPhone }
+        val inspectorEmail = if (!includeDetails) "" else if (report.settingsSnapshotCreated) report.inspectorEmail else report.inspectorEmail.ifBlank { settings.inspectorEmail }
+        val signature = if (!includeDetails) emptyList() else if (report.settingsSnapshotCreated) report.signatureStrokes else report.signatureStrokes.ifEmpty { settings.signatureStrokes }
+        val signatureImagePath = if (!includeDetails) "" else if (report.settingsSnapshotCreated) report.signatureImagePath else report.signatureImagePath.ifBlank { settings.signatureImagePath }
+        val placedLogo = logoPath.takeIf { placement?.details?.get(PdfDetail.LOGO)?.visible == true && it.isNotBlank() }
+            ?.let { decodePdfBitmap(it, 1200) }
+        val placedSignature = try {
+            signatureImagePath.takeIf { placement?.details?.get(PdfDetail.SIGNATURE)?.visible == true && it.isNotBlank() }
+                ?.let(SignatureImage::prepare)
+        } catch (error: Throwable) {
+            placedLogo?.recycle()
+            throw error
+        }
+        fun legacy(detail: PdfDetail, value: String) = value.takeUnless { placement?.details?.containsKey(detail) == true }.orEmpty()
+        val legacyLogo = legacy(PdfDetail.LOGO, logoPath)
+        val legacyHeader = legacy(PdfDetail.HEADER, headerText)
+        val legacyFooter = legacy(PdfDetail.FOOTER, footerText)
+        val legacyStrokes = signature.takeUnless { placement?.details?.containsKey(PdfDetail.SIGNATURE) == true }.orEmpty()
+        try {
+            val placed = placement?.let {
+                val labels = PdfLabels(language)
+                fun labeled(name: String, value: String) = if (value.isBlank()) "" else "${labels.text(name)}: $value"
+                PlacedPdfDetails(it, mapOf(
+                    PdfDetail.INSPECTOR to labeled("Nimi", inspectorName),
+                    PdfDetail.CERTIFICATE to labeled("Sertifikaattinumero", inspectorCertificate),
+                    PdfDetail.PHONE to labeled("Puhelin", inspectorPhone),
+                    PdfDetail.EMAIL to labeled("Sähköposti", inspectorEmail),
+                    PdfDetail.HEADER to headerText,
+                    PdfDetail.FOOTER to footerText
+                ), placedLogo, placedSignature, signature, topStart = when {
+                    legacyLogo.isNotBlank() -> 92f
+                    legacyHeader.isNotBlank() -> 48f
+                    else -> 22f
+                })
+            }
+            return appendReportContent(document, context, report, totalPages, language, pageOffset, photoQuality,
+                legacyLogo, legacyHeader, legacyFooter, legacy(PdfDetail.INSPECTOR, inspectorName),
+                legacy(PdfDetail.CERTIFICATE, inspectorCertificate), legacy(PdfDetail.PHONE, inspectorPhone),
+                legacy(PdfDetail.EMAIL, inspectorEmail), legacyStrokes, legacy(PdfDetail.SIGNATURE, signatureImagePath), placed)
+        } finally {
+            placedLogo?.recycle()
+            placedSignature?.recycle()
+        }
+    }
+
+    private fun appendReportContent(document: PdfDocument, context: Context, report: InspectionReport,
+        totalPages: Int?, language: String, pageOffset: Int, photoQuality: PdfPhotoQuality,
+        logoPath: String, headerText: String, footerText: String, inspectorName: String,
+        inspectorCertificate: String, inspectorPhone: String, inspectorEmail: String,
+        signature: List<SignatureStroke>, signatureImagePath: String, placed: PlacedPdfDetails?): Int {
+        val freeform = report.reportType == "freeform"
+        val writer = PdfWriter(document, logoPath, headerText, footerText, totalPages, language, fi.vladi.tarkastuspoytakirja.model.PdfPhotoLayout.forCount(report.photosPerPdfPage),
+            pageOffset, photoQuality, placed)
         writer.title(fi.vladi.tarkastuspoytakirja.model.ReportTypes.title(report, language))
         if (report.reportType != "freeform" || report.useSharedSettings) {
         if (report.customerName.isNotBlank()) writer.labeledField("Tilaaja", report.customerName)
@@ -207,19 +263,17 @@ object ReportPdfGenerator {
             writer.field("Johtopäätökset ja tarvittavat toimenpiteet", report.summary)
         }
 
-        val inspectorName = if (report.reportType == "freeform" && !report.useSharedSettings) "" else if (report.settingsSnapshotCreated) report.inspectorName else report.inspectorName.ifBlank { settings.inspectorName }
-        val inspectorCertificate = if (report.reportType == "freeform" && !report.useSharedSettings) "" else if (report.settingsSnapshotCreated) report.inspectorCertificateNumber else report.inspectorCertificateNumber.ifBlank { settings.inspectorCertificateNumber }
-        val inspectorPhone = if (report.reportType == "freeform" && !report.useSharedSettings) "" else if (report.settingsSnapshotCreated) report.inspectorPhone else report.inspectorPhone.ifBlank { settings.inspectorPhone }
-        val inspectorEmail = if (report.reportType == "freeform" && !report.useSharedSettings) "" else if (report.settingsSnapshotCreated) report.inspectorEmail else report.inspectorEmail.ifBlank { settings.inspectorEmail }
-        val signature = if (report.reportType == "freeform" && !report.useSharedSettings) emptyList() else if (report.settingsSnapshotCreated) report.signatureStrokes else report.signatureStrokes.ifEmpty { settings.signatureStrokes }
-        val signatureImagePath = if (report.reportType == "freeform" && !report.useSharedSettings) "" else if (report.settingsSnapshotCreated) report.signatureImagePath else report.signatureImagePath.ifBlank { settings.signatureImagePath }
-        if ((!freeform || report.useSharedSettings) && (inspectorName.isNotBlank() || inspectorCertificate.isNotBlank() || inspectorPhone.isNotBlank() || inspectorEmail.isNotBlank() || (!freeform && report.inspectionDate.isNotBlank()) || signature.isNotEmpty() || signatureImagePath.isNotBlank())) {
+        val legacyIdentity = (inspectorName.isNotBlank() || inspectorCertificate.isNotBlank() ||
+            inspectorPhone.isNotBlank() || inspectorEmail.isNotBlank() || signature.isNotEmpty() || signatureImagePath.isNotBlank())
+        if ((!freeform || report.useSharedSettings) && (legacyIdentity || (!freeform && report.inspectionDate.isNotBlank()))) {
             writer.spacer(18f)
-            writer.section("TARKASTAJA")
-            writer.labeledField("Nimi", inspectorName)
-            writer.labeledField("Sertifikaattinumero", inspectorCertificate)
-            writer.labeledField("Puhelin", inspectorPhone)
-            writer.labeledField("Sähköposti", inspectorEmail)
+            if (legacyIdentity || placed == null) {
+                writer.section("TARKASTAJA")
+                writer.labeledField("Nimi", inspectorName)
+                writer.labeledField("Sertifikaattinumero", inspectorCertificate)
+                writer.labeledField("Puhelin", inspectorPhone)
+                writer.labeledField("Sähköposti", inspectorEmail)
+            }
             if (!freeform) writer.labeledField("Tarkastuspäivä", report.inspectionDate)
             writer.signature(signature, signatureImagePath)
         }
@@ -246,7 +300,8 @@ object ReportPdfGenerator {
         private val language: String,
         private val photoLayout: fi.vladi.tarkastuspoytakirja.model.PdfPhotoLayout,
         private val pageOffset: Int = 0,
-        private val photoQuality: PdfPhotoQuality = PdfPhotoQuality.ORDINARY
+        private val photoQuality: PdfPhotoQuality = PdfPhotoQuality.ORDINARY,
+        private val placed: PlacedPdfDetails? = null
     ) {
         private val labels = PdfLabels(language)
         val pageCount: Int get() = pageNumber
@@ -256,8 +311,17 @@ object ReportPdfGenerator {
         private val photoMargin = fi.vladi.tarkastuspoytakirja.model.PdfPhotoLayout.PHOTO_MARGIN
         private val photoGap = fi.vladi.tarkastuspoytakirja.model.PdfPhotoLayout.GAP
         // Reserve the existing footer and the ten-point grid / eight-point observation spacing.
-        private val photoBottom = pageHeight - 45f - 18f
-        private val fullPhotoHeight = photoBottom - if (headerText.isBlank()) 42f else 48f
+        private val bodyBottom = pageHeight - 45f - (placed?.reserve(top = false) ?: 0f)
+        private val placedTop = placed?.reserve(top = true) ?: 0f
+        private val bodyTop = if (placedTop > 0) {
+            (when {
+                logoPath.isNotBlank() -> 92f
+                headerText.isNotBlank() -> 48f
+                else -> 42f
+            }) + placedTop
+        } else if (headerText.isBlank()) 42f else 48f
+        private val photoBottom = bodyBottom - 18f
+        private val fullPhotoHeight = photoBottom - bodyTop
         private val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.rgb(40, 45, 50)
             textSize = 10.5f
@@ -290,7 +354,7 @@ object ReportPdfGenerator {
             photosOnPage = 0
             val info = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create()
             val newPage = document.startPage(info)
-            y = 42f
+            y = bodyTop
             if (headerText.isNotBlank()) {
                 val headerPaint = Paint(bodyPaint).apply { textSize = 8.5f; color = Color.DKGRAY }
                 val headerWidth = if (logoPath.isNotBlank() && pageNumber == pageOffset + 1) pageWidth / 2f - margin else pageWidth - margin * 2
@@ -300,7 +364,6 @@ object ReportPdfGenerator {
                         else margin
                     newPage.canvas.drawText(line, x, 27f, headerPaint)
                 }
-                y = 48f
             }
             return newPage
         }
@@ -319,7 +382,8 @@ object ReportPdfGenerator {
             bitmap.recycle()
         }
 
-        private fun finishCurrentPage() {
+        private fun finishCurrentPage(last: Boolean = false) {
+            placed?.draw(page.canvas, first = pageNumber == pageOffset + 1, last = last)
             val footerPaint = Paint(bodyPaint).apply {
                 textSize = 8.5f
                 color = Color.DKGRAY
@@ -356,7 +420,7 @@ object ReportPdfGenerator {
         }
 
         private fun ensureSpace(height: Float) {
-            if (y + height > pageHeight - 45f) nextPage()
+            if (y + height > bodyBottom) nextPage()
         }
 
         fun title(value: String) {
@@ -611,7 +675,7 @@ object ReportPdfGenerator {
                 drawWrapped(planLabels.error, bodyPaint, 14f)
             } else {
                 val availableWidth = pageWidth - 2 * margin
-                val availableHeight = (pageHeight - 125f - y).coerceAtLeast(100f)
+                val availableHeight = (bodyBottom - 80f - y).coerceAtLeast(100f)
                 val scale = minOf(availableWidth / bitmap.width, availableHeight / bitmap.height)
                 val width = bitmap.width * scale
                 val height = bitmap.height * scale
@@ -665,7 +729,7 @@ object ReportPdfGenerator {
         }
 
         fun finish() {
-            finishCurrentPage()
+            finishCurrentPage(last = true)
         }
     }
 }

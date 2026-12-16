@@ -1,0 +1,17 @@
+<resources>
+    <string name="pdf_placement_defaults">Оформлення PDF за замовчуванням</string>
+    <string name="pdf_placement_report">Оформлення PDF цього звіту</string>
+    <string name="pdf_placement_inherit">Використовувати типові налаштування</string>
+    <string name="pdf_placement_show">Показувати в PDF</string>
+    <string name="pdf_placement_left">Ліворуч</string>
+    <string name="pdf_placement_right">Праворуч</string>
+    <string name="pdf_placement_top">Угорі</string>
+    <string name="pdf_placement_bottom">Унизу</string>
+    <string name="pdf_placement_first">Перша сторінка</string>
+    <string name="pdf_placement_last">Остання сторінка</string>
+    <string name="pdf_placement_all">Усі сторінки</string>
+    <string name="pdf_placement_reset">Відновити попереднє оформлення</string>
+    <string name="pdf_placement_save">Зберегти</string>
+    <string name="pdf_placement_cancel">Скасувати</string>
+    <string name="pdf_placement_customize">Налаштувати розташування й видимість</string>
+</resources>

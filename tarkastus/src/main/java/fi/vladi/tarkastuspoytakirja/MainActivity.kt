@@ -406,6 +406,7 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
         androidx.activity.compose.BackHandler(onBack = finishEditor)
         EditorScreen(
             report = active,
+            defaultPdfPlacement = appSettings.pdfPlacement,
             inspectors = inspectors,
             customers = customers,
             sites = sites,
@@ -607,6 +608,7 @@ private fun HomeScreen(
 @Composable
 private fun EditorScreen(
     report: InspectionReport,
+    defaultPdfPlacement: fi.vladi.tarkastuspoytakirja.model.PdfPlacementSettings?,
     inspectors: List<InspectorProfile>,
     customers: List<CustomerProfile>,
     sites: List<CustomerSite>,
@@ -698,6 +700,12 @@ private fun EditorScreen(
         PdfPhotoCountChoice(report.photosPerPdfPage) { count ->
             onChange(report.copy(photosPerPdfPage = count))
         }
+        if (report.reportType != "freeform" || report.useSharedSettings) {
+            PdfPlacementButton(report.pdfPlacementOverride, defaultPdfPlacement, isReport = true, enabled = !pdfBusy) {
+                onChange(report.copy(pdfPlacementOverride = it))
+            }
+        }
+
 
         SuiteActionPair(
             first = { modifier -> OutlinedButton(onClick = onBack, modifier = modifier) { Text(stringResource(R.string.ui_back)) } },

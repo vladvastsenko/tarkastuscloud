@@ -1,0 +1,17 @@
+<resources>
+    <string name="pdf_placement_defaults">Domyślny układ PDF</string>
+    <string name="pdf_placement_report">Układ PDF tego raportu</string>
+    <string name="pdf_placement_inherit">Użyj ustawień domyślnych</string>
+    <string name="pdf_placement_show">Pokaż w PDF</string>
+    <string name="pdf_placement_left">Po lewej</string>
+    <string name="pdf_placement_right">Po prawej</string>
+    <string name="pdf_placement_top">U góry</string>
+    <string name="pdf_placement_bottom">Na dole</string>
+    <string name="pdf_placement_first">Pierwsza strona</string>
+    <string name="pdf_placement_last">Ostatnia strona</string>
+    <string name="pdf_placement_all">Wszystkie strony</string>
+    <string name="pdf_placement_reset">Przywróć poprzedni układ</string>
+    <string name="pdf_placement_save">Zapisz</string>
+    <string name="pdf_placement_cancel">Anuluj</string>
+    <string name="pdf_placement_customize">Dostosuj położenie i widoczność</string>
+</resources>
