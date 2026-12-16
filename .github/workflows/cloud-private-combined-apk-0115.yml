@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 4
+          fetch-depth: 6
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
@@ -41,21 +41,15 @@ jobs:
         run: |
           set -euo pipefail
           test -f "$ANDROID_HOME/platforms/android-36/android.jar"
-          cat > "$RUNNER_TEMP/cloud-maven-mirror.gradle" <<'EOF'
-          settingsEvaluated { settings ->
-              settings.dependencyResolutionManagement.repositories.all { repository ->
-                  if (repository instanceof org.gradle.api.artifacts.repositories.MavenArtifactRepository &&
-                      repository.url.host in ['repo.maven.apache.org', 'repo1.maven.org']) {
-                      repository.url = 'https://maven-central.storage-download.googleapis.com/maven2/'
-                  }
-              }
-          }
-          EOF
-          for attempt in 1 2 3; do
-            if gradle --init-script "$RUNNER_TEMP/cloud-maven-mirror.gradle" :app:testDebugUnitTest :app:assembleDebug --no-daemon -Parm64Only=true -PofflinePreview=false -PpremiumCheckout=false -PcloudDeveloperTest=true -PproductionAds=false; then break; fi
-            if [ "$attempt" = 3 ]; then exit 1; fi
-            sleep $((attempt * 30))
-          done
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          args=(:app:testDebugUnitTest :app:assembleDebug --no-daemon -Parm64Only=true -PofflinePreview=false -PpremiumCheckout=false -PcloudDeveloperTest=true -PproductionAds=false)
+          if ! gradle "${args[@]}" 2>&1 | tee "$tmp/gradle.log"; then
+            grep -q 'error_prone_annotations-2.11.0.jar.*429' "$tmp/gradle.log"
+            source .github/scripts/cloud-ci-pinned-annotation.sh
+            prepare_cloud_annotation_fallback "$tmp"
+            gradle --init-script "$tmp/only-annotations.gradle" "${args[@]}"
+          fi
           config=$(find app/build/generated/source/buildConfig/debug -name BuildConfig.java -print -quit)
           grep -q 'CLOUD_DEVELOPER_TEST = true' "$config"
           grep -q 'PREMIUM_CHECKOUT_ENABLED = false' "$config"
