@@ -17,6 +17,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
+      - name: Confirm no settings-only plan entry remains
+        run: "! grep -F SitePlanButton app/src/main/java/fi/vladi/valvontapoytakirja/SettingsScreen.kt"
       - run: gradle :app:testDebugUnitTest --no-daemon -PofflinePreview=true -PpremiumCheckout=false -PproductionAds=false
       - name: Enable emulator acceleration
         run: |

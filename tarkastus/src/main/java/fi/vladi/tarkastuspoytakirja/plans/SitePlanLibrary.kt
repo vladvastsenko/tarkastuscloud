@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -204,7 +205,7 @@ fun PlanViewer(
                         if (onChoosePage != null) {
                             Button(onClick = { onChoosePage(page) },
                                 enabled = choosingEnabled && result?.isSuccess == true && page in 0 until pages && page !in chosenPages,
-                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("report-plan-attach-page")) {
                                 Text(if (page in chosenPages) "✓ " + labels.add else labels.add)
                             }
                             if (!choosingEnabled) LinearProgressIndicator(Modifier.fillMaxWidth())

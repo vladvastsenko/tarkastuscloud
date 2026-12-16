@@ -2,6 +2,7 @@ package fi.vladi.valvontapoytakirja
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.net.Uri
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import androidx.activity.ComponentActivity
@@ -22,6 +23,7 @@ import fi.vladi.tarkastuspoytakirja.model.ReportPhoto
 import fi.vladi.tarkastuspoytakirja.pdf.ReportPdfGenerator
 import fi.vladi.tarkastuspoytakirja.plans.PlanPinStore
 import fi.vladi.tarkastuspoytakirja.plans.ReportPlanPage
+import fi.vladi.tarkastuspoytakirja.plans.SitePlanStore
 import fi.vladi.tarkastuspoytakirja.plans.withPlanPages
 import kotlinx.serialization.json.Json
 import org.junit.Assert.*
@@ -42,7 +44,9 @@ class CloudPhotoPlanPinFlowTest {
         val previous = prefs.getString("ui_language", null)
         val reportsDir = File(context.filesDir, "tarkastus_reports").apply { mkdirs() }
         val emptyItem = InspectionObservation(id = "empty-observation")
-        val empty = InspectionReport(documentTitle = "$matching empty", reportType = "inspection", observations = listOf(emptyItem))
+        val legacySite = UUID.randomUUID().toString()
+        val empty = InspectionReport(documentTitle = "$matching empty", reportType = "inspection", siteId = legacySite,
+            pdfLanguage = "en", observations = listOf(emptyItem))
         val plan = ReportPlanPage("${UUID.randomUUID()}_0.png", "Test plan", 0, standalone = true)
         val withPlan = InspectionReport(documentTitle = "$matching attached", siteAddress = matching,
             reportType = "inspection", pdfLanguage = "en")
@@ -58,6 +62,7 @@ class CloudPhotoPlanPinFlowTest {
             AppLanguage.save(context, "en")
             file.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
             photoFile.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it)) }
+            val legacyPlan = SitePlanStore.importPlan(context, legacySite, Uri.fromFile(photoFile), "Existing stored QA plan")
             listOf(empty, report).forEach {
                 File(reportsDir, "${it.id}.json").writeText(Json.encodeToString(InspectionReport.serializer(), it))
             }
@@ -69,7 +74,25 @@ class CloudPhotoPlanPinFlowTest {
             compose.onNodeWithText(empty.documentTitle).performScrollTo().performClick()
             compose.onNodeWithTag("cloud-observation-plan-pin-${emptyItem.id}").performScrollTo().performClick()
             compose.onNodeWithText("PDF / JPG / PNG").assertIsDisplayed()
-            androidx.test.espresso.Espresso.pressBack()
+            compose.onNodeWithText(legacyPlan.title).performScrollTo().performClick()
+            val attachPage = hasTestTag("report-plan-attach-page") and isEnabled()
+            compose.waitUntil(15000) { compose.onAllNodes(attachPage).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(attachPage).performClick()
+            compose.waitUntil(15000) {
+                val json = File(reportsDir, "${empty.id}.json").readText()
+                Json.decodeFromString(InspectionReport.serializer(), json).planPages?.isNotEmpty() == true
+            }
+            val existing = Json.decodeFromString(InspectionReport.serializer(), File(reportsDir, "${empty.id}.json").readText())
+            assertEquals(legacyPlan.title, existing.planPages!!.single().title)
+            assertTrue(legacyPlan.file.isFile)
+            val oldPdf = ReportPdfGenerator.generate(context, existing)
+            try {
+                PdfRenderer(ParcelFileDescriptor.open(oldPdf, ParcelFileDescriptor.MODE_READ_ONLY)).use { renderer ->
+                    renderer.openPage(renderer.pageCount - 1).use { page ->
+                        assertTrue(page.textContents.joinToString(" ") { it.text }.contains(legacyPlan.title))
+                    }
+                }
+            } finally { oldPdf.delete() }
             compose.onNodeWithTag("cloud-observation-plan-pin-${emptyItem.id}").assertExists()
             androidx.test.espresso.Espresso.pressBack()
             compose.onNodeWithText(report.documentTitle).performScrollTo().performClick()
@@ -104,6 +127,7 @@ class CloudPhotoPlanPinFlowTest {
                 File(reportsDir, "${it.id}.json").delete()
                 File(reportsDir, "${it.id}").deleteRecursively()
             }
+            File(context.filesDir, "site_plans/$legacySite").deleteRecursively()
             if (previous == null) prefs.edit().remove("ui_language").commit()
             else prefs.edit().putString("ui_language", previous).commit()
         }

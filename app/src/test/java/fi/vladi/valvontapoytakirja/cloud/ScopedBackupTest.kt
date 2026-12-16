@@ -129,6 +129,49 @@ class ScopedBackupTest {
         } finally { base.deleteRecursively() }
     }
 
+    @Test fun scopeRetainsPhotoOnlyPlanAndSeparatePhotoPageWithoutDuplicatingAssetsOnRestore() {
+        val base = Files.createTempDirectory("cloud-photo-scope").toFile()
+        try {
+            val src = File(base, "origin/files")
+            val candidates = fixture(src)
+            val report = candidates.first()
+            val item = report.observations.single()
+            val first = report.planPages!!.single()
+            val second = ReportPlanPage("${UUID.randomUUID()}_1.png", "Second page", 1)
+            val secondPath = "tarkastus_reports/${report.id}/plans/${second.snapshotName}"
+            src.write(secondPath, "photo plan bytes")
+            val pinnedPhoto = item.photos.single().copy(planPin = second.pin(0.7f, 0.6f))
+            val variants = listOf(
+                report.copy(planPages = null, observations = listOf(item.copy(photos = listOf(pinnedPhoto)))),
+                report.copy(planPages = listOf(first, second),
+                    observations = listOf(item.copy(planPin = first.pin(0.2f, 0.4f), photos = listOf(pinnedPhoto))))
+            )
+            variants.forEachIndexed { index, value ->
+                src.write("tarkastus_reports/${report.id}.json", Json.encodeToString(value))
+                val stage = File(base, "stage-$index").apply { mkdirs() }
+                val destination = File(base, "dest-$index/files").apply { mkdirs() }
+                val candidatesWithPin = listOf(value) + candidates.drop(1)
+                writeScopedReportFiles(src, stage, ReportCollection.key(value), candidatesWithPin)
+                assertEquals("photo plan bytes", File(stage, secondPath).readText())
+                assertEquals(index == 1, File(stage, "tarkastus_reports/${report.id}/plans/${first.snapshotName}").isFile)
+                val zip = File(base, "scoped-$index.zip")
+                writeBackupArchive(stage, zip, scope = BackupScope.GROUP)
+                fun restoreAgain(name: String, current: File): File {
+                    val decoded = File(base, "$name-decoded").apply { mkdirs() }
+                    extractBackup(zip.inputStream(), decoded, allowScoped = true)
+                    return File(base, "$name-merged").apply { mkdirs(); stageScopedMerge(decoded, current, this) }
+                }
+                val merged = restoreAgain("first-$index", destination)
+                assertTrue(merged.copyRecursively(destination, overwrite = true))
+                val again = restoreAgain("repeat-$index", destination)
+                assertEquals(1, again.walkTopDown().count { it.isFile && it.name == second.snapshotName })
+                val data = Json.decodeFromString<InspectionReport>(File(again, "tarkastus_reports/${report.id}.json").readText())
+                assertEquals(pinnedPhoto.planPin, data.observations.single().photos.single().planPin)
+                assertEquals(value.observations.single().planPin, data.observations.single().planPin)
+            }
+        } finally { base.deleteRecursively() }
+    }
+
     @Test fun groupNavigationKeepsChoicesAndIdenticallyNamedCustomerIdsStaySeparate() {
         val a = InspectionReport(id = "a", customerId = "first", customerName = "Same",
             siteId = "first-object", siteName = "Same")
