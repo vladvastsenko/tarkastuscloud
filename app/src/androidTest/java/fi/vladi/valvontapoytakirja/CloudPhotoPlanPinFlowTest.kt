@@ -127,9 +127,34 @@ class CloudPhotoPlanPinFlowTest {
                     val pages = List(renderer.pageCount) { index ->
                         renderer.openPage(index).use { page -> page.textContents.joinToString(" ") { it.text } }
                     }
-                    assertTrue(pages.any { it.contains("Linked QA item") && Regex("#1([^.]|$)").containsMatchIn(it) })
-                    assertTrue(pages.dropLast(1).any { it.contains("Linked QA photo") && it.contains("#1.1") })
-                    assertTrue(pages.last().contains("Test plan") && pages.last().contains("#1.1"))
+                    val planPage = pages.indexOfFirst { it.contains("Test plan") }
+                    assertTrue("The attached plan needs its own page: $pages", planPage > 0)
+                    assertTrue(pages.take(planPage).any { it.contains("Linked QA item") && Regex("#1([^.]|$)").containsMatchIn(it) })
+                    assertTrue(pages.take(planPage).any { it.contains("Linked QA photo") && it.contains("#1.1") })
+                    // A legend can flow to the next page. Confirm that there is a separate photo
+                    // legend AND that both pins are printed on opposite sides of the actual plan image.
+                    val appendix = pages.drop(planPage).joinToString(" ")
+                    assertTrue("Photo marker missing from plan legend: $appendix",
+                        Regex("#\\s*1\\s*\\.\\s*1\\s*·\\s*Linked QA photo").containsMatchIn(appendix))
+                    renderer.openPage(planPage).use { page ->
+                        val rendered = Bitmap.createBitmap(page.width, page.height, Bitmap.Config.ARGB_8888)
+                        try {
+                            rendered.eraseColor(android.graphics.Color.WHITE)
+                            page.render(rendered, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                            fun pinPixels(fromX: Int, toX: Int): Int {
+                                return (fromX until toX).sumOf { x ->
+                                    (page.height / 4 until page.height * 3 / 4).count { y ->
+                                        val pixel = rendered.getPixel(x, y)
+                                        android.graphics.Color.red(pixel) in 185..205 &&
+                                            android.graphics.Color.green(pixel) in 25..48 &&
+                                            android.graphics.Color.blue(pixel) in 33..55
+                                    }
+                                }
+                            }
+                            assertTrue("Item pin not painted on the left side of the plan", pinPixels(page.width / 8, page.width / 2) > 40)
+                            assertTrue("Photo pin not painted on the right side of the plan", pinPixels(page.width / 2, page.width * 7 / 8) > 40)
+                        } finally { rendered.recycle() }
+                    }
                 }
             } finally { pdf.delete() }
         } finally {
