@@ -220,7 +220,13 @@ object ReportPdfGenerator {
         val filledCustomFields = report.customFields.filter { it.label.isNotBlank() && it.value.isNotBlank() }
         if (filledCustomFields.isNotEmpty()) {
             if (report.customFieldsTitle.isNotBlank()) writer.section(if (report.customFieldsTitle.trim() == "OMAT LISÄKENTÄT") PdfLabels(language).text("OMAT LISÄKENTÄT") else report.customFieldsTitle.trim())
-            filledCustomFields.forEach { field -> writer.field(field.label, field.value) }
+            filledCustomFields.forEach { field ->
+                if (field.sourceDefinitionId.isNotBlank()) {
+                    writer.siteSnapshotField(field.label, field.value)
+                } else {
+                    writer.field(field.label, field.value)
+                }
+            }
         }
         val checklist = report.checklist.filter { it.label.isNotBlank() }
         if (!freeform && checklist.isNotEmpty()) {
@@ -451,6 +457,12 @@ object ReportPdfGenerator {
         fun field(label: String, value: String) {
             if (value.isBlank()) return
             drawWrapped(value, bodyPaint, 14f)
+        }
+
+        // Object field names are user-authored snapshots, not translation keys.
+        fun siteSnapshotField(label: String, value: String) {
+            if (value.isBlank()) return
+            drawWrapped("${label.trim()}: $value", bodyPaint, 14f)
         }
 
         fun labeledField(label: String, value: String) {
