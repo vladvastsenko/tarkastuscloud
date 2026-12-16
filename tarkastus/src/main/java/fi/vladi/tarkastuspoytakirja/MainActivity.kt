@@ -586,7 +586,7 @@ private fun HomeScreen(
         } else {
             visibleReports.forEach { report ->
                 Card(
-                    modifier = Modifier.fillMaxWidth().clickable { onOpen(report) },
+                    modifier = Modifier.fillMaxWidth().testTag("cloud-saved-report-${report.id}").clickable { onOpen(report) },
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

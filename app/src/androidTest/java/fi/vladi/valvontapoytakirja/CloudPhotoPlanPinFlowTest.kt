@@ -71,7 +71,12 @@ class CloudPhotoPlanPinFlowTest {
                     MaterialTheme { TarkastusApp() }
                 }
             }
-            compose.onNodeWithText(empty.documentTitle).performScrollTo().performClick()
+            fun openSaved(id: String) {
+                val entry = hasTestTag("cloud-saved-report-$id") and hasClickAction()
+                compose.waitUntil(15000) { compose.onAllNodes(entry).fetchSemanticsNodes().size == 1 }
+                compose.onNode(entry).performScrollTo().performClick()
+            }
+            openSaved(empty.id)
             compose.onNodeWithTag("cloud-observation-plan-pin-${emptyItem.id}").performScrollTo().performClick()
             compose.onNodeWithText("PDF / JPG / PNG").assertIsDisplayed()
             compose.onNodeWithText(legacyPlan.title).performScrollTo().performClick()
@@ -95,7 +100,7 @@ class CloudPhotoPlanPinFlowTest {
             } finally { oldPdf.delete() }
             compose.onNodeWithTag("cloud-observation-plan-pin-${emptyItem.id}").assertExists()
             InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
-            compose.onNodeWithText(report.documentTitle).performScrollTo().performClick()
+            openSaved(report.id)
             fun mark(tag: String, x: Float) {
                 compose.onNodeWithTag(tag).performScrollTo().performClick()
                 try {
