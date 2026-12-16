@@ -69,7 +69,7 @@ private fun pinLabels(language: String): Pair<String, String> = when(language.su
 fun PlanPinButton(
     reportId: String, number: Int, pin: PlanPin?, pages: List<ReportPlanPage>,
     allPins: List<NumberedPlanPin>, photoNumber: Int? = null, semanticTag: String = "",
-    onNoPlan: (() -> Unit)? = null, onChange: (PlanPin?) -> Unit
+    onNoPlan: (() -> Unit)? = null, onOpen: (() -> Unit)? = null, onChange: (PlanPin?) -> Unit
 ) {
     val available = pages.filter { it.valid() }.distinctBy { it.snapshotName }
     val context = LocalContext.current
@@ -88,13 +88,27 @@ fun PlanPinButton(
     val current = pin?.takeIf { saved -> saved.valid() && available.any { it.snapshotName == saved.snapshotName && it.page == saved.page } }
     var open by remember(reportId, semanticTag) { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedButton(onClick = { if (requestWork()) open = true }, modifier = Modifier.weight(1f).then(tag)) {
+        OutlinedButton(onClick = { if (requestWork()) { if (onOpen == null) open = true else onOpen() } },
+            modifier = Modifier.weight(1f).then(tag)) {
             Text(if (current == null) targetName else "#$label · ${current.title} · ${current.page + 1}")
         }
         if (current != null) TextButton(onClick = { if (requestWork()) onChange(null) }) { Text(FollowUpLabels.text("clear", language)) }
     }
     if (open) PinPicker(reportId, number, current, available, allPins, photoNumber, targetName,
         onBack = { open = false }, onSave = { updated -> onChange(updated); open = false })
+}
+
+@Composable
+internal fun PlanPinEditorDialog(
+    reportId: String, number: Int, pin: PlanPin?, pages: List<ReportPlanPage>,
+    allPins: List<NumberedPlanPin>, photoNumber: Int?, onBack: () -> Unit, onSave: (PlanPin) -> Unit
+) {
+    val context = LocalContext.current
+    val name = pinLabels(AppLanguage.selected(context)).first
+    val targetName = if (photoNumber == null) name else name + " · " +
+        androidx.compose.ui.res.stringResource(fi.vladi.tarkastuspoytakirja.R.string.ui_photos)
+    val existing = pin?.takeIf { saved -> saved.valid() && pages.any { it.snapshotName == saved.snapshotName && it.page == saved.page } }
+    PinPicker(reportId, number, existing, pages, allPins, photoNumber, targetName, onBack, onSave)
 }
 
 @Composable

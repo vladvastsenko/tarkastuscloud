@@ -98,12 +98,23 @@ class CloudPhotoPlanPinFlowTest {
             compose.onNodeWithText(report.documentTitle).performScrollTo().performClick()
             fun mark(tag: String, x: Float) {
                 compose.onNodeWithTag(tag).performScrollTo().performClick()
-                compose.waitUntil(15000) { compose.onAllNodesWithTag("plan-pin-canvas").fetchSemanticsNodes().isNotEmpty() }
-                compose.onNodeWithTag("plan-pin-canvas").performTouchInput { click(Offset(width * x, height * 0.5f)) }
+                try {
+                    compose.waitUntil(15000) {
+                        compose.onAllNodesWithTag("plan-pin-canvas", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+                    }
+                } catch (failure: androidx.compose.ui.test.ComposeTimeoutException) {
+                    val dialog = runCatching { compose.onNode(isDialog(), useUnmergedTree = true).printToString(10) }
+                    throw AssertionError("Picker not ready for $tag; plan snapshot exists=${file.isFile}; dialog=$dialog", failure)
+                }
+                compose.onNodeWithTag("plan-pin-canvas", useUnmergedTree = true).performTouchInput { click(Offset(width * x, height * 0.5f)) }
                 compose.onNodeWithTag("plan-pin-save").assertIsEnabled().performClick()
             }
             mark("cloud-observation-plan-pin-${item.id}", 0.25f)
             mark("cloud-photo-plan-pin-${photo.id}", 0.75f)
+            compose.waitUntil(15000) {
+                val saved = Json.decodeFromString(InspectionReport.serializer(), File(reportsDir, "${report.id}.json").readText())
+                saved.observations.single().photos.single().planPin != null
+            }
             val stored = Json.decodeFromString(InspectionReport.serializer(), File(reportsDir, "${report.id}.json").readText())
             val storedItem = stored.observations.single()
             assertEquals(0.25f, requireNotNull(storedItem.planPin).x, 0.06f)

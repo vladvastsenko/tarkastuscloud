@@ -644,6 +644,28 @@ private fun EditorScreen(
     val photoIds = report.observations.flatMap { it.photos }.map { it.id }
     val photoRequesters = remember(report.id, photoIds) { photoIds.associateWith { BringIntoViewRequester() } }
     var requestedAddPlan by remember(report.id) { mutableStateOf(0) }
+    // Keep a single picker outside nested, scrolling cards. Its identity is the
+    // stored observation/photo ID, not the current list position.
+    var pinTarget by remember(report.id) { mutableStateOf<Pair<String, String?>?>(null) }
+    pinTarget?.let { target ->
+        val itemIndex = report.observations.indexOfFirst { it.id == target.first }
+        val item = report.observations.getOrNull(itemIndex)
+        val photoIndex = if (target.second != null) item?.photos?.indexOfFirst { it.id == target.second } ?: -1 else -1
+        if (item != null && attachedPages.isNotEmpty() && (target.second == null || photoIndex >= 0)) {
+            androidx.compose.runtime.key(target) {
+                val photo = item.photos.getOrNull(photoIndex)
+                fi.vladi.tarkastuspoytakirja.plans.PlanPinEditorDialog(
+                    report.id, itemIndex + 1, if (photo == null) item.planPin else photo.planPin,
+                    attachedPages, numberedPins, photoNumber = if (photo == null) null else photoIndex + 1,
+                    onBack = { pinTarget = null }
+                ) { pin ->
+                    pinTarget = null
+                    onAcceptedChange(report.withInspectionPlanPin(target.first, target.second, pin))
+                }
+            }
+        }
+    }
+
     var photoBeingEdited by remember(report.id) { mutableStateOf<ReportPhoto?>(null) }
     if (photoBeingEdited != null) {
         val photo = photoBeingEdited!!
@@ -896,6 +918,7 @@ private fun EditorScreen(
                     fi.vladi.tarkastuspoytakirja.plans.PlanPinButton(
                         report.id, index + 1, observation.planPin, attachedPages, numberedPins,
                         semanticTag = "cloud-observation-plan-pin-${observation.id}",
+                        onOpen = { pinTarget = observation.id to null },
                         onNoPlan = { requestedAddPlan++ }
                     ) { pin ->
                         onAcceptedChange(report.withInspectionPlanPin(observation.id, pin = pin))
@@ -929,6 +952,7 @@ private fun EditorScreen(
                                     report.id, index + 1, photo.planPin, attachedPages, numberedPins,
                                     photoNumber = photoIndex + 1,
                                     semanticTag = "cloud-photo-plan-pin-${photo.id}",
+                                    onOpen = { pinTarget = observation.id to photo.id },
                                     onNoPlan = { requestedAddPlan++ }
                                 ) { pin ->
                                     onAcceptedChange(report.withInspectionPlanPin(observation.id, photo.id, pin))
