@@ -129,4 +129,6 @@
     <string name="pro_document_title">Custom document title (optional)</string>
     <string name="legacy_pdf_save">Save PDF</string>
     <string name="legacy_pdf_save_message">Save the PDF outside the app to keep it after uninstalling.</string>
+    <string name="pdf_local_saved">PDF saved to %1$s</string>
+    <string name="pdf_local_permission_denied">The PDF was not saved. Allow storage access and try again.</string>
 </resources>
