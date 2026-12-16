@@ -135,6 +135,10 @@ internal fun writeScopedReportFiles(root: File, stage: File, key: ReportCollecti
     val chosen = ReportCollection.groups(candidateReports)[key].orEmpty()
     val reports = root.namedReports(chosen.map { it.id })
     require(ReportCollection.groups(reports).keys.singleOrNull() == key) { "Report group changed" }
+    val siteIds = reports.map { it.siteId }.filter(String::isNotBlank).toSet()
+    val owners = candidateReports.filter { it.siteId in siteIds && it.customerId.isNotBlank() }.groupBy { it.siteId }
+    if (owners.values.any { rows -> rows.map { it.customerId }.distinct().size > 1 })
+        throw ScopedBackupCrossCustomer()
     val defaults = root.model<AppSettings>("app_settings.json") ?: AppSettings()
     val assets = profileAndPlanEntries(root, reports).toMutableSet()
     reports.forEach { raw ->

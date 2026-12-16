@@ -118,6 +118,10 @@ class ScopedBackupTest {
             assertThrows(IllegalStateException::class.java) {
                 extractBackup(spoof.inputStream(), File(base,"fake-restore").apply { mkdirs() }, allowScoped = true)
             }
+            val cross = candidates.first().copy(id = "foreign-owner", customerId = "customer-2")
+            assertThrows(ScopedBackupCrossCustomer::class.java) {
+                writeScopedReportFiles(src, File(base, "owner-conflict").apply { mkdirs() }, key, candidates + cross)
+            }
             File(src, photoPath).delete()
             assertThrows(IllegalArgumentException::class.java) {
                 writeScopedReportFiles(src, File(base, "scope2").apply { mkdirs() }, key, candidates)
