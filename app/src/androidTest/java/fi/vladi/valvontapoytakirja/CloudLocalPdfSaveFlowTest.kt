@@ -67,6 +67,23 @@ class CloudLocalPdfSaveFlowTest {
         }
     }
 
+    @Suppress("DEPRECATION")
+    @Test fun grantingLegacyPdfStorageDoesNotPublishPrivateRecords() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return
+        grantLegacyStorage()
+        val name = "private-record-${System.nanoTime()}.json"
+        val source = File(context.cacheDir, name).apply { writeText("{\"synthetic\":true}") }
+        val destination = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS),
+            "TarkastusCloud/Asetukset/$name")
+        try {
+            assertNull(SharedDocumentsArchive.archiveFile(context, source, "Asetukset", name, "application/json"))
+            assertFalse(destination.exists())
+        } finally {
+            source.delete()
+            destination.delete()
+        }
+    }
+
     private fun verifyEditorSave(combined: Boolean) {
         grantLegacyStorage()
         val language = context.getSharedPreferences("tarkastus_cloud_language", Context.MODE_PRIVATE)

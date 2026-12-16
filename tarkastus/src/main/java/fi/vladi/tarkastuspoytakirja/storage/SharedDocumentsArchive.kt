@@ -137,56 +137,46 @@ object SharedDocumentsArchive {
         if (mimeType.equals("application/pdf", ignoreCase = true) || displayName.endsWith(".pdf", ignoreCase = true)) {
             return archivePdf(context, source, relativeDirectory, displayName)
         }
-        if (!source.isFile || !source.exists()) return null
+        // The API 26–28 storage grant is for a user-requested PDF copy, not background
+        // publication of private report/settings/contact JSON, logos or signatures.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !source.isFile || !source.exists()) return null
         return runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val resolver = context.contentResolver
-                val collection = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-                val relativePath = "${Environment.DIRECTORY_DOCUMENTS}/$ROOT/${relativeDirectory.trim('/')}/"
-                resolver.query(
-                    collection,
-                    arrayOf(MediaStore.MediaColumns._ID),
-                    "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=?",
-                    arrayOf(displayName, relativePath),
-                    null
-                )?.use { cursor ->
-                    if (!overwrite && cursor.moveToFirst()) {
-                        return@runCatching Uri.withAppendedPath(collection, cursor.getLong(0).toString())
-                    }
-                    while (cursor.moveToNext()) {
-                        val id = cursor.getLong(0)
-                        resolver.delete(Uri.withAppendedPath(collection, id.toString()), null, null)
-                    }
+            val resolver = context.contentResolver
+            val collection = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            val relativePath = "${Environment.DIRECTORY_DOCUMENTS}/$ROOT/${relativeDirectory.trim('/')}/"
+            resolver.query(
+                collection,
+                arrayOf(MediaStore.MediaColumns._ID),
+                "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=?",
+                arrayOf(displayName, relativePath),
+                null
+            )?.use { cursor ->
+                if (!overwrite && cursor.moveToFirst()) {
+                    return@runCatching Uri.withAppendedPath(collection, cursor.getLong(0).toString())
                 }
-                val values = ContentValues().apply {
-                    put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
-                    put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
-                    put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
-                    put(MediaStore.MediaColumns.IS_PENDING, 1)
+                while (cursor.moveToNext()) {
+                    val id = cursor.getLong(0)
+                    resolver.delete(Uri.withAppendedPath(collection, id.toString()), null, null)
                 }
-                val uri = resolver.insert(collection, values) ?: error("Cannot create archive entry")
-                try {
-                    resolver.openOutputStream(uri, "w")?.use { output ->
-                        source.inputStream().buffered().use { input -> input.copyTo(output) }
-                    } ?: error("Cannot open archive output")
-                    val ready = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
-                    resolver.update(uri, ready, null, null)
-                } catch (error: Throwable) {
-                    resolver.delete(uri, null, null)
-                    throw error
-                }
-                uri
-            } else {
-                val directory = File(
-                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS),
-                    "$ROOT/${relativeDirectory.trim('/')}"
-                )
-                if (!directory.exists() && !directory.mkdirs()) error("Cannot create archive directory")
-                val target = File(directory, displayName)
-                if (!overwrite && target.exists()) return@runCatching Uri.fromFile(target)
-                source.copyTo(target, overwrite = true)
-                Uri.fromFile(target)
             }
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
+                put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
+                put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            val uri = resolver.insert(collection, values) ?: error("Cannot create archive entry")
+            try {
+                resolver.openOutputStream(uri, "w")?.use { output ->
+                    source.inputStream().buffered().use { input -> input.copyTo(output) }
+                } ?: error("Cannot open archive output")
+                val ready = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+                resolver.update(uri, ready, null, null)
+            } catch (error: Throwable) {
+                resolver.delete(uri, null, null)
+                throw error
+            }
+            uri
         }.getOrNull()
     }
 
