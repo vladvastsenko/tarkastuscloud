@@ -47,17 +47,25 @@ object LocalPdfCopy {
     private fun saveMediaStore(context: Context, source: Uri, name: String): Saved {
         val resolver = context.contentResolver
         val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val relativePath = "${Environment.DIRECTORY_DOWNLOADS}/$FOLDER/"
+        // Some Android providers reserve different physical paths but keep duplicate display names.
+        val existingNames = checkNotNull(resolver.query(collection, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME),
+            "${MediaStore.MediaColumns.RELATIVE_PATH}=?", arrayOf(relativePath), null)).use { cursor ->
+            buildSet { while (cursor.moveToNext()) add(cursor.getString(0).lowercase(java.util.Locale.ROOT)) }
+        }
+        val displayName = candidateNames(name).firstOrNull { it.lowercase(java.util.Locale.ROOT) !in existingNames }
+            ?: error("No unused PDF filename")
         val newEntry = checkNotNull(resolver.insert(collection, ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
             put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf")
-            put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/$FOLDER/")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }))
         try {
             // MediaStore assigns a non-colliding name. Read the actual name for user feedback.
             checkNotNull(resolver.openOutputStream(newEntry, "w")).use { copyPdf(context, source, it) }
             val actualName = resolver.query(newEntry, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME),
-                null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } ?: name
+                null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } ?: displayName
             val ready = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
             check(resolver.update(newEntry, ready, null, null) == 1)
             return Saved(newEntry, actualName)
@@ -67,14 +75,15 @@ object LocalPdfCopy {
         }
     }
 
+    private fun candidateNames(name: String): Sequence<String> =
+        (1..9999).asSequence().map { if (it == 1) name else "${name.dropLast(4)} ($it).pdf" }
+
     @Suppress("DEPRECATION")
     private fun saveLegacy(context: Context, source: Uri, name: String): Saved {
         val folder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), FOLDER)
         check(folder.mkdirs() || folder.isDirectory)
-        val stem = name.dropLast(4)
-        val target = (1..9999).asSequence().map { n ->
-            File(folder, if (n == 1) name else "$stem ($n).pdf")
-        }.firstOrNull { it.createNewFile() } ?: error("No unused PDF filename")
+        val target = candidateNames(name).map { File(folder, it) }.firstOrNull { it.createNewFile() }
+            ?: error("No unused PDF filename")
         try {
             target.outputStream().use { output ->
                 copyPdf(context, source, output)
