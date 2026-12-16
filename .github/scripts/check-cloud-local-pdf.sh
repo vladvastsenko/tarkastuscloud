@@ -25,6 +25,7 @@ run_gradle() {
 # starts. Grant before Android launches the runner/target instead of during a test.
 if (( CLOUD_TEST_SDK <= 28 )); then
     run_gradle :app:installDebug
+    adb shell pm grant fi.vladi.tarkastuscloud android.permission.READ_EXTERNAL_STORAGE
     adb shell pm grant fi.vladi.tarkastuscloud android.permission.WRITE_EXTERNAL_STORAGE
     adb shell am force-stop fi.vladi.tarkastuscloud
     adb shell ls -ld /sdcard /sdcard/Download || true

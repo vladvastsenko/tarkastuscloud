@@ -1,6 +1,5 @@
 package fi.vladi.tarkastuspoytakirja.storage
 
-import android.Manifest
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -86,9 +85,9 @@ internal fun PdfExportDialog(uri: Uri?, suggestedName: String, onDismiss: () -> 
             }
         }
     }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         awaitingPermission = false
-        if (granted) saveLocally()
+        if (!LocalPdfCopy.needsLegacyPermission(context)) saveLocally()
         else context.pdfToast(context.getString(R.string.pdf_local_permission_denied))
     }
 
@@ -101,7 +100,7 @@ internal fun PdfExportDialog(uri: Uri?, suggestedName: String, onDismiss: () -> 
                 if (!requestWork()) return@TextButton
                 if (LocalPdfCopy.needsLegacyPermission(context)) {
                     awaitingPermission = true
-                    permission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                    permission.launch(LocalPdfCopy.legacyPermissions())
                 } else saveLocally()
             }) {
                 Text(stringResource(R.string.legacy_pdf_save))

@@ -19,10 +19,15 @@ object LocalPdfCopy {
     const val FOLDER = "TarkastusCloud"
     data class Saved(val uri: Uri, val name: String)
 
-    fun needsLegacyPermission(context: Context): Boolean =
-        Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
-            PackageManager.PERMISSION_GRANTED
+    // Android 8/9 requires both storage AppOps before it mounts the public Downloads directory.
+    fun legacyPermissions(): Array<String> =
+        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) arrayOf(
+            Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE
+        ) else emptyArray()
+
+    fun needsLegacyPermission(context: Context): Boolean = legacyPermissions().any {
+        ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
+    }
 
     @Synchronized
     fun save(context: Context, source: Uri, name: String): Saved {

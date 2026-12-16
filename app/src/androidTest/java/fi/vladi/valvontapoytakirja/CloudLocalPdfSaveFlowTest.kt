@@ -1,6 +1,5 @@
 package fi.vladi.valvontapoytakirja
 
-import android.Manifest
 import android.app.Instrumentation
 import android.content.ContentUris
 import android.content.Context
@@ -131,8 +130,10 @@ class CloudLocalPdfSaveFlowTest {
 
     private fun grantLegacyStorage() {
         if (LocalPdfCopy.needsLegacyPermission(context)) {
-            val command = "pm grant ${context.packageName} ${Manifest.permission.WRITE_EXTERNAL_STORAGE}"
-            ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use { it.readBytes() }
+            LocalPdfCopy.legacyPermissions().forEach { permission ->
+                val command = "pm grant ${context.packageName} $permission"
+                ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use { it.readBytes() }
+            }
             assertFalse(LocalPdfCopy.needsLegacyPermission(context))
         }
     }
