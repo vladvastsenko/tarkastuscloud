@@ -127,7 +127,8 @@ class CloudPhotoPlanPinFlowTest {
                     val pages = List(renderer.pageCount) { index ->
                         renderer.openPage(index).use { page -> page.textContents.joinToString(" ") { it.text } }
                     }
-                    val planPage = pages.indexOfFirst { it.contains("Test plan") }
+                    // Android PDF text extraction may omit synthetic word spacing in bold runs.
+                    val planPage = pages.indexOfFirst { Regex("Test\\\\s*plan\\\\s*·\\\\s*1").containsMatchIn(it) }
                     assertTrue("The attached plan needs its own page: $pages", planPage > 0)
                     assertTrue(pages.take(planPage).any { it.contains("Linked QA item") && Regex("#1([^.]|$)").containsMatchIn(it) })
                     assertTrue(pages.take(planPage).any { it.contains("Linked QA photo") && it.contains("#1.1") })
