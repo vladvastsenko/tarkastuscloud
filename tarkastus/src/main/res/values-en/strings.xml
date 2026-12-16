@@ -131,4 +131,6 @@
     <string name="legacy_pdf_save_message">Save the PDF outside the app to keep it after uninstalling.</string>
     <string name="report_add_site_fields">Add site fields</string>
     <string name="report_site_fields_switch_blocked">This report contains filled fields from its current site. Clear or remove those fields in Additional fields before changing the client or site. Your report was not changed.</string>
+    <string name="pdf_local_saved">PDF saved to %1$s</string>
+    <string name="pdf_local_permission_denied">The PDF was not saved. Allow storage access and try again.</string>
 </resources>

@@ -46,8 +46,10 @@ fun ReportPlanAttachments(
     pages: List<ReportPlanPage>,
     root: String = "tarkastus_reports",
     pins: List<NumberedPlanPin> = emptyList(),
+    requestedAdd: Int = 0,
     onChange: (List<ReportPlanPage>) -> Unit
 ) {
+    var handledAddRequest by remember(reportId) { mutableStateOf(0) }
     key(siteId, reportId, root) {
         val context = LocalContext.current
         val requestWork = fi.vladi.tarkastuspoytakirja.LocalRequestWork.current
@@ -71,6 +73,15 @@ fun ReportPlanAttachments(
         var pendingUri by rememberSaveable { mutableStateOf<String?>(null) }
         var cameraPath by rememberSaveable { mutableStateOf<String?>(null) }
         var title by rememberSaveable { mutableStateOf("") }
+        LaunchedEffect(requestedAdd) {
+            if (requestedAdd > handledAddRequest) {
+                handledAddRequest = requestedAdd
+                if (!busy && pendingUri == null) {
+                    choose = true
+                    failed = false
+                }
+            }
+        }
 
         // A temporary source is removed after page selection or cancellation.
         // Only confirmed page snapshots enter the report storage and ZIP/Drive.

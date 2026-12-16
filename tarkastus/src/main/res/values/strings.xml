@@ -131,4 +131,6 @@
     <string name="legacy_pdf_save_message">Tallenna PDF sovelluksen ulkopuolelle, jotta se säilyy sovelluksen poistamisen jälkeen.</string>
     <string name="report_add_site_fields">Lisää kohteen kentät</string>
     <string name="report_site_fields_switch_blocked">Raportissa on nykyisen kohteen täytettyjä kenttiä. Tyhjennä tai poista ne Lisäkentät-osiossa ennen asiakkaan tai kohteen vaihtamista. Raporttia ei muutettu.</string>
+    <string name="pdf_local_saved">PDF tallennettu: %1$s</string>
+    <string name="pdf_local_permission_denied">PDF-tiedostoa ei tallennettu. Salli tallennustilan käyttö ja yritä uudelleen.</string>
 </resources>
