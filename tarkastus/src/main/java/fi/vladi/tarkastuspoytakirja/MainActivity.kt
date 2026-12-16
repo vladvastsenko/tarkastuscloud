@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import fi.vladi.tarkastuspoytakirja.plans.selectedPlanPages
+import fi.vladi.tarkastuspoytakirja.plans.numberedPlanPins
+import fi.vladi.tarkastuspoytakirja.plans.withInspectionPlanPin
 import fi.vladi.tarkastuspoytakirja.plans.withPlanPages
 import fi.vladi.tarkastuspoytakirja.plans.withoutSitePlanPages
 import androidx.activity.result.PickVisualMediaRequest
@@ -638,9 +640,10 @@ private fun EditorScreen(
         report.observations.associate { it.id to BringIntoViewRequester() }
     }
     val attachedPages = report.selectedPlanPages()
-    val numberedPins = report.observations.mapIndexedNotNull { i, item -> item.planPin?.takeIf { pin -> attachedPages.any { it.snapshotName == pin.snapshotName } }?.let {
-        fi.vladi.tarkastuspoytakirja.plans.NumberedPlanPin(i + 1, it, item.status, item.description)
-    } }
+    val numberedPins = report.numberedPlanPins(attachedPages)
+    val photoIds = report.observations.flatMap { it.photos }.map { it.id }
+    val photoRequesters = remember(report.id, photoIds) { photoIds.associateWith { BringIntoViewRequester() } }
+    var requestedAddPlan by remember(report.id) { mutableStateOf(0) }
     var photoBeingEdited by remember(report.id) { mutableStateOf<ReportPhoto?>(null) }
     if (photoBeingEdited != null) {
         val photo = photoBeingEdited!!
@@ -865,13 +868,14 @@ private fun EditorScreen(
             onChange(report.copy(measurements = items))
         }
         }
-        fi.vladi.tarkastuspoytakirja.plans.ReportPlanAttachments(report.siteId, report.id, attachedPages, pins = numberedPins) { pages ->
+        fi.vladi.tarkastuspoytakirja.plans.ReportPlanAttachments(report.siteId, report.id, attachedPages, pins = numberedPins, requestedAdd = requestedAddPlan) { pages ->
             onAcceptedChange(report.withPlanPages(pages))
         }
-        fi.vladi.tarkastuspoytakirja.plans.ReportPlanOverview(report.id, numberedPins, attachedPages) { number ->
-            report.observations.getOrNull(number - 1)?.let { item ->
-                planNavigationScope.launch { observationRequesters[item.id]?.bringIntoView() }
-            }
+        fi.vladi.tarkastuspoytakirja.plans.ReportPlanOverview(report.id, numberedPins, attachedPages) { marker ->
+            val owner = report.observations.getOrNull(marker.number - 1)
+            val requester = marker.photoId?.let(photoRequesters::get)
+                ?: owner?.let { observationRequesters[it.id] }
+            planNavigationScope.launch { requester?.bringIntoView() }
         }
         SectionTitle(stringResource(R.string.loc_observations_section))
         report.observations.forEachIndexed { index, observation ->
@@ -890,12 +894,11 @@ private fun EditorScreen(
                         }
                     }
                     fi.vladi.tarkastuspoytakirja.plans.PlanPinButton(
-                        report.id, index + 1, observation.planPin, attachedPages,
-                        numberedPins
+                        report.id, index + 1, observation.planPin, attachedPages, numberedPins,
+                        semanticTag = "cloud-observation-plan-pin-${observation.id}",
+                        onNoPlan = { requestedAddPlan++ }
                     ) { pin ->
-                        onChange(report.copy(observations = report.observations.map {
-                            if (it.id == observation.id) it.copy(planPin = pin) else it
-                        }))
+                        onAcceptedChange(report.withInspectionPlanPin(observation.id, pin = pin))
                     }
                     Field(stringResource(R.string.loc4_location), observation.location) { value ->
                         onChange(report.copy(observations = report.observations.map {
@@ -917,9 +920,20 @@ private fun EditorScreen(
                             if (it.id == updated.id) updated else it
                         }))
                     }
-                    observation.photos.forEach { photo ->
+                    observation.photos.forEachIndexed { photoIndex, photo ->
                         PhotoCard(
                             photo = photo,
+                            modifier = Modifier.bringIntoViewRequester(photoRequesters.getValue(photo.id)),
+                            planAction = {
+                                fi.vladi.tarkastuspoytakirja.plans.PlanPinButton(
+                                    report.id, index + 1, photo.planPin, attachedPages, numberedPins,
+                                    photoNumber = photoIndex + 1,
+                                    semanticTag = "cloud-photo-plan-pin-${photo.id}",
+                                    onNoPlan = { requestedAddPlan++ }
+                                ) { pin ->
+                                    onAcceptedChange(report.withInspectionPlanPin(observation.id, photo.id, pin))
+                                }
+                            },
                             onCategoryChange = { category ->
                                 onChange(report.copy(observations = report.observations.map { item ->
                                     if (item.id == observation.id) item.copy(photos = item.photos.map {
@@ -1070,6 +1084,8 @@ private fun Field(
 @Composable
 private fun PhotoCard(
     photo: ReportPhoto,
+    modifier: Modifier = Modifier,
+    planAction: @Composable () -> Unit = {},
     onCaptionChange: (String) -> Unit,
     onCategoryChange: (String) -> Unit,
     onEdit: () -> Unit,
@@ -1086,7 +1102,7 @@ private fun PhotoCard(
         }
     }
     val loadedBitmap = bitmap
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (loadedBitmap != null) {
                 Image(
@@ -1098,6 +1114,7 @@ private fun PhotoCard(
             } else {
                 Text(stringResource(R.string.loc4_image_failed, File(photo.filePath).name))
             }
+            planAction()
             val language = AppLanguage.selected(LocalContext.current)
             var categoryMenu by remember(photo.id) { mutableStateOf(false) }
             Box {
