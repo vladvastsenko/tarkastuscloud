@@ -163,7 +163,11 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                             if (!guideContinued && !guideAcknowledged) {
                                 FirstLaunchGuideDialog(onContinue = { guideContinued = true })
                             } else {
-                                val consent = remember { if (BuildConfig.OFFLINE_PREVIEW) null else AdConsentManager(this@MainActivity) }
+                                val consent = remember {
+                                    if (BuildConfig.OFFLINE_PREVIEW ||
+                                        (BuildConfig.CLOUD_BANNER_ID.isBlank() && BuildConfig.PDF_INTERSTITIAL_ID.isBlank())
+                                    ) null else AdConsentManager(this@MainActivity)
+                                }
                                 if (BuildConfig.OFFLINE_PREVIEW) UnifiedLauncher(consent)
                                 else BiometricSessionGate { UnifiedLauncher(consent) }
                             }
