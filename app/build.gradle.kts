@@ -28,6 +28,10 @@ if (playCheckout || playLicenseKey.isNotEmpty()) {
     }
 }
 val productionAds = !preview && !privateDeveloperTest && providers.gradleProperty("productionAds").orNull == "true"
+val playProductionRelease = providers.gradleProperty("playProductionRelease").orNull == "true"
+require(!playProductionRelease || (!preview && !privateDeveloperTest && !arm64Only && productionAds && playCheckout)) {
+    "Play production requires checkout, production ads, all ABIs, and no QA or preview flags"
+}
 
 val cloudKeystorePath = System.getenv("CLOUD_KEYSTORE_PATH")
 val cloudKeystorePassword = System.getenv("CLOUD_KEYSTORE_PASSWORD")
@@ -43,8 +47,8 @@ android {
         minSdk = 26
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         targetSdk = 36
-        versionCode = 14
-        versionName = if (preview) "0.1.13-preview" else "0.1.13"
+        versionCode = 17
+        versionName = if (preview) "0.1.16-preview" else "0.1.16"
         buildConfigField("boolean", "OFFLINE_PREVIEW", preview.toString())
         buildConfigField("boolean", "PREMIUM_CHECKOUT_ENABLED", playCheckout.toString())
         buildConfigField("boolean", "CLOUD_DEVELOPER_TEST", "false")
@@ -56,6 +60,17 @@ android {
 
     buildTypes.getByName("debug") {
         buildConfigField("boolean", "CLOUD_DEVELOPER_TEST", (!preview && privateDeveloperTest).toString())
+    }
+
+    buildTypes.getByName("release") {
+        isMinifyEnabled = true
+        isShrinkResources = true
+        proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        // Google sample ad units belong only to debug fixtures.
+        if (!productionAds) {
+            buildConfigField("String", "CLOUD_BANNER_ID", "\"\"")
+            buildConfigField("String", "PDF_INTERSTITIAL_ID", "\"\"")
+        }
     }
 
     if (!cloudKeystorePath.isNullOrBlank() &&
