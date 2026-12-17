@@ -1,0 +1,123 @@
+name: Cloud Play AAB verification and signing
+on:
+  push:
+    branches: [release/cloud-play-0.1.16]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cloud-play-aab-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/release/cloud-play-0.1.16'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '${{ github.sha }}'
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Fetch and authenticate bundletool
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --retry 3 \
+            https://github.com/google/bundletool/releases/download/1.18.2/bundletool-all-1.18.2.jar \
+            -o "$RUNNER_TEMP/bundletool.jar"
+          printf '%s  %s\n' 378b5434cd1378bef6b2bc527b8c7f0ff2584b273830335bce54d6d0813c8584 "$RUNNER_TEMP/bundletool.jar" | sha256sum -c
+      - name: Compile R8 release candidate and run JVM tests (unsigned)
+        run: |
+          set -euo pipefail
+          if [ ! -f "$ANDROID_HOME/platforms/android-36/android.jar" ]; then
+            sdkmanager 'platforms;android-36'
+          fi
+          gradle :app:testDebugUnitTest :app:bundleRelease --no-daemon \
+            -PofflinePreview=false -PpremiumCheckout=false -PcloudDeveloperTest=false -PproductionAds=false -Parm64Only=false
+          java -jar "$RUNNER_TEMP/bundletool.jar" validate --bundle=app/build/outputs/bundle/release/app-release.aab
+          java -jar "$RUNNER_TEMP/bundletool.jar" dump manifest --bundle=app/build/outputs/bundle/release/app-release.aab > "$RUNNER_TEMP/cloud-manifest.xml"
+          java -jar "$RUNNER_TEMP/bundletool.jar" dump config --bundle=app/build/outputs/bundle/release/app-release.aab > "$RUNNER_TEMP/cloud-bundle-config.json"
+          python3 scripts/check-cloud-release-bundle.py app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/cloud-manifest.xml" "$RUNNER_TEMP/cloud-bundle-config.json"
+      - name: Verify that the Play-only variant refuses a QA build
+        run: |
+          set -euo pipefail
+          if gradle :app:bundleRelease --dry-run --no-daemon -PplayProductionRelease=true \
+              -PcloudDeveloperTest=true -PpremiumCheckout=false > "$RUNNER_TEMP/mixed-release.txt" 2>&1; then
+            echo "Unsafe mixed QA/Play flags were accepted"; exit 1
+          fi
+          grep -F 'Play production requires checkout, production ads, all ABIs, and no QA or preview flags' "$RUNNER_TEMP/mixed-release.txt"
+      - name: Check that the real Cloud Play key and upload signer are configured
+        id: availability
+        env:
+          CLOUD_PLAY_LICENSE_KEY: '${{ secrets.CLOUD_PLAY_LICENSE_KEY }}'
+          CLOUD_KEYSTORE_B64: '${{ secrets.CLOUD_KEYSTORE_B64 }}'
+          CLOUD_KEYSTORE_PASSWORD: '${{ secrets.CLOUD_KEYSTORE_PASSWORD }}'
+          CLOUD_KEY_ALIAS: '${{ secrets.CLOUD_KEY_ALIAS }}'
+        run: |
+          set -euo pipefail
+          if [ -n "$CLOUD_PLAY_LICENSE_KEY" ] && [ -n "$CLOUD_KEYSTORE_B64" ] && \
+              [ -n "$CLOUD_KEYSTORE_PASSWORD" ] && [ -n "$CLOUD_KEY_ALIAS" ]; then
+            echo 'ready=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'ready=false' >> "$GITHUB_OUTPUT"
+            echo '### Not uploadable: live Cloud Play licensing key or signing configuration is missing' >> "$GITHUB_STEP_SUMMARY"
+            echo 'No production bundle will be published by this run. Set CLOUD_PLAY_LICENSE_KEY to the Cloud app-specific Play Console Base64 RSA public key, and ensure the existing Cloud upload signer is configured; then re-run.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Build actual Play bundle without QA or fallback ad settings
+        if: steps.availability.outputs.ready == 'true'
+        env:
+          ORG_GRADLE_PROJECT_cloudPlayLicenseKey: '${{ secrets.CLOUD_PLAY_LICENSE_KEY }}'
+        run: |
+          set -euo pipefail
+          gradle :app:bundleRelease --no-daemon -PplayProductionRelease=true \
+            -PofflinePreview=false -PpremiumCheckout=true -PcloudDeveloperTest=false -PproductionAds=true -Parm64Only=false
+          config=$(find app/build/generated/source/buildConfig/release -name BuildConfig.java -print -quit)
+          test -f "$config"
+          grep -q 'CLOUD_DEVELOPER_TEST = false' "$config"
+          grep -q 'OFFLINE_PREVIEW = false' "$config"
+          grep -q 'PREMIUM_CHECKOUT_ENABLED = true' "$config"
+          grep -q 'ca-app-pub-5274592019802045/9861021951' "$config"
+          grep -q 'ca-app-pub-5274592019802045/8565581148' "$config"
+          ! grep -q 'ca-app-pub-3940256099942544' "$config"
+      - name: Sign, verify and stage the bundle
+        if: steps.availability.outputs.ready == 'true'
+        env:
+          CLOUD_KEYSTORE_B64: '${{ secrets.CLOUD_KEYSTORE_B64 }}'
+          CLOUD_KEYSTORE_PASSWORD: '${{ secrets.CLOUD_KEYSTORE_PASSWORD }}'
+          CLOUD_KEY_ALIAS: '${{ secrets.CLOUD_KEY_ALIAS }}'
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+          umask 077
+          key="$RUNNER_TEMP/cloud-upload-key.p12"
+          trap 'rm -f -- "$key"' EXIT
+          printf '%s' "$CLOUD_KEYSTORE_B64" | tr -d '[:space:]' | base64 --decode > "$key"
+          mkdir -p dist
+          out=dist/Tarkastus-Cloud-0.1.16-play.aab
+          jarsigner -keystore "$key" -storepass:env CLOUD_KEYSTORE_PASSWORD \
+            -keypass:env CLOUD_KEYSTORE_PASSWORD -signedjar "$out" \
+            app/build/outputs/bundle/release/app-release.aab "$CLOUD_KEY_ALIAS"
+          jarsigner -verify "$out" | tee "$RUNNER_TEMP/cloud-jarsigner.txt"
+          grep -Fxq 'jar verified.' "$RUNNER_TEMP/cloud-jarsigner.txt"
+          ! grep -qi 'unsigned entries' "$RUNNER_TEMP/cloud-jarsigner.txt"
+          keytool -printcert -jarfile "$out" | tee dist/certificate.txt
+          grep 'SHA256:' dist/certificate.txt | tr -d '[:space:]:' | tr '[:upper:]' '[:lower:]' | grep -Fxq sha2565ae050fda66bdd28efbd178c811fceb3aeb3669c0f8a0b6ae8e279c6a87612d7
+          java -jar "$RUNNER_TEMP/bundletool.jar" validate --bundle="$out"
+          java -jar "$RUNNER_TEMP/bundletool.jar" dump manifest --bundle="$out" > "$RUNNER_TEMP/cloud-manifest.xml"
+          java -jar "$RUNNER_TEMP/bundletool.jar" dump config --bundle="$out" > "$RUNNER_TEMP/cloud-bundle-config.json"
+          python3 scripts/check-cloud-release-bundle.py "$out" "$RUNNER_TEMP/cloud-manifest.xml" "$RUNNER_TEMP/cloud-bundle-config.json"
+          (cd dist && sha256sum ./*.aab > sha256.txt)
+          printf '%s\n' "$GITHUB_SHA" > dist/source.txt
+      - uses: actions/upload-artifact@v4
+        if: steps.availability.outputs.ready == 'true'
+        with:
+          name: Tarkastus-Cloud-0.1.16-play-AAB
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
