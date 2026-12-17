@@ -84,7 +84,9 @@ jobs:
           grep -q 'PREMIUM_CHECKOUT_ENABLED = true' "$config"
           grep -q 'ca-app-pub-5274592019802045/9861021951' "$config"
           grep -q 'ca-app-pub-5274592019802045/8565581148' "$config"
-          ! grep -q 'ca-app-pub-3940256099942544' "$config"
+          if grep -q 'ca-app-pub-3940256099942544' "$config"; then
+            echo "Production BuildConfig contains a Google sample ad ID"; exit 1
+          fi
       - name: Sign, verify and stage the bundle
         if: steps.availability.outputs.ready == 'true'
         env:
@@ -105,7 +107,9 @@ jobs:
             app/build/outputs/bundle/release/app-release.aab "$CLOUD_KEY_ALIAS"
           jarsigner -verify "$out" | tee "$RUNNER_TEMP/cloud-jarsigner.txt"
           grep -Fxq 'jar verified.' "$RUNNER_TEMP/cloud-jarsigner.txt"
-          ! grep -qi 'unsigned entries' "$RUNNER_TEMP/cloud-jarsigner.txt"
+          if grep -qi 'unsigned entries' "$RUNNER_TEMP/cloud-jarsigner.txt"; then
+            echo "Bundle includes unsigned entries"; exit 1
+          fi
           keytool -printcert -jarfile "$out" | tee dist/certificate.txt
           grep 'SHA256:' dist/certificate.txt | tr -d '[:space:]:' | tr '[:upper:]' '[:lower:]' | grep -Fxq sha2565ae050fda66bdd28efbd178c811fceb3aeb3669c0f8a0b6ae8e279c6a87612d7
           java -jar "$RUNNER_TEMP/bundletool.jar" validate --bundle="$out"
