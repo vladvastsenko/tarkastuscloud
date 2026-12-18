@@ -1,0 +1,87 @@
+# Private tablet QA; independent of the Play upload candidate.
+name: Tarkastus Cloud private APK 0.1.17-preview
+on:
+  push:
+    branches: [test/cloud-trial-pdf-tablet]
+    paths: ['.github/workflows/cloud-private-trial-pdf-tablet.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 6
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Verify the exact source and the verified trial baseline
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor 2856d87ff6b40b6e5ab90dfbc1a2a62ffbe1d64e HEAD
+          printf '%s  %s\n' cfca68c73c057b42576ca5b1d72ae0d954ba227c617a8c10131d76ba535fa333 app/src/main/res/drawable-nodpi/tarkastuscloud.png | sha256sum -c
+      - name: Assemble universal without purchases or ads
+        run: |
+          set -euo pipefail
+          test -f "$ANDROID_HOME/platforms/android-36/android.jar"
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          args=(:app:testDebugUnitTest :app:assembleDebug --no-daemon -PofflinePreview=true -PpremiumCheckout=false -PcloudDeveloperTest=false -PproductionAds=false)
+          if ! gradle "${args[@]}" 2>&1 | tee "$tmp/gradle.log"; then
+            grep -q 'error_prone_annotations-2.11.0.jar.*429' "$tmp/gradle.log"
+            source .github/scripts/cloud-ci-pinned-annotation.sh
+            prepare_cloud_annotation_fallback "$tmp"
+            gradle --init-script "$tmp/only-annotations.gradle" "${args[@]}"
+          fi
+          config=$(find app/build/generated/source/buildConfig/debug -name BuildConfig.java -print -quit)
+          grep -q 'CLOUD_DEVELOPER_TEST = false' "$config"
+          grep -q 'OFFLINE_PREVIEW = true' "$config"
+          grep -q 'PREMIUM_CHECKOUT_ENABLED = false' "$config"
+      - name: Sign and validate permanent-key APK
+        env:
+          CLOUD_KEYSTORE_B64: ${{ secrets.CLOUD_KEYSTORE_B64 }}
+          CLOUD_KEYSTORE_PASSWORD: ${{ secrets.CLOUD_KEYSTORE_PASSWORD }}
+          CLOUD_KEY_ALIAS: ${{ secrets.CLOUD_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/cloud-signing.p12"
+          trap 'rm -f -- "$key"' EXIT
+          test -n "$CLOUD_KEYSTORE_B64" && test -n "$CLOUD_KEYSTORE_PASSWORD" && test -n "$CLOUD_KEY_ALIAS"
+          printf '%s' "$CLOUD_KEYSTORE_B64" | tr -d '[:space:]' | base64 --decode > "$key"
+          bt=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          bt=${bt%/*}
+          mkdir dist
+          out="dist/Tarkastus-Cloud-0.1.17-preview-universal-test.apk"
+          "$bt/zipalign" -f -P 16 4 app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/cloud-aligned.apk"
+          "$bt/apksigner" sign --ks "$key" --ks-key-alias "$CLOUD_KEY_ALIAS" --ks-pass env:CLOUD_KEYSTORE_PASSWORD --key-pass env:CLOUD_KEYSTORE_PASSWORD --out "$out" "$RUNNER_TEMP/cloud-aligned.apk"
+          "$bt/apksigner" verify --verbose --print-certs "$out" | tee dist/certificate.txt
+          grep -Eq '^(Signer #1|V[0-9]+([.][0-9]+)? Signer:) certificate SHA-256 digest: 5ae050fda66bdd28efbd178c811fceb3aeb3669c0f8a0b6ae8e279c6a87612d7$' dist/certificate.txt
+          "$bt/zipalign" -c -P 16 4 "$out"
+          "$bt/aapt" dump badging "$out" > "$RUNNER_TEMP/cloud-badging.txt"
+          grep -F "package: name='fi.vladi.tarkastuscloud' versionCode='18' versionName='0.1.17-preview'" "$RUNNER_TEMP/cloud-badging.txt"
+          grep -Fx "sdkVersion:'26'" "$RUNNER_TEMP/cloud-badging.txt"
+          grep -Fx "targetSdkVersion:'36'" "$RUNNER_TEMP/cloud-badging.txt"
+          abis=$(unzip -Z1 "$out" | awk -F/ '$1 == "lib" && $NF ~ /[.]so$/ { print $2 }' | sort -u | paste -sd' ' -)
+          test "$abis" = 'arm64-v8a armeabi-v7a x86 x86_64'
+          printf 'Verified ABIs: %s\n' "$abis"
+          unzip -p "$out" META-INF/androidx.fragment_fragment.version | grep -Fx '1.5.7'
+          rm -f -- "$out.idsig"
+          (cd dist && sha256sum ./*.apk > sha256.txt)
+          printf '%s\n' "$GITHUB_SHA" > dist/source.txt
+          printf '%s\n' 2856d87ff6b40b6e5ab90dfbc1a2a62ffbe1d64e > dist/feature-source.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tarkastus-Cloud-0.1.17-preview-universal-test
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30

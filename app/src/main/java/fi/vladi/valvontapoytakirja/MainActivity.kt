@@ -456,7 +456,7 @@ private fun ManagementScreen(
             SuiteCloudMenuCard(localBackupLabels(AppLanguage.selected(context))[0], SuiteCloudSymbol.Backup, onLocalBackup)
         }
         SuiteCloudMenuCard(CloudDriveTitle, SuiteCloudSymbol.Drive,
-            onClick = onCloudBackup, enabled = !BuildConfig.OFFLINE_PREVIEW)
+            onClick = onCloudBackup, enabled = !BuildConfig.OFFLINE_PREVIEW || trialPremiumActive)
         OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
             Text("← " + stringResource(R.string.back))
         }

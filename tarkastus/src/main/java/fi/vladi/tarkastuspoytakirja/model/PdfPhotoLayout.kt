@@ -25,6 +25,19 @@ data class PdfPhotoLayout(val columns: Int, val rows: Int) {
         return Batch(count, height)
     }
 
+    /** Landscape pairs retain two full-width rows; portrait pairs benefit from sharing a row. */
+    fun forPortraitPair(alreadyOnPage: Int, firstRatio: Float, secondRatio: Float): PdfPhotoLayout =
+        if (columns == 1 && rows == 2 && alreadyOnPage == 0 &&
+            firstRatio > 0f && firstRatio < 1f && secondRatio > 0f && secondRatio < 1f)
+            PdfPhotoLayout(2, 1)
+        else this
+
+    /** Enlarge a final incomplete grid without stealing space from other photo rows. */
+    fun finalRowHeight(batch: Batch, remaining: Int, availableHeight: Float, alreadyOnPage: Int): Float =
+        if (capacity == 4 && alreadyOnPage == 0 && remaining == batch.count && batch.count <= columns)
+            minOf(availableHeight, batch.cellHeight * 1.15f)
+        else batch.cellHeight
+
     companion object {
         const val GAP = 6f
         const val PHOTO_MARGIN = 24f

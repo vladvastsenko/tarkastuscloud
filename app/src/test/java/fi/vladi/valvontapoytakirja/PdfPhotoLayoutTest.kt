@@ -39,6 +39,23 @@ class PdfPhotoLayoutTest {
         }
     }
 
+    @Test fun portraitPairsShareOneRowButLandscapeAndMixedPairsStayStacked() {
+        val standard = PdfPhotoLayout.forCount(2)
+        assertEquals(PdfPhotoLayout(2, 1), standard.forPortraitPair(0, .75f, .8f))
+        assertEquals(standard, standard.forPortraitPair(0, .75f, 1.5f))
+        assertEquals(standard, standard.forPortraitPair(1, .75f, .8f))
+    }
+
+    @Test fun aShortFourPhotoGridCanUseMoreHeightWithoutChangingTheCount() {
+        val layout = PdfPhotoLayout.forCount(4)
+        val batch = requireNotNull(layout.nextBatch(2, 0, 460f, 731f))
+        assertEquals(2, batch.count)
+        assertTrue(layout.finalRowHeight(batch, 2, 460f, 0) > batch.cellHeight)
+        assertEquals(375f, layout.finalRowHeight(batch, 2, 375f, 0), .01f)
+        assertEquals(batch.cellHeight, layout.finalRowHeight(batch, 3, 460f, 0), .01f)
+        assertEquals(batch.cellHeight, layout.finalRowHeight(batch, 2, 460f, 2), .01f)
+    }
+
     @Test fun oldReportsAndInvalidChoicesUseFourPhotos() {
         assertEquals(4, InspectionReport().photosPerPdfPage)
         assertEquals(4, PdfPhotoLayout.forCount(-1).capacity)
