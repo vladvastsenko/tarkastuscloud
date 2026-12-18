@@ -11,8 +11,9 @@ root = ET.parse(manifest_path).getroot()
 app = root.find("application")
 sdk = root.find("uses-sdk")
 assert root.get("package") == "fi.vladi.tarkastuscloud"
-assert root.get(android + "versionCode") == "18"
-assert root.get(android + "versionName") == "0.1.17"
+assert root.get(android + "versionCode") == "19"
+assert root.get(android + "versionName") == "0.1.18"
+assert sdk.get(android + "minSdkVersion") == "26"
 assert sdk.get(android + "targetSdkVersion") == "36"
 assert app.get(android + "debuggable", "false") == "false"
 assert app.get(android + "testOnly", "false") == "false"

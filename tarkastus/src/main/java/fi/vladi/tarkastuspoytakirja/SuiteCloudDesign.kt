@@ -181,6 +181,7 @@ enum class SuiteCloudSymbol { Inspection, FreeReport, Collection, Settings, Pers
 fun SuiteCloudMenuCard(
     title: String, symbol: SuiteCloudSymbol, onClick: () -> Unit,
     modifier: Modifier = Modifier, enabled: Boolean = true,
+    iconTint: androidx.compose.ui.graphics.Color? = null,
 ) {
     Card(
         onClick = onClick, enabled = enabled,
@@ -195,7 +196,7 @@ fun SuiteCloudMenuCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SuiteCloudIcon(symbol, tint = if (enabled) MaterialTheme.colorScheme.primary else LocalContentColor.current)
+            SuiteCloudIcon(symbol, tint = if (enabled) iconTint ?: MaterialTheme.colorScheme.primary else LocalContentColor.current)
             Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Start)
         }
     }

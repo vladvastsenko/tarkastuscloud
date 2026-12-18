@@ -236,6 +236,12 @@ private fun UnifiedLauncher(consent: AdConsentManager?) {
     val work = rememberLocalWorkGate(premium, trial)
     // Ads and Play are separate; consent is not a prerequisite for using local editors.
     val localTrialEnabled = !isDeveloperTestAccount()
+    DisposableEffect(trial) {
+        PremiumAccess.attachTrial(trial)
+        onDispose { PremiumAccess.detachTrial(trial) }
+    }
+    val localTrialActive = localTrialEnabled && trial.status.active
+    val hasLocalBackupAccess = { premium.localWorkEntitled() || (localTrialEnabled && trial.activeNow()) }
     LaunchedEffect(work.validated) { if (work.validated) premium.refresh() }
     val automaticConsentEligible = work.validated && !(localTrialEnabled && trial.status.active) &&
         permitsCloudAds(BuildConfig.OFFLINE_PREVIEW, premium.active || premium.offlineActive,
@@ -260,11 +266,11 @@ private fun UnifiedLauncher(consent: AdConsentManager?) {
     var showSharedSettings by rememberSaveable { mutableStateOf(false) }
     var showManagement by rememberSaveable { mutableStateOf(false) }
     var showCloudBackup by rememberSaveable { mutableStateOf(false) }
-    val localBackupEntitled = premium.localWorkEntitled()
+    val localBackupEntitled = premium.localWorkEntitled() || localTrialActive
     LaunchedEffect(localBackupEntitled) {
         if (!localBackupEntitled) showLocalBackup = false
     }
-    val driveEntitled = premium.active && work.validated && PremiumAccess.canUseDrive()
+    val driveEntitled = (premium.active || localTrialActive) && work.validated && PremiumAccess.canUseDrive()
     var showUserGuide by rememberSaveable { mutableStateOf(false) }
 
     androidx.activity.compose.BackHandler(enabled = (showLocalBackup || showPremium || showUserGuide || showCloudBackup || showSharedSettings || showManagement)) {
@@ -300,7 +306,7 @@ private fun UnifiedLauncher(consent: AdConsentManager?) {
     }
     Box(Modifier.weight(1f).fillMaxWidth()) {
     if (showLocalBackup && localBackupEntitled) {
-        LocalBackupScreen(onBack = { showLocalBackup = false }, paidAccess = premium::localWorkEntitled)
+        LocalBackupScreen(onBack = { showLocalBackup = false }, paidAccess = hasLocalBackupAccess)
     } else if (showPremium) {
         PremiumManagementScreen(premium, onBack = closePremium,
             trial = trial.takeIf { trialAvailable }, online = work.validated)
@@ -330,7 +336,9 @@ private fun UnifiedLauncher(consent: AdConsentManager?) {
                 showSharedSettings = true
             },
             localBackupAvailable = localBackupEntitled,
-            onLocalBackup = { if (premium.localWorkEntitled()) showLocalBackup = true },
+            paidPremiumActive = premium.paidActive,
+            trialPremiumActive = localTrialActive,
+            onLocalBackup = { if (hasLocalBackupAccess()) showLocalBackup = true },
             onCloudBackup = { if (driveEntitled && hasValidatedWorkConnection(context)) showCloudBackup = true else showPremium = true },
             onPremium = { showPremium = true },
             onUserGuide = { showUserGuide = true },
@@ -404,6 +412,8 @@ private fun CloudAdMobBanner() {
 private fun ManagementScreen(
     onSettings: () -> Unit,
     localBackupAvailable: Boolean,
+    paidPremiumActive: Boolean,
+    trialPremiumActive: Boolean,
     onLocalBackup: () -> Unit,
     onCloudBackup: () -> Unit,
     onPremium: () -> Unit,
@@ -431,7 +441,14 @@ private fun ManagementScreen(
             }
         }
         PdfPhotoQualitySetting()
-        SuiteCloudMenuCard("Premium", SuiteCloudSymbol.Premium, onPremium)
+        val selectedLanguage = AppLanguage.selected(context)
+        val premiumLabel = when {
+            paidPremiumActive -> "Premium · " + subscriptionLabel(selectedLanguage, SubscriptionState.ACTIVE)
+            trialPremiumActive -> trialFullWords(selectedLanguage).active
+            else -> "Premium"
+        }
+        SuiteCloudMenuCard(premiumLabel, SuiteCloudSymbol.Premium, onPremium,
+            iconTint = if (paidPremiumActive) androidx.compose.ui.graphics.Color(0xFFA8750A) else null)
         if (!BuildConfig.OFFLINE_PREVIEW) BiometricSettingsControl()
         SuiteCloudMenuCard(stringResource(R.string.shared_settings), SuiteCloudSymbol.Settings, onSettings)
         SuiteCloudMenuCard(stringResource(R.string.user_guide_title), SuiteCloudSymbol.Guide, onUserGuide)

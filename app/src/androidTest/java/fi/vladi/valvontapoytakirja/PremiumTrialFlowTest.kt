@@ -38,6 +38,10 @@ class PremiumTrialFlowTest {
                 compose.onNodeWithText("Start 7 free days").performScrollTo().performClick()
                 compose.onNodeWithText("Premium trial: 7 days left").assertExists()
                 assertTrue(prefs.contains("started"))
+                compose.onNodeWithText("Back").performScrollTo().performClick()
+                compose.waitForIdle()
+                compose.onNodeWithText("Premium trial is active").assertExists()
+                compose.onNodeWithText(localBackupLabels("en")[0]).assertExists()
             }
 
             val past = System.currentTimeMillis() - TRIAL_DURATION_MS - 1
@@ -61,6 +65,35 @@ class PremiumTrialFlowTest {
             if (previousLang == null) lang.edit().remove("ui_language").commit()
             else lang.edit().putString("ui_language", previousLang).commit()
             guide.edit().putBoolean("acknowledged", previousGuide).commit()
+        }
+    }
+
+    @Test fun installationTrialAuthorizesDriveWithoutCreatingAPaidLeaseAndExpires() {
+        assumeTrue(BuildConfig.OFFLINE_PREVIEW)
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("cloud_installation_trial", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        val start = TrialTime(2_000_000L, 5_000L, 5)
+        var clock = start
+        val trial = PremiumTrial(context) { clock }
+        PremiumAccess.attachTrial(trial)
+        try {
+            org.junit.Assert.assertFalse(PremiumAccess.canUseDrive())
+            assertTrue(trial.start())
+            assertTrue(PremiumAccess.canUseDrive())
+            org.junit.Assert.assertFalse(PremiumAccess.hasPlayDriveLease())
+            val transfer = PremiumAccess.beginTransfer()
+            PremiumAccess.revoke()
+            PremiumAccess.requireTransfer(transfer)
+            clock = start.copy(wall = start.wall + TRIAL_DURATION_MS,
+                elapsed = start.elapsed + TRIAL_DURATION_MS)
+            org.junit.Assert.assertFalse(PremiumAccess.canUseDrive())
+            assertTrue(runCatching { PremiumAccess.requireTransfer(transfer) }.isFailure)
+            assertTrue(runCatching { PremiumAccess.beginTransfer() }.isFailure)
+            org.junit.Assert.assertFalse(trial.start())
+        } finally {
+            PremiumAccess.detachTrial(trial)
+            prefs.edit().clear().commit()
         }
     }
 }
