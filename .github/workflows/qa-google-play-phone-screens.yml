@@ -17,6 +17,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
+      - run: python3 -m py_compile .github/qa/play-phone-capture.py
       - name: Assemble ordinary UI for a clean test emulator
         run: gradle :app:assembleDebug --no-daemon -PofflinePreview=true -PpremiumCheckout=false -PproductionAds=false
       - name: Enable accelerated Android emulation
