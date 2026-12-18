@@ -505,8 +505,8 @@ object ReportPdfGenerator {
             labeledField(FollowUpLabels.text("recheck", language), FollowUpLabels.date(observation.reinspectionDate))
             }
             if (observation.photos.isNotEmpty()) {
-                // Keep a clear three-line separation between the location/details and photos.
-                spacer(42f)
+                // Reserve less whitespace for the two common large-photo presets.
+                spacer(if (photoLayout.capacity == 2 || photoLayout.capacity == 4) 24f else 42f)
                 val grouped = observation.photos.groupBy { PhotoCategories.normalize(it.category) }
                 val categorized = grouped.keys.any { it.isNotEmpty() }
                 for (category in PhotoCategories.ids) {
@@ -520,13 +520,28 @@ object ReportPdfGenerator {
                 var photoIndex = 0
                 while (photoIndex < photos.size) {
                     val remaining = photos.size - photoIndex
-                    val batch = photoLayout.nextBatch(remaining, photosOnPage, photoBottom - y, fullPhotoHeight)
+                    val firstRatio = if (photoLayout.capacity == 2 && photosOnPage == 0 && remaining >= 2)
+                        photoAspect(photos[photoIndex]) else 0f
+                    val secondRatio = if (firstRatio > 0f && firstRatio < 1f)
+                        photoAspect(photos[photoIndex + 1]) else 0f
+                    val layout = photoLayout.forPortraitPair(photosOnPage, firstRatio, secondRatio)
+                    val available = photoBottom - y
+                    val sideBySide = layout != photoLayout
+                    val pairHeight = if (sideBySide) {
+                        val columnWidth = (pageWidth - photoMargin * 2 - photoGap) / 2f
+                        // A row need not take a whole page to give the pair its natural height.
+                        minOf(fullPhotoHeight, columnWidth / minOf(firstRatio, secondRatio) +
+                            maxOf(photoNotesHeight(photos[photoIndex], photoMarkers),
+                                photoNotesHeight(photos[photoIndex + 1], photoMarkers)))
+                    } else fullPhotoHeight
+                    val batch = layout.nextBatch(remaining, photosOnPage, available, pairHeight)
                     if (batch == null) {
                         nextPage()
                         continue
                     }
                     val pagePhotos = photos.subList(photoIndex, photoIndex + batch.count)
-                    drawPhotoGrid(pagePhotos, batch.cellHeight, photoLayout.columns, photoMarkers)
+                    val cellHeight = layout.finalRowHeight(batch, remaining, available, photosOnPage)
+                    drawPhotoGrid(pagePhotos, cellHeight, layout.columns, photoMarkers)
                     photosOnPage += batch.count
                     photoIndex += batch.count
                     if (photoIndex < photos.size) nextPage()
@@ -551,12 +566,24 @@ object ReportPdfGenerator {
             y += rows * cellHeight + (rows - 1).coerceAtLeast(0) * verticalGap + 10f
         }
 
+        private fun photoDisplayPath(photo: ReportPhoto): String =
+            photo.annotatedPath.takeIf { it.isNotBlank() && File(it).exists() } ?: photo.filePath
+
+        private fun photoAspect(photo: ReportPhoto): Float {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(photoDisplayPath(photo), bounds)
+            return if (bounds.outWidth > 0 && bounds.outHeight > 0)
+                bounds.outWidth.toFloat() / bounds.outHeight else 0f
+        }
+
+        private fun photoNotesHeight(photo: ReportPhoto, markers: Map<String, NumberedPlanPin>): Float =
+            (if (photo.caption.isBlank()) 0f else 22f) + (if (photo.id in markers) 10f else 0f)
+
         private fun drawObservationPhoto(photo: ReportPhoto, marker: NumberedPlanPin?, left: Float, top: Float, width: Float, height: Float) {
             // Keep the original caption's two lines; add a separate reference line only for a marked photo.
             val captionHeight = (if (photo.caption.isBlank()) 0f else 22f) + (if (marker == null) 0f else 10f)
             val imageRect = RectF(left, top, left + width, top + height - captionHeight)
-            val annotatedPath = photo.annotatedPath.takeIf { it.isNotBlank() && File(it).exists() }
-            val displayPath = annotatedPath ?: photo.filePath
+            val displayPath = photoDisplayPath(photo)
             val bitmap = decodePdfBitmap(displayPath, 2200)
             if (bitmap != null) {
                 try {
@@ -570,7 +597,7 @@ object ReportPdfGenerator {
                     imageRect.centerY() + drawHeight / 2f
                 )
                 photoQuality.drawPhoto(page.canvas, bitmap, destination, imagePaint, displayPath,
-                    scaledPagePhotos, hasMarkup = annotatedPath != null)
+                    scaledPagePhotos, hasMarkup = displayPath == photo.annotatedPath)
                 } finally { bitmap.recycle() }
             }
             if (marker != null) {
