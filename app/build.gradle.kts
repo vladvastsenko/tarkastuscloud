@@ -47,10 +47,11 @@ android {
         minSdk = 26
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         targetSdk = 36
-        versionCode = 17
-        versionName = if (preview) "0.1.16-preview" else "0.1.16"
+        versionCode = 18
+        versionName = if (preview) "0.1.17-preview" else "0.1.17"
         buildConfigField("boolean", "OFFLINE_PREVIEW", preview.toString())
         buildConfigField("boolean", "PREMIUM_CHECKOUT_ENABLED", playCheckout.toString())
+        buildConfigField("boolean", "PLAY_REVIEW_ENABLED", playProductionRelease.toString())
         buildConfigField("boolean", "CLOUD_DEVELOPER_TEST", "false")
         buildConfigField("String", "CLOUD_PLAY_LICENSE_KEY", "\"$playLicenseKey\"")
         manifestPlaceholders["cloudAdMobAppId"] = if (!preview && !privateDeveloperTest) "ca-app-pub-5274592019802045~8397178305" else "ca-app-pub-3940256099942544~3347511713"

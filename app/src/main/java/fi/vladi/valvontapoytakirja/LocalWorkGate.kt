@@ -99,7 +99,7 @@ internal fun rememberLocalWorkGate(premium: PremiumController, trial: PremiumTri
         }
     }
     // PremiumController already observes Play/lease changes and checks its expiry.
-    LaunchedEffect(gate, premium.offlineActive, premium.active, trial.status.active) { gate.refresh() }
+    LaunchedEffect(gate, premium.offlineActive, premium.active, premium.reviewActive, trial.status.active) { gate.refresh() }
     return gate
 }
 

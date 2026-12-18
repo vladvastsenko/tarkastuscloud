@@ -16,6 +16,7 @@ internal const val CLOUD_DRIVE_LEASE_MS = 10L * 60L * 1000L
 internal object PremiumAccess {
     @Volatile private var onlineUntil = 0L
     @Volatile private var developerFree = false
+    @Volatile private var reviewActive = false
     private var revision = 0L
 
     @Synchronized fun setDeveloperFree(free: Boolean) {
@@ -24,11 +25,19 @@ internal object PremiumAccess {
             revision++
         }
     }
+    @Synchronized fun setReviewActive(active: Boolean) {
+        val granted = active && reviewAccessEnabled()
+        if (granted != reviewActive) {
+            reviewActive = granted
+            revision++
+        }
+    }
     fun developerPremium(): Boolean = isDeveloperTestAccount() && !developerFree
     fun clear() { onlineUntil = 0L }
-    @Synchronized fun revoke() { clear(); revision++ }
+    @Synchronized fun revoke() { clear(); if (!reviewActive) revision++ }
     fun acceptOnlineCheck() { onlineUntil = SystemClock.elapsedRealtime() + CLOUD_DRIVE_LEASE_MS }
-    fun canUseDrive(): Boolean = developerPremium() ||
+    fun canUseDrive(): Boolean = reviewActive || developerPremium() || hasPlayDriveLease()
+    fun hasPlayDriveLease(): Boolean =
         permitsDriveWindow(BuildConfig.OFFLINE_PREVIEW, BuildConfig.PREMIUM_CHECKOUT_ENABLED, SystemClock.elapsedRealtime(), onlineUntil)
     fun requireCloud() { check(canUseDrive()) { "Premium required" } }
 

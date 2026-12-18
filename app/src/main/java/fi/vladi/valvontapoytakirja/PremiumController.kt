@@ -21,15 +21,37 @@ internal fun validPlaySignature(publicKey: String, data: String, signature: Stri
 }.getOrDefault(false)
 
 internal class PremiumController(private val app: Context, private val offlineWork: OfflineWorkStore) {
-    var active by mutableStateOf(PremiumAccess.developerPremium())
+    private val reviewStore = ReviewAccessStore(app)
+    val reviewAvailable: Boolean get() = reviewAccessEnabled()
+    var reviewActive by mutableStateOf(reviewStore.active())
         private set
-    var offlineActive by mutableStateOf(BuildConfig.PREMIUM_CHECKOUT_ENABLED && offlineWork.permits())
-        private set
-    var adsStatusKnown by mutableStateOf(!BuildConfig.PREMIUM_CHECKOUT_ENABLED)
-        private set
+    private var playActive by mutableStateOf(PremiumAccess.developerPremium())
+    private var playOfflineActive by mutableStateOf(BuildConfig.PREMIUM_CHECKOUT_ENABLED && offlineWork.permits())
+    private var playAdsStatusKnown by mutableStateOf(!BuildConfig.PREMIUM_CHECKOUT_ENABLED)
+    val active: Boolean get() = reviewActive || playActive
+    val offlineActive: Boolean get() = reviewActive || playOfflineActive
+    val adsStatusKnown: Boolean get() = reviewActive || playAdsStatusKnown
+
+    init { PremiumAccess.setReviewActive(reviewActive) }
+
+    fun activateReview(code: String): Boolean {
+        if (!reviewStore.activate(code)) return false
+        PremiumAccess.setReviewActive(true)
+        reviewActive = true
+        return true
+    }
+
+    fun deactivateReview(): Boolean {
+        if (!reviewStore.deactivate()) return false
+        PremiumAccess.setReviewActive(false)
+        reviewActive = false
+        tick()
+        refresh()
+        return true
+    }
     var error by mutableStateOf(false)
         private set
-    var subscriptionState by mutableStateOf(if (active) SubscriptionState.ACTIVE else SubscriptionState.FREE)
+    var subscriptionState by mutableStateOf(if (playActive) SubscriptionState.ACTIVE else SubscriptionState.FREE)
         private set
     var simulatedState by mutableStateOf(SubscriptionState.FREE)
         private set
@@ -50,7 +72,7 @@ internal class PremiumController(private val app: Context, private val offlineWo
         if (!BuildConfig.DEBUG || !BuildConfig.OFFLINE_PREVIEW) return
         simulatedState = state
         subscriptionState = state
-        active = state in setOf(SubscriptionState.ACTIVE, SubscriptionState.CANCELLED, SubscriptionState.GRACE_PERIOD)
+        playActive = state in setOf(SubscriptionState.ACTIVE, SubscriptionState.CANCELLED, SubscriptionState.GRACE_PERIOD)
     }
 
     fun setDeveloperFree(free: Boolean) {
@@ -59,18 +81,18 @@ internal class PremiumController(private val app: Context, private val offlineWo
         tick()
     }
 
-    fun localWorkEntitled(): Boolean = if (isDeveloperTestAccount()) PremiumAccess.developerPremium()
+    fun localWorkEntitled(): Boolean = if (reviewActive) true else if (isDeveloperTestAccount()) PremiumAccess.developerPremium()
         else if (BuildConfig.OFFLINE_PREVIEW) active else BuildConfig.PREMIUM_CHECKOUT_ENABLED && offlineWork.permits()
 
     fun tick() {
         if (isDeveloperTestAccount()) {
-            active = PremiumAccess.developerPremium()
-            adsStatusKnown = true
-            subscriptionState = if (active) SubscriptionState.ACTIVE else SubscriptionState.FREE
+            playActive = PremiumAccess.developerPremium()
+            playAdsStatusKnown = true
+            subscriptionState = if (playActive) SubscriptionState.ACTIVE else SubscriptionState.FREE
         } else if (BuildConfig.PREMIUM_CHECKOUT_ENABLED) {
-            offlineActive = offlineWork.permits()
-            if (!offlineActive || !hasValidatedWorkConnection(app) || !PremiumAccess.canUseDrive()) {
-                active = false
+            playOfflineActive = offlineWork.permits()
+            if (!playOfflineActive || !hasValidatedWorkConnection(app) || !PremiumAccess.hasPlayDriveLease()) {
+                playActive = false
                 PremiumAccess.clear()
             }
         }
@@ -157,25 +179,25 @@ internal class PremiumController(private val app: Context, private val offlineWo
 
     private fun acceptActive() {
         offlineWork.acceptActivePlayCheck()
-        offlineActive = offlineWork.permits()
-        active = true
-        adsStatusKnown = true
+        playOfflineActive = offlineWork.permits()
+        playActive = true
+        playAdsStatusKnown = true
         subscriptionState = SubscriptionState.ACTIVE
         PremiumAccess.acceptOnlineCheck()
     }
 
     private fun deny(state: SubscriptionState, showAds: Boolean) {
         offlineWork.clear()
-        offlineActive = false
-        active = false
-        adsStatusKnown = showAds
+        playOfflineActive = false
+        playActive = false
+        playAdsStatusKnown = showAds
         subscriptionState = state
         PremiumAccess.revoke()
     }
 
     private fun liveUnavailable() {
-        active = false
-        adsStatusKnown = false
+        playActive = false
+        playAdsStatusKnown = false
         subscriptionState = SubscriptionState.UNKNOWN
         PremiumAccess.clear()
         error = true
@@ -199,7 +221,7 @@ internal class PremiumController(private val app: Context, private val offlineWo
         else error = result != BillingClient.BillingResponseCode.OK && result != BillingClient.BillingResponseCode.USER_CANCELED
     }
 
-    fun close() { disposed = true; PremiumAccess.clear(); billing?.close(); billing = null }
+    fun close() { disposed = true; PremiumAccess.setReviewActive(false); PremiumAccess.clear(); billing?.close(); billing = null }
 }
 
 @Composable
