@@ -130,4 +130,8 @@
   <string name="pro_document_title">Título personalizado do documento (opcional)</string>
   <string name="legacy_pdf_save">Guardar PDF</string>
   <string name="legacy_pdf_save_message">Guarde o PDF fora da aplicação para o conservar após a desinstalação.</string>
+    <string name="report_add_site_fields">Adicionar campos da obra</string>
+    <string name="report_site_fields_switch_blocked">O relatório contém campos preenchidos da obra atual. Limpe-os ou remova-os em Campos adicionais antes de mudar de cliente ou de obra. O relatório não foi alterado.</string>
+    <string name="pdf_local_saved">PDF guardado em %1$s</string>
+    <string name="pdf_local_permission_denied">O PDF não foi guardado. Permita o acesso ao armazenamento e tente novamente.</string>
 </resources>

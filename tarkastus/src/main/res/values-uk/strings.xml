@@ -130,4 +130,8 @@
   <string name="pro_document_title">Власний заголовок документа (необов’язково)</string>
   <string name="legacy_pdf_save">Зберегти PDF</string>
   <string name="legacy_pdf_save_message">Збережіть PDF за межами програми, щоб він залишився доступним після її видалення.</string>
+    <string name="report_add_site_fields">Додати поля об’єкта</string>
+    <string name="report_site_fields_switch_blocked">Звіт містить заповнені поля поточного об’єкта. Очистьте або видаліть їх у розділі «Додаткові поля», перш ніж змінити клієнта чи об’єкт. Звіт не змінено.</string>
+    <string name="pdf_local_saved">PDF збережено в %1$s</string>
+    <string name="pdf_local_permission_denied">Не вдалося зберегти PDF. Дозвольте доступ до сховища й спробуйте ще раз.</string>
 </resources>

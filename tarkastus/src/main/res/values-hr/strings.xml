@@ -130,4 +130,8 @@
   <string name="pro_document_title">Prilagođeni naslov dokumenta (nije obvezno)</string>
   <string name="legacy_pdf_save">Spremi PDF</string>
   <string name="legacy_pdf_save_message">Spremite PDF izvan aplikacije kako bi ostao dostupan i nakon deinstalacije.</string>
+    <string name="report_add_site_fields">Dodaj polja gradilišta</string>
+    <string name="report_site_fields_switch_blocked">Izvještaj sadrži ispunjena polja trenutačnog gradilišta. Ispraznite ih ili uklonite u odjeljku Dodatna polja prije promjene klijenta ili gradilišta. Izvještaj nije promijenjen.</string>
+    <string name="pdf_local_saved">PDF je spremljen u %1$s</string>
+    <string name="pdf_local_permission_denied">PDF nije spremljen. Dopustite pristup pohrani i pokušajte ponovno.</string>
 </resources>

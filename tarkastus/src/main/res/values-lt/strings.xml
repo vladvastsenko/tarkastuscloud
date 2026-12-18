@@ -129,4 +129,8 @@
     <string name="pro_document_title">Dokumento pavadinimas (neprivalomas)</string>
     <string name="legacy_pdf_save">Išsaugoti PDF</string>
     <string name="legacy_pdf_save_message">Išsaugokite PDF už programos ribų, kad failas liktų pašalinus programą.</string>
+    <string name="report_add_site_fields">Pridėti objekto laukus</string>
+    <string name="report_site_fields_switch_blocked">Ataskaitoje yra užpildytų dabartinio objekto laukų. Prieš keisdami klientą ar objektą, išvalykite arba pašalinkite juos skiltyje Papildomi laukai. Ataskaita nepakeista.</string>
+    <string name="pdf_local_saved">PDF išsaugotas: %1$s</string>
+    <string name="pdf_local_permission_denied">PDF failas neišsaugotas. Suteikite prieigą prie saugyklos ir bandykite dar kartą.</string>
 </resources>

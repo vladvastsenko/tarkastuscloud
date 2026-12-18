@@ -129,4 +129,8 @@
     <string name="pro_document_title">Titolo personalizzato del documento (facoltativo)</string>
     <string name="legacy_pdf_save">Salva PDF</string>
     <string name="legacy_pdf_save_message">Salva il PDF fuori dall’app per conservarlo dopo la disinstallazione.</string>
+    <string name="report_add_site_fields">Aggiungi i campi del cantiere</string>
+    <string name="report_site_fields_switch_blocked">Il rapporto contiene campi compilati del cantiere attuale. Svuotali o rimuovili in Campi aggiuntivi prima di cambiare cliente o cantiere. Il rapporto non è stato modificato.</string>
+    <string name="pdf_local_saved">PDF salvato in %1$s</string>
+    <string name="pdf_local_permission_denied">Il PDF non è stato salvato. Consenti l’accesso allo spazio di archiviazione e riprova.</string>
 </resources>

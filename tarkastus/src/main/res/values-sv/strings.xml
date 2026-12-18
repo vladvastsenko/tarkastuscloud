@@ -129,4 +129,8 @@
     <string name="pro_document_title">Egen dokumenttitel (valfritt)</string>
     <string name="legacy_pdf_save">Spara PDF</string>
     <string name="legacy_pdf_save_message">Spara PDF-filen utanför appen så att den finns kvar efter avinstallation.</string>
+    <string name="report_add_site_fields">Lägg till objektets fält</string>
+    <string name="report_site_fields_switch_blocked">Rapporten innehåller ifyllda fält från det aktuella objektet. Töm eller ta bort dem under Extra fält innan du byter kund eller objekt. Rapporten ändrades inte.</string>
+    <string name="pdf_local_saved">PDF-filen sparades i %1$s</string>
+    <string name="pdf_local_permission_denied">PDF-filen sparades inte. Tillåt åtkomst till lagringsutrymmet och försök igen.</string>
 </resources>

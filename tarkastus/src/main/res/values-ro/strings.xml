@@ -130,4 +130,8 @@
   <string name="pro_document_title">Titlu personalizat al documentului (opțional)</string>
   <string name="legacy_pdf_save">Salvați PDF-ul</string>
   <string name="legacy_pdf_save_message">Salvați PDF-ul în afara aplicației pentru a-l păstra după dezinstalare.</string>
+    <string name="report_add_site_fields">Adaugă câmpurile șantierului</string>
+    <string name="report_site_fields_switch_blocked">Raportul conține câmpuri completate ale șantierului actual. Golește-le sau elimină-le din Câmpuri suplimentare înainte de a schimba clientul sau șantierul. Raportul nu a fost modificat.</string>
+    <string name="pdf_local_saved">PDF salvat în %1$s</string>
+    <string name="pdf_local_permission_denied">PDF-ul nu a fost salvat. Permite accesul la spațiul de stocare și încearcă din nou.</string>
 </resources>

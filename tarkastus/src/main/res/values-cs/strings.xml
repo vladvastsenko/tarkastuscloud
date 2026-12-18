@@ -130,4 +130,8 @@
   <string name="pro_document_title">Vlastní název dokumentu (volitelný)</string>
   <string name="legacy_pdf_save">Uložit PDF</string>
   <string name="legacy_pdf_save_message">Uložte PDF mimo aplikaci, aby vám zůstalo i po její odinstalaci.</string>
+    <string name="report_add_site_fields">Přidat pole stavby</string>
+    <string name="report_site_fields_switch_blocked">Zpráva obsahuje vyplněná pole aktuální stavby. Před změnou zákazníka nebo stavby je vymažte či odstraňte v části Další pole. Zpráva nebyla změněna.</string>
+    <string name="pdf_local_saved">PDF uloženo do %1$s</string>
+    <string name="pdf_local_permission_denied">PDF se neuložilo. Povolte přístup k úložišti a zkuste to znovu.</string>
 </resources>

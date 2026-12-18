@@ -130,4 +130,8 @@
   <string name="pro_document_title">Egyéni dokumentumcím (opcionális)</string>
   <string name="legacy_pdf_save">PDF mentése</string>
   <string name="legacy_pdf_save_message">Mentse a PDF-et az alkalmazáson kívülre, hogy az eltávolítás után is megmaradjon.</string>
+    <string name="report_add_site_fields">Helyszíni mezők hozzáadása</string>
+    <string name="report_site_fields_switch_blocked">A jelentés az aktuális helyszínhez tartozó kitöltött mezőket tartalmaz. Az ügyfél vagy a helyszín módosítása előtt ürítse ki vagy távolítsa el ezeket a További mezők résznél. A jelentés nem változott.</string>
+    <string name="pdf_local_saved">PDF mentve ide: %1$s</string>
+    <string name="pdf_local_permission_denied">A PDF mentése nem sikerült. Engedélyezze a tárhelyhez való hozzáférést, majd próbálkozzon újra.</string>
 </resources>

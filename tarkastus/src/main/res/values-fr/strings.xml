@@ -129,4 +129,8 @@
     <string name="pro_document_title">Titre personnalisé du document (facultatif)</string>
     <string name="legacy_pdf_save">Enregistrer le PDF</string>
     <string name="legacy_pdf_save_message">Enregistrez le PDF en dehors de l’application pour le conserver après la désinstallation.</string>
+    <string name="report_add_site_fields">Ajouter les champs du chantier</string>
+    <string name="report_site_fields_switch_blocked">Le rapport contient des champs remplis pour le chantier actuel. Videz-les ou supprimez-les dans Champs supplémentaires avant de changer de client ou de chantier. Le rapport n’a pas été modifié.</string>
+    <string name="pdf_local_saved">PDF enregistré dans %1$s</string>
+    <string name="pdf_local_permission_denied">Le PDF n’a pas été enregistré. Autorisez l’accès au stockage et réessayez.</string>
 </resources>

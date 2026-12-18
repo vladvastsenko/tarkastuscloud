@@ -129,4 +129,8 @@
     <string name="pro_document_title">Własny tytuł dokumentu (opcjonalnie)</string>
     <string name="legacy_pdf_save">Zapisz PDF</string>
     <string name="legacy_pdf_save_message">Zapisz plik PDF poza aplikacją, aby zachować go po odinstalowaniu aplikacji.</string>
+    <string name="report_add_site_fields">Dodaj pola obiektu</string>
+    <string name="report_site_fields_switch_blocked">Raport zawiera wypełnione pola bieżącego obiektu. Wyczyść lub usuń je w sekcji Dodatkowe pola przed zmianą klienta lub obiektu. Raport nie został zmieniony.</string>
+    <string name="pdf_local_saved">Zapisano plik PDF w %1$s</string>
+    <string name="pdf_local_permission_denied">Plik PDF nie został zapisany. Zezwól na dostęp do pamięci i spróbuj ponownie.</string>
 </resources>

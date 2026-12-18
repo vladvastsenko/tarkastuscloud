@@ -130,4 +130,8 @@
   <string name="pro_document_title">Προσαρμοσμένος τίτλος εγγράφου (προαιρετικό)</string>
   <string name="legacy_pdf_save">Αποθήκευση PDF</string>
   <string name="legacy_pdf_save_message">Αποθηκεύστε το PDF εκτός της εφαρμογής για να το διατηρήσετε μετά την απεγκατάσταση.</string>
+    <string name="report_add_site_fields">Προσθήκη πεδίων έργου</string>
+    <string name="report_site_fields_switch_blocked">Η αναφορά περιέχει συμπληρωμένα πεδία του τρέχοντος έργου. Κενώστε ή αφαιρέστε τα στα Πρόσθετα πεδία πριν αλλάξετε πελάτη ή έργο. Η αναφορά δεν τροποποιήθηκε.</string>
+    <string name="pdf_local_saved">Το PDF αποθηκεύτηκε στο %1$s</string>
+    <string name="pdf_local_permission_denied">Το PDF δεν αποθηκεύτηκε. Επιτρέψτε την πρόσβαση στον αποθηκευτικό χώρο και δοκιμάστε ξανά.</string>
 </resources>

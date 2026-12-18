@@ -129,4 +129,8 @@
     <string name="pro_document_title">Dokumenta virsraksts (neobligāts)</string>
     <string name="legacy_pdf_save">Saglabāt PDF</string>
     <string name="legacy_pdf_save_message">Saglabājiet PDF ārpus lietotnes, lai fails paliktu pēc lietotnes atinstalēšanas.</string>
+    <string name="report_add_site_fields">Pievienot objekta laukus</string>
+    <string name="report_site_fields_switch_blocked">Pārskatā ir aizpildīti pašreizējā objekta lauki. Pirms klienta vai objekta maiņas notīriet vai noņemiet tos sadaļā Papildu lauki. Pārskats netika mainīts.</string>
+    <string name="pdf_local_saved">PDF saglabāts: %1$s</string>
+    <string name="pdf_local_permission_denied">PDF fails netika saglabāts. Atļaujiet piekļuvi krātuvei un mēģiniet vēlreiz.</string>
 </resources>

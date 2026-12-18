@@ -130,4 +130,8 @@
   <string name="pro_document_title">Персонализирано заглавие на документа (по избор)</string>
   <string name="legacy_pdf_save">Запазване на PDF</string>
   <string name="legacy_pdf_save_message">Запазете PDF файла извън приложението, за да остане достъпен и след деинсталирането му.</string>
+    <string name="report_add_site_fields">Добавяне на полета на обекта</string>
+    <string name="report_site_fields_switch_blocked">Отчетът съдържа попълнени полета за текущия обект. Изчистете или премахнете тези полета в „Допълнителни полета“, преди да смените клиента или обекта. Отчетът не е променен.</string>
+    <string name="pdf_local_saved">PDF файлът е запазен в %1$s</string>
+    <string name="pdf_local_permission_denied">PDF файлът не е запазен. Разрешете достъп до хранилището и опитайте отново.</string>
 </resources>

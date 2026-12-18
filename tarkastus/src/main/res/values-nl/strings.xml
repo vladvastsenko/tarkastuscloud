@@ -130,4 +130,8 @@
     <string name="pro_document_title">Eigen documenttitel (optioneel)</string>
     <string name="legacy_pdf_save">PDF opslaan</string>
     <string name="legacy_pdf_save_message">Sla de PDF buiten de app op om deze te bewaren als je de app verwijdert.</string>
+    <string name="report_add_site_fields">Locatievelden toevoegen</string>
+    <string name="report_site_fields_switch_blocked">Het rapport bevat ingevulde velden van de huidige locatie. Maak deze leeg of verwijder ze bij Aanvullende velden voordat je de klant of locatie wijzigt. Het rapport is niet gewijzigd.</string>
+    <string name="pdf_local_saved">PDF opgeslagen in %1$s</string>
+    <string name="pdf_local_permission_denied">De PDF is niet opgeslagen. Sta toegang tot de opslag toe en probeer het opnieuw.</string>
 </resources>

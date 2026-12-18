@@ -129,4 +129,8 @@
     <string name="pro_document_title">Egen dokumenttitel (valgfrit)</string>
     <string name="legacy_pdf_save">Gem PDF</string>
     <string name="legacy_pdf_save_message">Gem PDF-filen uden for appen for at beholde den efter afinstallation.</string>
+    <string name="report_add_site_fields">Tilføj felter for byggepladsen</string>
+    <string name="report_site_fields_switch_blocked">Rapporten indeholder udfyldte felter fra den aktuelle byggeplads. Ryd eller fjern dem under Ekstra felter, før du skifter kunde eller byggeplads. Rapporten blev ikke ændret.</string>
+    <string name="pdf_local_saved">PDF gemt i %1$s</string>
+    <string name="pdf_local_permission_denied">PDF-filen blev ikke gemt. Giv adgang til lageret, og prøv igen.</string>
 </resources>

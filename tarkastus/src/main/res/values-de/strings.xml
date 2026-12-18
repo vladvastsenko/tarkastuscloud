@@ -129,4 +129,8 @@
     <string name="pro_document_title">Eigener Dokumenttitel (optional)</string>
     <string name="legacy_pdf_save">PDF speichern</string>
     <string name="legacy_pdf_save_message">Speichern Sie die PDF-Datei außerhalb der App, damit sie nach der Deinstallation erhalten bleibt.</string>
+    <string name="report_add_site_fields">Objektfelder hinzufügen</string>
+    <string name="report_site_fields_switch_blocked">Der Bericht enthält ausgefüllte Felder des aktuellen Objekts. Leeren oder entfernen Sie diese unter Zusatzfelder, bevor Sie den Kunden oder das Objekt wechseln. Der Bericht wurde nicht geändert.</string>
+    <string name="pdf_local_saved">PDF gespeichert unter %1$s</string>
+    <string name="pdf_local_permission_denied">Die PDF-Datei wurde nicht gespeichert. Erlauben Sie den Speicherzugriff und versuchen Sie es erneut.</string>
 </resources>

@@ -129,4 +129,8 @@
     <string name="pro_document_title">Dokumendi oma pealkiri (valikuline)</string>
     <string name="legacy_pdf_save">Salvesta PDF</string>
     <string name="legacy_pdf_save_message">Salvesta PDF väljapoole rakendust, et fail säiliks ka pärast rakenduse eemaldamist.</string>
+    <string name="report_add_site_fields">Lisa objekti väljad</string>
+    <string name="report_site_fields_switch_blocked">Aruandes on praeguse objekti täidetud väljad. Enne kliendi või objekti vahetamist tühjenda või eemalda need jaotises Lisaväljad. Aruannet ei muudetud.</string>
+    <string name="pdf_local_saved">PDF salvestati asukohta %1$s</string>
+    <string name="pdf_local_permission_denied">PDF-faili ei salvestatud. Luba juurdepääs salvestusruumile ja proovi uuesti.</string>
 </resources>

@@ -130,4 +130,8 @@
   <string name="pro_document_title">Naslov dokumenta po meri (neobvezno)</string>
   <string name="legacy_pdf_save">Shrani PDF</string>
   <string name="legacy_pdf_save_message">Shranite PDF zunaj aplikacije, da bo ostal dostopen tudi po odstranitvi aplikacije.</string>
+    <string name="report_add_site_fields">Dodaj polja gradbišča</string>
+    <string name="report_site_fields_switch_blocked">Poročilo vsebuje izpolnjena polja trenutnega gradbišča. Pred zamenjavo stranke ali gradbišča jih počistite ali odstranite v razdelku Dodatna polja. Poročilo ni bilo spremenjeno.</string>
+    <string name="pdf_local_saved">PDF je shranjen v %1$s</string>
+    <string name="pdf_local_permission_denied">PDF ni bil shranjen. Dovolite dostop do shrambe in poskusite znova.</string>
 </resources>

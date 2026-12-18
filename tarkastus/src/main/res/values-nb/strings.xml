@@ -129,4 +129,8 @@
     <string name="pro_document_title">Egen dokumenttittel (valgfritt)</string>
     <string name="legacy_pdf_save">Lagre PDF</string>
     <string name="legacy_pdf_save_message">Lagre PDF-filen utenfor appen for å beholde den etter avinstallering.</string>
+    <string name="report_add_site_fields">Legg til felter for byggeplassen</string>
+    <string name="report_site_fields_switch_blocked">Rapporten inneholder utfylte felter fra den gjeldende byggeplassen. Tøm eller fjern dem under Tilleggsfelt før du bytter kunde eller byggeplass. Rapporten ble ikke endret.</string>
+    <string name="pdf_local_saved">PDF lagret i %1$s</string>
+    <string name="pdf_local_permission_denied">PDF-filen ble ikke lagret. Gi tilgang til lagringsplassen og prøv igjen.</string>
 </resources>
