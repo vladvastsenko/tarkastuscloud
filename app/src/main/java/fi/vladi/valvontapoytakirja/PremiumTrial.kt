@@ -11,7 +11,7 @@ import kotlinx.coroutines.delay
  * The state lives outside filesDir (ZIP and Drive contents), and Android backup is disabled. */
 internal class PremiumTrial(context: Context, private val now: () -> TrialTime = installationClock(context)) {
     private val prefs = context.applicationContext.getSharedPreferences("cloud_installation_trial", Context.MODE_PRIVATE)
-    private var record = load()
+    @Volatile private var record = load()
     var status by mutableStateOf(snapshot())
         private set
 

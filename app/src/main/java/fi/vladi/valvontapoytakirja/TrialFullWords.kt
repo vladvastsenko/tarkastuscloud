@@ -3,8 +3,8 @@ package fi.vladi.valvontapoytakirja
 internal data class TrialFullWords(val description: String, val active: String)
 
 internal fun trialFullWords(language: String): TrialFullWords = when (language.substringBefore('-').lowercase()) {
-    "ru" -> TrialFullWords("Семь дней Premium: работа без интернета и без рекламы. Банковская карта, оплата и автопродление не нужны.", "Пробный Premium активен")
-    "fi" -> TrialFullWords("Seitsemän päivää Premiumia: offline-työskentely ja ei mainoksia. Ei korttia, maksua tai automaattista uusintaa.", "Premium-kokeilu on käytössä")
+    "ru" -> TrialFullWords("Семь дней со всеми функциями Premium, в том числе резервными копиями и Google Drive. Для Drive нужен интернет. Банковская карта, оплата и автопродление не нужны.", "Пробный Premium активен")
+    "fi" -> TrialFullWords("Seitsemän päivää kaikkia Premium-ominaisuuksia, myös varmuuskopiointi ja Google Drive. Drive tarvitsee verkkoyhteyden. Ei korttia, maksua tai automaattista uusintaa.", "Premium-kokeilu on käytössä")
     "et" -> TrialFullWords("Seitse päeva Premiumi: töö võrguühenduseta ja ilma reklaamideta. Kaarti, makset ega automaatset uuendamist pole.", "Premiumi prooviperiood on aktiivne")
     "sv" -> TrialFullWords("Sju dagar med Premium: offlinearbete utan annonser. Inget kort, ingen betalning och ingen automatisk förnyelse.", "Provperioden för Premium är aktiv")
     "nb" -> TrialFullWords("Sju dager med Premium: arbeid frakoblet uten annonser. Ingen kort, betaling eller automatisk fornyelse.", "Premium-prøven er aktiv")
@@ -27,5 +27,5 @@ internal fun trialFullWords(language: String): TrialFullWords = when (language.s
     "sl" -> TrialFullWords("Sedem dni Premiuma: delo brez povezave in brez oglasov. Brez kartice, plačila ali samodejnega podaljšanja.", "Preizkus Premium je aktiven")
     "el" -> TrialFullWords("Επτά ημέρες Premium: εργασία εκτός σύνδεσης και χωρίς διαφημίσεις. Χωρίς κάρτα, πληρωμή ή αυτόματη ανανέωση.", "Η δοκιμή Premium είναι ενεργή")
     "uk" -> TrialFullWords("Сім днів Premium: робота без інтернету та без реклами. Без картки, оплати й автоматичного продовження.", "Пробний Premium активний")
-    else -> TrialFullWords("Seven days of Premium, including offline work and no ads. No card, payment or automatic renewal.", "Premium trial is active")
+    else -> TrialFullWords("Seven days of all Premium features, including backups and Google Drive. Drive needs an internet connection. No card, payment or automatic renewal.", "Premium trial is active")
 }

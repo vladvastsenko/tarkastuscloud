@@ -28,6 +28,8 @@ internal class PremiumController(private val app: Context, private val offlineWo
     private var playActive by mutableStateOf(PremiumAccess.developerPremium())
     private var playOfflineActive by mutableStateOf(BuildConfig.PREMIUM_CHECKOUT_ENABLED && offlineWork.permits())
     private var playAdsStatusKnown by mutableStateOf(!BuildConfig.PREMIUM_CHECKOUT_ENABLED)
+    val paidActive: Boolean get() = !BuildConfig.DEBUG && BuildConfig.PREMIUM_CHECKOUT_ENABLED &&
+        (playActive || playOfflineActive)
     val active: Boolean get() = reviewActive || playActive
     val offlineActive: Boolean get() = reviewActive || playOfflineActive
     val adsStatusKnown: Boolean get() = reviewActive || playAdsStatusKnown
