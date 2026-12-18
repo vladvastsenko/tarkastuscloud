@@ -61,13 +61,18 @@ jobs:
           CLOUD_KEY_ALIAS: '${{ secrets.CLOUD_KEY_ALIAS }}'
         run: |
           set -euo pipefail
+          # Play's app-specific RSA verification key is public; the upload signer is not.
+          if [ -z "$CLOUD_PLAY_LICENSE_KEY" ]; then
+            CLOUD_PLAY_LICENSE_KEY=$(tr -d '[:space:]' < config/cloud-play-license-public-key.txt)
+          fi
+          printf '%s' "$CLOUD_PLAY_LICENSE_KEY" | base64 --decode | sha256sum | grep -q '^8d37592283777ba5b8801a99a24017c5523acd63e182d437244537e174f431e6 '
           if [ -n "$CLOUD_PLAY_LICENSE_KEY" ] && [ -n "$CLOUD_KEYSTORE_B64" ] && \
               [ -n "$CLOUD_KEYSTORE_PASSWORD" ] && [ -n "$CLOUD_KEY_ALIAS" ]; then
             echo 'ready=true' >> "$GITHUB_OUTPUT"
           else
             echo 'ready=false' >> "$GITHUB_OUTPUT"
             echo '### Not uploadable: live Cloud Play licensing key or signing configuration is missing' >> "$GITHUB_STEP_SUMMARY"
-            echo 'No production bundle will be published by this run. Set CLOUD_PLAY_LICENSE_KEY to the Cloud app-specific Play Console Base64 RSA public key, and ensure the existing Cloud upload signer is configured; then re-run.' >> "$GITHUB_STEP_SUMMARY"
+            echo 'No production bundle will be published by this run. Ensure the existing Cloud upload signer is configured; then re-run.' >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Build actual Play bundle without QA or fallback ad settings
         if: steps.availability.outputs.ready == 'true'
@@ -75,6 +80,10 @@ jobs:
           ORG_GRADLE_PROJECT_cloudPlayLicenseKey: '${{ secrets.CLOUD_PLAY_LICENSE_KEY }}'
         run: |
           set -euo pipefail
+          if [ -z "$ORG_GRADLE_PROJECT_cloudPlayLicenseKey" ]; then
+            export ORG_GRADLE_PROJECT_cloudPlayLicenseKey=$(tr -d '[:space:]' < config/cloud-play-license-public-key.txt)
+          fi
+          printf '%s' "$ORG_GRADLE_PROJECT_cloudPlayLicenseKey" | base64 --decode | sha256sum | grep -q '^8d37592283777ba5b8801a99a24017c5523acd63e182d437244537e174f431e6 '
           gradle :app:bundleRelease --no-daemon -PplayProductionRelease=true \
             -PofflinePreview=false -PpremiumCheckout=true -PcloudDeveloperTest=false -PproductionAds=true -Parm64Only=false
           config=$(find app/build/generated/source/buildConfig/release -name BuildConfig.java -print -quit)
