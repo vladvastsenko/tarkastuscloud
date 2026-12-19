@@ -192,7 +192,9 @@ private fun CloudWelcomeTheme(content: @Composable () -> Unit) = MaterialTheme(
 private fun FirstLaunchLanguageScreen(onContinue: (String) -> Unit) {
     val languages = AppLanguage.options
     val context = LocalContext.current
-    var selected by rememberSaveable { mutableStateOf("en") }
+    var selected by rememberSaveable {
+        mutableStateOf(AppLanguage.suggestedForFirstLaunch(android.content.res.Resources.getSystem().configuration.locales[0]))
+    }
     var expanded by remember { mutableStateOf(false) }
     CloudBrandWelcome {
         Column(
