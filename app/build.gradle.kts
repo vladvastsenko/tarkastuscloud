@@ -59,6 +59,14 @@ android {
         buildConfigField("String", "PDF_INTERSTITIAL_ID", if (productionAds) "\"ca-app-pub-5274592019802045/8565581148\"" else "\"ca-app-pub-3940256099942544/1033173712\"")
     }
 
+    // The Settings picker can switch independently of the phone's Play languages.
+    // Keep every translation installed; locale changes must also work offline.
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
+
     buildTypes.getByName("debug") {
         buildConfigField("boolean", "CLOUD_DEVELOPER_TEST", (!preview && privateDeveloperTest).toString())
     }
