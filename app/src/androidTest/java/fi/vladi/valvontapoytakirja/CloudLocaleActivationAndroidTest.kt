@@ -24,6 +24,37 @@ import org.junit.runner.RunWith
 class CloudLocaleActivationAndroidTest {
     @get:Rule val compose=createEmptyComposeRule()
 
+    private data class UiLabels(val settingsTitle: String, val sharedSettings: String, val newReport: String)
+
+    // Independent screen expectations: never read the locale under test for expected labels.
+    private val uiLabels = linkedMapOf(
+        "fi" to UiLabels("Asetukset ja synkronointi", "Yhteiset asetukset", "Uusi pöytäkirja"),
+        "da" to UiLabels("Indstillinger og synkronisering", "Fælles indstillinger", "Ny rapport"),
+        "el" to UiLabels("Ρυθμίσεις και συγχρονισμός", "Κοινές ρυθμίσεις", "Νέα έκθεση"),
+        "ru" to UiLabels("Настройки и синхронизация", "Общие настройки", "Новый отчёт"),
+        "et" to UiLabels("Seaded ja sünkroonimine", "Ühised seaded", "Uus aruanne"),
+        "sv" to UiLabels("Inställningar och synkronisering", "Gemensamma inställningar", "Nytt protokoll"),
+        "nb" to UiLabels("Innstillinger og synkronisering", "Felles innstillinger", "Ny rapport"),
+        "it" to UiLabels("Impostazioni e sincronizzazione", "Impostazioni comuni", "Nuovo rapporto"),
+        "fr" to UiLabels("Paramètres et synchronisation", "Paramètres communs", "Nouveau rapport"),
+        "es" to UiLabels("Ajustes y sincronización", "Ajustes comunes", "Nuevo informe"),
+        "de" to UiLabels("Einstellungen und Synchronisierung", "Gemeinsame Einstellungen", "Neuer Bericht"),
+        "pl" to UiLabels("Ustawienia i synchronizacja", "Ustawienia wspólne", "Nowy raport"),
+        "lt" to UiLabels("Nustatymai ir sinchronizavimas", "Bendrieji nustatymai", "Nauja ataskaita"),
+        "lv" to UiLabels("Iestatījumi un sinhronizācija", "Kopīgie iestatījumi", "Jauns pārskats"),
+        "nl" to UiLabels("Instellingen en synchronisatie", "Gedeelde instellingen", "Nieuw rapport"),
+        "pt" to UiLabels("Definições e sincronização", "Definições partilhadas", "Novo relatório"),
+        "cs" to UiLabels("Nastavení a synchronizace", "Sdílená nastavení", "Nový protokol"),
+        "sk" to UiLabels("Nastavenia a synchronizácia", "Zdieľané nastavenia", "Nový protokol"),
+        "hu" to UiLabels("Beállítások és szinkronizálás", "Megosztott beállítások", "Új jegyzőkönyv"),
+        "ro" to UiLabels("Setări și sincronizare", "Setări partajate", "Raport nou"),
+        "bg" to UiLabels("Настройки и синхронизиране", "Споделени настройки", "Нов протокол"),
+        "hr" to UiLabels("Postavke i sinkronizacija", "Zajedničke postavke", "Novi izvještaj"),
+        "sl" to UiLabels("Nastavitve in sinhronizacija", "Skupne nastavitve", "Novo poročilo"),
+        "en" to UiLabels("Settings and synchronization", "Shared settings", "New report"),
+        "uk" to UiLabels("Налаштування й синхронізація", "Спільні налаштування", "Новий звіт"),
+    )
+
     private val additionalPdfCaptions=mapOf(
         "nl" to "ALGEMENE BEVINDINGEN",
         "pt" to "OBSERVAÇÕES GERAIS",
@@ -43,6 +74,7 @@ class CloudLocaleActivationAndroidTest {
         val activeBaseline="en fi sv nb da et lv lt ru fr es it de pl".split(" ").toSet()
         assertEquals(activeBaseline+additionalPdfCaptions.keys,AppLanguage.options.map{it.first}.toSet())
         assertEquals(25,AppLanguage.options.size)
+        assertEquals(AppLanguage.supported, uiLabels.keys)
         additionalPdfCaptions.keys.forEach{code->
             assertFalse("$code needs a localized option",AppLanguage.label(code)=="English")
             assertFalse("$code needs its own flag",AppLanguage.flaggedLabel(code).startsWith("🌐"))
@@ -60,7 +92,7 @@ class CloudLocaleActivationAndroidTest {
                 fun home()=compose.waitUntil(20_000){
                     compose.onAllNodesWithTag("suite-management").fetchSemanticsNodes().isNotEmpty()
                 }
-                fun choose(code:String,expectedTitle:String,expectedSettings:String,expectedNewReport:String){
+                fun choose(code:String, labels:UiLabels){
                     home()
                     compose.onNodeWithTag("suite-management").performClick()
                     compose.onNodeWithText(AppLanguage.flaggedLabel(AppLanguage.selected(context)))
@@ -69,19 +101,17 @@ class CloudLocaleActivationAndroidTest {
                         .performScrollTo().assertHasClickAction().performClick()
                     // Settings is restored across recreation; check the new language before going back.
                     compose.waitUntil(20_000){
-                        compose.onAllNodesWithText(expectedTitle).fetchSemanticsNodes().isNotEmpty()
+                        compose.onAllNodesWithText(labels.settingsTitle).fetchSemanticsNodes().isNotEmpty()
                     }
-                    compose.onNodeWithText(expectedSettings).assertIsDisplayed()
+                    compose.onNodeWithText(labels.sharedSettings).performScrollTo().assertIsDisplayed()
                     scenario.onActivity { assertEquals(code,it.resources.configuration.locales[0].language) }
                     assertEquals(code,AppLanguage.selected(context))
                     scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
                     home()
-                    compose.onNodeWithText(expectedNewReport+" ▾").assertIsDisplayed()
+                    compose.onNodeWithText(labels.newReport+" ▾").assertIsDisplayed()
+                    android.util.Log.i("CloudLocaleAudit", "Verified $code: Settings title, shared settings, and new report")
                 }
-                choose("da","Indstillinger og synkronisering","Fælles indstillinger","Ny rapport")
-                choose("en","Settings and synchronization","Shared settings","New report")
-                choose("el","Ρυθμίσεις και συγχρονισμός","Κοινές ρυθμίσεις","Νέα έκθεση")
-                choose("uk","Налаштування й синхронізація","Спільні налаштування","Новий звіт")
+                uiLabels.forEach { (code, labels) -> choose(code, labels) }
                 scenario.recreate()
                 home()
                 compose.onNodeWithText("Новий звіт ▾").assertIsDisplayed()
