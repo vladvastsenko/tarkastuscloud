@@ -60,7 +60,7 @@ class CloudLocaleActivationAndroidTest {
                 fun home()=compose.waitUntil(20_000){
                     compose.onAllNodesWithTag("suite-management").fetchSemanticsNodes().isNotEmpty()
                 }
-                fun choose(code:String,expectedSettings:String,expectedNewReport:String){
+                fun choose(code:String,expectedTitle:String,expectedSettings:String,expectedNewReport:String){
                     home()
                     compose.onNodeWithTag("suite-management").performClick()
                     compose.onNodeWithText(AppLanguage.flaggedLabel(AppLanguage.selected(context)))
@@ -69,16 +69,19 @@ class CloudLocaleActivationAndroidTest {
                         .performScrollTo().assertHasClickAction().performClick()
                     // Settings is restored across recreation; check the new language before going back.
                     compose.waitUntil(20_000){
-                        compose.onAllNodesWithText(expectedSettings).fetchSemanticsNodes().isNotEmpty()
+                        compose.onAllNodesWithText(expectedTitle).fetchSemanticsNodes().isNotEmpty()
                     }
+                    compose.onNodeWithText(expectedSettings).assertIsDisplayed()
                     scenario.onActivity { assertEquals(code,it.resources.configuration.locales[0].language) }
                     assertEquals(code,AppLanguage.selected(context))
                     scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
                     home()
                     compose.onNodeWithText(expectedNewReport+" ▾").assertIsDisplayed()
                 }
-                choose("el","Κοινές ρυθμίσεις","Νέα έκθεση")
-                choose("uk","Спільні налаштування","Новий звіт")
+                choose("da","Indstillinger og synkronisering","Fælles indstillinger","Ny rapport")
+                choose("en","Settings and synchronization","Shared settings","New report")
+                choose("el","Ρυθμίσεις και συγχρονισμός","Κοινές ρυθμίσεις","Νέα έκθεση")
+                choose("uk","Налаштування й синхронізація","Спільні налаштування","Новий звіт")
                 scenario.recreate()
                 home()
                 compose.onNodeWithText("Новий звіт ▾").assertIsDisplayed()

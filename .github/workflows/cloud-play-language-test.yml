@@ -1,0 +1,67 @@
+name: Cloud Play bundle language delivery
+on:
+  push:
+    branches: [work/cloud-play-language-switch]
+  pull_request:
+    paths:
+      - app/build.gradle.kts
+      - app/src/androidTest/java/fi/vladi/valvontapoytakirja/CloudLocaleActivationAndroidTest.kt
+      - .github/workflows/cloud-play-language-test.yml
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '${{ github.event.pull_request.head.sha || github.sha }}'
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Build unsigned release and installable test bundles
+        run: |
+          set -euo pipefail
+          if [ ! -f "$ANDROID_HOME/platforms/android-36/android.jar" ]; then
+            sdkmanager 'platforms;android-36'
+          fi
+          gradle --no-daemon :app:bundleRelease -PofflinePreview=false -PpremiumCheckout=false -PproductionAds=false
+          gradle --no-daemon :app:bundleDebug :app:assembleDebugAndroidTest -PofflinePreview=true -PpremiumCheckout=false -PproductionAds=false
+      - name: Verify that the actual release AAB disables language splitting
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --retry 3 \
+            https://github.com/google/bundletool/releases/download/1.18.2/bundletool-all-1.18.2.jar \
+            -o "$RUNNER_TEMP/bundletool.jar"
+          printf '%s  %s\n' 378b5434cd1378bef6b2bc527b8c7f0ff2584b273830335bce54d6d0813c8584 "$RUNNER_TEMP/bundletool.jar" | sha256sum -c
+          java -jar "$RUNNER_TEMP/bundletool.jar" validate --bundle=app/build/outputs/bundle/release/app-release.aab
+          java -jar "$RUNNER_TEMP/bundletool.jar" dump config --bundle=app/build/outputs/bundle/release/app-release.aab > "$RUNNER_TEMP/cloud-config.json"
+          python3 -c 'import json,sys; conf=json.load(open(sys.argv[1])); assert any(d.get("value")=="LANGUAGE" and d.get("negate") is True for d in conf["optimizations"]["splitsConfig"]["splitDimension"]), "Play release must keep language resources in the installed app"' "$RUNNER_TEMP/cloud-config.json"
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Test Settings on an installed device-targeted APK set
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          arch: x86_64
+          target: google_apis
+          script: |
+            set -euo pipefail
+            java -jar "$RUNNER_TEMP/bundletool.jar" get-device-spec --output="$RUNNER_TEMP/cloud-device.json"
+            python3 -c 'import json,sys; path=sys.argv[1]; spec=json.load(open(path)); spec["supportedLocales"]=["fi-FI"]; json.dump(spec,open(path,"w"))' "$RUNNER_TEMP/cloud-device.json"
+            java -jar "$RUNNER_TEMP/bundletool.jar" build-apks --bundle=app/build/outputs/bundle/debug/app-debug.aab --output="$RUNNER_TEMP/cloud-test.apks" --device-spec="$RUNNER_TEMP/cloud-device.json" --ks="$HOME/.android/debug.keystore" --ks-key-alias=androiddebugkey --ks-pass=pass:android --key-pass=pass:android
+            java -jar "$RUNNER_TEMP/bundletool.jar" install-apks --apks="$RUNNER_TEMP/cloud-test.apks"
+            adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb shell am instrument -w -e class 'fi.vladi.valvontapoytakirja.CloudLocaleActivationAndroidTest#all25AreSelectableAndNewChoiceSurvivesActivityRecreation' fi.vladi.tarkastuscloud.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/cloud-locale-test.txt"
+            grep -Fxq 'OK (1 test)' "$RUNNER_TEMP/cloud-locale-test.txt"
