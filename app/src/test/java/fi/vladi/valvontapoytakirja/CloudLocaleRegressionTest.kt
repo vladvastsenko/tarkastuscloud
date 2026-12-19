@@ -3,6 +3,7 @@ package fi.vladi.valvontapoytakirja
 import android.content.Context
 import fi.vladi.tarkastuspoytakirja.AppLanguage
 import fi.vladi.tarkastuspoytakirja.model.InspectionReport
+import fi.vladi.tarkastuspoytakirja.model.ReportTypes
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.*
@@ -41,6 +42,12 @@ class CloudLocaleRegressionTest {
             if (old == null) edit.remove("ui_language") else edit.putString("ui_language", old)
             edit.commit()
         }
+    }
+
+    @Test
+    fun dutchCustomReportAndFreeFormDocumentHaveCorrectTitles() {
+        assertEquals("Rapport op maat", ReportTypes.title("custom", "nl"))
+        assertEquals("Document in vrije vorm", ReportTypes.title("freeform", "nl"))
     }
 
     @Test

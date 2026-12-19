@@ -10,8 +10,8 @@ internal object AdditionalCloudReportTitles {
             "warranty" to "Garantie-inspectie",
             "visit" to "Verslag van een locatiebezoek",
             "supervision" to "Toezichtrapport",
-            "custom" to "Document in vrije vorm",
-            "freeform" to "Rapport op maat",
+            "custom" to "Rapport op maat",
+            "freeform" to "Document in vrije vorm",
         ),
         "pt" to mapOf(
             "inspection" to "Relatório de inspeção",
