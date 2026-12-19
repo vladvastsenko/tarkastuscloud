@@ -57,11 +57,11 @@ jobs:
           arch: x86_64
           target: google_apis
           script: |
-            set -euo pipefail
             java -jar "$RUNNER_TEMP/bundletool.jar" get-device-spec --output="$RUNNER_TEMP/cloud-device.json"
             python3 -c 'import json,sys; path=sys.argv[1]; spec=json.load(open(path)); spec["supportedLocales"]=["fi-FI"]; json.dump(spec,open(path,"w"))' "$RUNNER_TEMP/cloud-device.json"
             java -jar "$RUNNER_TEMP/bundletool.jar" build-apks --bundle=app/build/outputs/bundle/debug/app-debug.aab --output="$RUNNER_TEMP/cloud-test.apks" --device-spec="$RUNNER_TEMP/cloud-device.json" --ks="$HOME/.android/debug.keystore" --ks-key-alias=androiddebugkey --ks-pass=pass:android --key-pass=pass:android
             java -jar "$RUNNER_TEMP/bundletool.jar" install-apks --apks="$RUNNER_TEMP/cloud-test.apks"
             adb install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-            adb shell am instrument -w -e class 'fi.vladi.valvontapoytakirja.CloudLocaleActivationAndroidTest#all25AreSelectableAndNewChoiceSurvivesActivityRecreation' fi.vladi.tarkastuscloud.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/cloud-locale-test.txt"
+            adb shell am instrument -w -e class 'fi.vladi.valvontapoytakirja.CloudLocaleActivationAndroidTest#all25AreSelectableAndNewChoiceSurvivesActivityRecreation' fi.vladi.tarkastuscloud.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/cloud-locale-test.txt"
+            cat "$RUNNER_TEMP/cloud-locale-test.txt"
             grep -Fxq 'OK (1 test)' "$RUNNER_TEMP/cloud-locale-test.txt"
