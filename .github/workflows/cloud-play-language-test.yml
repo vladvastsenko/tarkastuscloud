@@ -1,7 +1,7 @@
 name: Cloud Play bundle language delivery
 on:
   push:
-    branches: [work/cloud-play-language-switch]
+    branches: [work/cloud-play-language-switch, release/cloud-play-0.1.19-candidate]
   pull_request:
     paths:
       - app/build.gradle.kts

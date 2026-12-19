@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
 """Verify manifest identity and ELF load segment alignment from a Cloud bundle."""
+import json
 import struct
 import sys
 import xml.etree.ElementTree as ET
 import zipfile
 
-bundle, manifest_path, config_path = sys.argv[1:]
+bundle, manifest_path, config_path = sys.argv[1:4]
+version_code, version_name = sys.argv[4:] or ("19", "0.1.18")
 android = "{http://schemas.android.com/apk/res/android}"
 root = ET.parse(manifest_path).getroot()
 app = root.find("application")
 sdk = root.find("uses-sdk")
 assert root.get("package") == "fi.vladi.tarkastuscloud"
-assert root.get(android + "versionCode") == "19"
-assert root.get(android + "versionName") == "0.1.18"
+assert root.get(android + "versionCode") == version_code
+assert root.get(android + "versionName") == version_name
 assert sdk.get(android + "minSdkVersion") == "26"
 assert sdk.get(android + "targetSdkVersion") == "36"
 assert app.get(android + "debuggable", "false") == "false"
@@ -22,6 +24,13 @@ assert app.get(android + "usesCleartextTraffic") == "false"
 assert any(m.get(android + "name") == "com.google.android.gms.ads.APPLICATION_ID" and
            m.get(android + "value") == "ca-app-pub-5274592019802045~8397178305"
            for m in app.findall("meta-data"))
+
+if version_code == "20":
+    with open(config_path, encoding="utf-8") as file:
+        dims = json.load(file)["optimizations"]["splitsConfig"]["splitDimension"]
+    assert any(d.get("value") == "LANGUAGE" and d.get("negate") is True for d in dims), (
+        "Play must install every language for offline or independent in-app switching"
+    )
 
 def verify_elf(data, name):
     assert data[:4] == b"\x7fELF" and data[4] == 2, name

@@ -47,8 +47,8 @@ android {
         minSdk = 26
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         targetSdk = 36
-        versionCode = 19
-        versionName = if (preview) "0.1.18-preview" else "0.1.18"
+        versionCode = 20
+        versionName = if (preview) "0.1.19-preview" else "0.1.19"
         buildConfigField("boolean", "OFFLINE_PREVIEW", preview.toString())
         buildConfigField("boolean", "PREMIUM_CHECKOUT_ENABLED", playCheckout.toString())
         buildConfigField("boolean", "PLAY_REVIEW_ENABLED", playProductionRelease.toString())
