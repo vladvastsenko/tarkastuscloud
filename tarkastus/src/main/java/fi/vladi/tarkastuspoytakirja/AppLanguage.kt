@@ -46,6 +46,12 @@ object AppLanguage {
         else -> "🌐"
     }} ${label(code)}"
 
+    /** Read the phone locale outside the application-localized Context on first launch only. */
+    fun suggestedForFirstLaunch(phoneLocale: Locale): String {
+        val code = if (phoneLocale.language == "no") "nb" else phoneLocale.language
+        return code.takeIf { it in supported } ?: "en"
+    }
+
     fun selected(context: Context): String =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(KEY, "en")?.takeIf { it in supported } ?: "en"
