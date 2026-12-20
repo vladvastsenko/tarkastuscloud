@@ -18,6 +18,13 @@ dependencyResolutionManagement {
                 includeModule("org.reactivestreams", "reactive-streams")
                 includeGroup("com.squareup.okhttp3")
                 includeGroup("com.squareup.okio")
+                // Resolve approved mirror POM parents and BOMs on the same host as test artifacts.
+                includeModule("org.jetbrains.kotlinx", "kotlinx-coroutines-bom")
+                includeModule("org.hamcrest", "hamcrest-parent")
+                includeModule("org.jetbrains.kotlinx", "kotlinx-coroutines-test")
+                includeModule("org.jetbrains.kotlinx", "kotlinx-coroutines-test-jvm")
+                includeModule("org.hamcrest", "hamcrest-library")
+                includeModule("org.hamcrest", "hamcrest-integration")
             }
         }
         mavenCentral()

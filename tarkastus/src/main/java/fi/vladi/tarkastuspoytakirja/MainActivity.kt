@@ -337,7 +337,7 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
                     SharedDocumentsArchive.archiveFile(context, pdf, "Raportit/PDF/Kokonaisraportit",
                         pdf.name, "application/pdf", overwrite = false).also {
                         if (it != null && pdf.isFile && pdf.length() > 0L)
-                            fi.vladi.tarkastuspoytakirja.pdf.PdfCreationCounter.recordSuccess(context)
+                            fi.vladi.tarkastuspoytakirja.pdf.PdfCreationCounter.recordSuccess()
                     }
                 }
                 if (archived == null) context.pdfToast(fi.vladi.tarkastuspoytakirja.storage.pdfArchiveFailureMessage(context))
@@ -474,7 +474,7 @@ fun TarkastusApp(onManagement: (() -> Unit)? = null, homeFooter: @Composable () 
                             pdf.name,
                             "application/pdf"
                         ).also { if (it != null && pdf.isFile && pdf.length() > 0L) {
-                            fi.vladi.tarkastuspoytakirja.pdf.PdfCreationCounter.recordSuccess(context)
+                            fi.vladi.tarkastuspoytakirja.pdf.PdfCreationCounter.recordSuccess()
                         } }
                     }
                     if (archived == null) context.pdfToast(fi.vladi.tarkastuspoytakirja.storage.pdfArchiveFailureMessage(context))

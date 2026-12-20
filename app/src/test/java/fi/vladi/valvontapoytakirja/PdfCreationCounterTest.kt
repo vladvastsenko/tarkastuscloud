@@ -1,6 +1,5 @@
 package fi.vladi.valvontapoytakirja
 
-import android.content.Context
 import fi.vladi.tarkastuspoytakirja.pdf.PdfCreationCounter
 import org.junit.After
 import org.junit.Assert.*
@@ -8,64 +7,52 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSystemClock
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], application = android.app.Application::class)
+@Config(sdk = [28], manifest = Config.NONE)
 class PdfCreationCounterTest {
-    private val context: Context get() = RuntimeEnvironment.getApplication()
-    private val prefs get() = context.getSharedPreferences("pdf_creation_counter", Context.MODE_PRIVATE)
-    private val key = "saved_pdfs_since_ad_v2"
-
-    @Before fun reset() {
+    @Before fun init() {
         PdfCreationCounter.setAdsAllowed(false)
-        prefs.edit().clear().commit()
         PdfCreationCounter.setAdsAllowed(true)
     }
     @After fun cleanup() { PdfCreationCounter.setAdsAllowed(false) }
 
-    @Test fun twentiethAndFortiethAreSingleOpportunities() {
-        repeat(2) {
-            repeat(19) { PdfCreationCounter.recordSuccess(context); assertFalse(PdfCreationCounter.takeOpportunity(context)) }
-            PdfCreationCounter.recordSuccess(context)
-            assertTrue(PdfCreationCounter.takeOpportunity(context))
-            assertFalse(PdfCreationCounter.takeOpportunity(context))
-        }
-        assertEquals(0L, prefs.getLong(key, -1L))
+    @Test fun requiresTwoCompletedSavesAndConsumesAtTheList() {
+        assertFalse(PdfCreationCounter.takeOpportunity())
+        PdfCreationCounter.recordSuccess()
+        assertFalse(PdfCreationCounter.takeOpportunity())
+        PdfCreationCounter.recordSuccess()
+        assertTrue(PdfCreationCounter.takeOpportunity())
+        assertFalse(PdfCreationCounter.takeOpportunity())
+        PdfCreationCounter.recordSuccess()
+        assertFalse(PdfCreationCounter.takeOpportunity())
     }
 
-    @Test fun persistedCountIsUsedAndPremiumCreatesNoDebt() {
-        prefs.edit().putLong(key, 19L).commit()
+    @Test fun losingEligibilityClearsPendingAndDoesNotCountLaterIneligibleActions() {
+        repeat(2) { PdfCreationCounter.recordSuccess() }
         PdfCreationCounter.setAdsAllowed(false)
-        PdfCreationCounter.recordSuccess(context)
-        assertEquals(0L, prefs.getLong(key, -1L))
+        repeat(2) { PdfCreationCounter.recordSuccess() }
         PdfCreationCounter.setAdsAllowed(true)
-        assertFalse(PdfCreationCounter.takeOpportunity(context))
-        repeat(19) { PdfCreationCounter.recordSuccess(context); assertFalse(PdfCreationCounter.takeOpportunity(context)) }
-        PdfCreationCounter.recordSuccess(context)
-        assertTrue(PdfCreationCounter.takeOpportunity(context))
+        assertFalse(PdfCreationCounter.takeOpportunity())
+        PdfCreationCounter.recordSuccess()
+        assertFalse(PdfCreationCounter.takeOpportunity())
     }
 
-    @Test fun revokingConsentClearsPendingOpportunity() {
-        repeat(20) { PdfCreationCounter.recordSuccess(context) }
-        PdfCreationCounter.setAdsAllowed(false)
-        PdfCreationCounter.setAdsAllowed(true)
-        assertFalse(PdfCreationCounter.takeOpportunity(context))
+    @Test fun staleOpportunityIsNotShownAfterReviewingAPdf() {
+        repeat(2) { PdfCreationCounter.recordSuccess() }
+        ShadowSystemClock.advanceBy(Duration.ofMillis(60_001L))
+        assertFalse(PdfCreationCounter.takeOpportunity())
+        PdfCreationCounter.recordSuccess()
+        assertFalse(PdfCreationCounter.takeOpportunity())
     }
 
-    @Test fun delayedDisplayNeverShortensNextInterval() {
-        repeat(37) { PdfCreationCounter.recordSuccess(context) }
-        assertTrue(PdfCreationCounter.takeOpportunity(context))
-        repeat(19) { PdfCreationCounter.recordSuccess(context); assertFalse(PdfCreationCounter.takeOpportunity(context)) }
-        PdfCreationCounter.recordSuccess(context)
-        assertTrue(PdfCreationCounter.takeOpportunity(context))
-    }
-
-    @Test fun oldPreviewInclusiveCounterCannotTriggerEarlyAd() {
-        prefs.edit().putLong("successful_pdfs", 19L).commit()
-        repeat(19) { PdfCreationCounter.recordSuccess(context); assertFalse(PdfCreationCounter.takeOpportunity(context)) }
-        PdfCreationCounter.recordSuccess(context)
-        assertTrue(PdfCreationCounter.takeOpportunity(context))
+    @Test fun showingCannotLeaveOneExtraCompletedActionBanked() {
+        repeat(3) { PdfCreationCounter.recordSuccess() }
+        assertTrue(PdfCreationCounter.takeOpportunity())
+        PdfCreationCounter.recordSuccess()
+        assertFalse(PdfCreationCounter.takeOpportunity())
     }
 }

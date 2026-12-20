@@ -221,7 +221,7 @@ internal fun exportCustomPdf(context: Context, store: CustomStore, report: Custo
         try {
             file.outputStream().use { pdf.writeTo(it) }
             val uri = checkNotNull(SharedDocumentsArchive.archiveFile(context,file,"Raportit/PDF","custom_"+report.id+"_"+java.util.UUID.randomUUID()+".pdf","application/pdf", overwrite = false))
-            if (file.isFile && file.length() > 0L) fi.vladi.tarkastuspoytakirja.pdf.PdfCreationCounter.recordSuccess(context)
+            if (file.isFile && file.length() > 0L) fi.vladi.tarkastuspoytakirja.pdf.PdfCreationCounter.recordSuccess()
             return uri
         } finally { file.delete() }
     } finally {
