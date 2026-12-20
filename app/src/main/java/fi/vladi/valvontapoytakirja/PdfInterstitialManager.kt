@@ -109,7 +109,7 @@ internal class PdfInterstitialManager(
                 try {
                     ad.fullScreenContentCallback = object : FullScreenContentCallback() {
                         override fun onAdShowedFullScreenContent() {
-                            BalancedInterstitialRate.displayed(activity, reservation)
+                            BalancedInterstitialRate.displayed(reservation)
                         }
                         override fun onAdDismissedFullScreenContent() = finish()
                         override fun onAdFailedToShowFullScreenContent(error: AdError) = finish()
