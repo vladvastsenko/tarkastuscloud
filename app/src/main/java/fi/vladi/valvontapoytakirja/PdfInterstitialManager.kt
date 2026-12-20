@@ -6,8 +6,6 @@ import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.lifecycle.Lifecycle
 import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.AdRequest
@@ -94,19 +92,30 @@ internal class PdfInterstitialManager(
 
     // Only the report-list composable calls this. Never show in an editor or from an SDK callback.
     fun onReportList() {
-        val due = PdfCreationCounter.takeOpportunity(activity)
+        val due = PdfCreationCounter.takeOpportunity()
         if (loaded != null && SystemClock.elapsedRealtime() - loadedAt >= 55 * 60 * 1000L) loaded = null
-        if (due && allowed() && online() && !showing &&
+        if (due && allowed() && online() && !showing && activity.hasWindowFocus() &&
             activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
             val ad = loaded
-            if (ad != null) {
+            val reservation = ad?.let { BalancedInterstitialRate.reserve(activity) }
+            if (ad != null && reservation != null) {
                 loaded = null
                 showing = true
-                ad.fullScreenContentCallback = object : FullScreenContentCallback() {
-                    override fun onAdDismissedFullScreenContent() { showing = false; preload() }
-                    override fun onAdFailedToShowFullScreenContent(error: AdError) { showing = false; preload() }
+                fun finish() {
+                    BalancedInterstitialRate.release(reservation)
+                    showing = false
+                    preload()
                 }
-                try { ad.show(activity) } catch (_: Exception) { showing = false; preload() }
+                try {
+                    ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+                        override fun onAdShowedFullScreenContent() {
+                            BalancedInterstitialRate.displayed(activity, reservation)
+                        }
+                        override fun onAdDismissedFullScreenContent() = finish()
+                        override fun onAdFailedToShowFullScreenContent(error: AdError) = finish()
+                    }
+                    ad.show(activity)
+                } catch (_: Exception) { finish() }
                 return
             }
         }
@@ -125,6 +134,6 @@ internal class PdfInterstitialManager(
 
 @Composable
 internal fun PdfInterstitialReportList(manager: PdfInterstitialManager) {
-    val pending by PdfCreationCounter.pending.collectAsState()
-    LaunchedEffect(manager, pending) { manager.onReportList() }
+    // Only on entry to the list, never on a background PDF callback or an ad load.
+    LaunchedEffect(manager) { manager.onReportList() }
 }
