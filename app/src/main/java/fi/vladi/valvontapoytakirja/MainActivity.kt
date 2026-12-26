@@ -464,6 +464,18 @@ private fun ManagementScreen(
         OutlinedButton(onClick = { policyUri.openUri("https://vladi.fi/tarkastus-cloud/privacy/") },
             modifier = Modifier.fillMaxWidth()) { Text(privacyPolicyLabel(fi.vladi.tarkastuspoytakirja.AppLanguage.selected(context))) }
         AdPrivacySettingsButton(consent)
+        TextButton(
+            onClick = {
+                runCatching { policyUri.openUri("https://vladi.fi/") }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = "VLADI Mobile Tools & Vision · vladi.fi",
+                modifier = Modifier.fillMaxWidth(),
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
     }
 }
 
